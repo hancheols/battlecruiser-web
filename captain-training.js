@@ -51,11 +51,11 @@
       skill: { id: 'opening', name: '선제 지휘', en: 'FIRST COMMAND', range: [.10, .40], seconds: 20, text: v => `전투 시작 후 20초 동안 주는 피해 +${pct(v)}` },
       acquire: '기본 함장' },
     // 각성 함장: 처음 고른 캐릭터(케플러 비밀기지에서 나포된 캡틴). 아스만에서 유전자가 깨어나 인간과 아스만의 특징을 함께 지녔다.
-    // 황금첨탑 5관문(시나리오 결말)을 클리어하면 합류한다. 만능이라 비전문 패널티가 없고, 수치는 전용 고급 함장의 60%(scale).
+    // 시나리오를 모두 클리어하면(마지막 지역인 황금첨탑 5관문) 자동으로 합류한다. 그 전에는 목록에도 보이지 않는다. 만능이라 비전문 패널티가 없고, 수치는 전용 고급 함장의 60%(scale).
     { id: 'partner', grade: 'elite', type: 'universal', partner: true, scale: .6,
       bio: '케플러 비밀기지에서 나포되었다가 아스만에서 깨어난 캡틴. 인간과 아스만의 피를 함께 이어받아 어떤 함선이든 제 몸처럼 다룬다.',
       skill: { id: 'swarm', name: '탄막 제압', en: 'SUPPRESSIVE FIRE', range: [.15 * .6, .55 * .6], text: v => `보스가 아닌 적에게 주는 피해 +${pct(v)}` },
-      acquire: '황금첨탑 5관문 클리어' },
+      acquire: '시나리오 모두 클리어' },
     { id: 'malik', name: '말릭 오코로', en: 'Malik Okoro', grade: 'standard', type: 'dreadnought', portrait: 'captain-card-malik.webp?v=20261116-3', heroLevel: 5,
       bio: '중전함 포격 지휘의 베테랑. 위기일수록 침착해진다.',
       skill: { id: 'lowHpGuard', name: '철벽 지휘', en: 'IRON WALL', range: [.10, .40], threshold: .5, text: v => `내구도 50% 이하일 때 받는 피해 -${pct(v)}` } },
@@ -242,7 +242,7 @@
       paintTab(); queueCeremony(); return;
     }
     if (!owned('hero')) { grant('hero', true); changed = gained = true; }
-    if (partnerFreed() && !state.captains.partner) { grant('partner'); changed = gained = true; }
+    if (partnerFreed() && !state.captains.partner) { grant('partner'); changed = gained = true; queuePartnerJoin(); }
     const heroLevel = levelOf('hero');
     for (const c of CAPTAINS) if (c.heroLevel && heroLevel >= c.heroLevel && !owned(c.id)) { grant(c.id); changed = gained = true; }
     // 새 함장이 오면 빈 함선에 태운다. 처음 개방 때 편성이 비어 있었다면 편성이 생길 때까지 한 번 더 시도한다.
@@ -415,13 +415,13 @@
   function cardMarkup(c) {
     const has = owned(c.id);
     if (!discovered(c.id)) {
-      const finder = byId[FINDER[c.id]];
+      // 미확인 카드에는 어떤 이름도 적지 않는다. 발견 경로의 함장 이름을 적으면 이 카드의 이름처럼 보인다.
       return `<button type="button" class="ct-card locked unknown" data-ct-open="${c.id}" data-grade="${c.grade}" data-type="${c.type}">
       <span class="ct-card-portrait"><span class="ct-unknown-mark">?</span></span><span class="ct-card-shade"></span>
       <span class="ct-card-info"><b class="ct-card-title">미확인 함장</b>
-      <span class="ct-card-meta">${gradeTag(c)}<span class="ct-card-lock">${finder ? `${esc(nameOf(finder))} 훈련 중 발견` : '발견 대기'}</span></span></span></button>`;
+      <span class="ct-card-meta">${gradeTag(c)}<span class="ct-card-lock">${FINDER[c.id] ? '훈련 중 발견' : '발견 대기'}</span></span></span></button>`;
     }
-    const lock = !has ? (c.partner ? '아스만에 있음' : c.heroLevel ? `주인공 훈련 Lv.${c.heroLevel}` : c.rank != null ? `${RANKS[c.rank].abbr} 이상` : '') : '';
+    const lock = !has ? (c.heroLevel ? `주인공 Lv.${c.heroLevel}` : c.rank != null ? `${RANKS[c.rank].abbr} 이상` : '') : '';
     return `<button type="button" class="ct-card${has ? '' : ' locked'}" data-ct-open="${c.id}" data-grade="${c.grade}" data-type="${c.type}">
       <span class="ct-card-portrait">${portraitOf(c)}</span><span class="ct-card-shade"></span>
       <span class="ct-card-info"><b class="ct-card-title">${esc(nameOf(c))}</b>
@@ -439,7 +439,9 @@
   }
 
   function rosterPanel() {
-    const groups = ['universal', 'battlecruiser', 'dreadnought', 'destroyer'].map(type => `<div class="ct-group" data-group="${type}"><h3><span>${TYPE_EN[type]}</span>${type === 'universal' ? '만능 · 모든 함선' : TYPE_NAMES[type] + ' 전문'}</h3><div class="ct-cards">${CAPTAINS.filter(c => c.type === type).map(cardMarkup).join('')}</div></div>`).join('');
+    // 각성 함장은 합류(시나리오 전체 클리어) 전까지 존재를 드러내지 않는다.
+    const listed = type => CAPTAINS.filter(c => c.type === type && (!c.partner || owned(c.id)));
+    const groups = ['universal', 'battlecruiser', 'dreadnought', 'destroyer'].filter(type => listed(type).length).map(type => `<div class="ct-group" data-group="${type}"><h3><span>${TYPE_EN[type]}</span>${type === 'universal' ? '만능 · 모든 함선' : TYPE_NAMES[type] + ' 전문'}</h3><div class="ct-cards">${listed(type).map(cardMarkup).join('')}</div></div>`).join('');
     return `<section class="ct-roster"><header><small>CAPTAIN ROSTER</small><b>함장 카드</b><span>카드를 눌러 훈련할 함장을 지정합니다</span></header>${groups}</section>`;
   }
 
@@ -479,7 +481,7 @@
         <div class="ct-manuals">${manualBtns}</div>
       </section>`;
     } else if (c.fee) action = `<button type="button" class="ct-action recruit" data-ct-recruit="${id}" ${rankOk ? '' : 'disabled'}><span>${rankOk ? '함장 영입' : `${RANKS[c.rank].name} 이상 영입 가능`}</span><em><i class="ct-gold"></i>${fmt(c.fee)}</em></button>`;
-    else if (c.partner) action = `<button type="button" class="ct-action" disabled>아스만에 있음 · 황금첨탑 5관문 클리어 후 합류</button>`;
+    else if (c.partner) action = '';
     else action = `<button type="button" class="ct-action" disabled>주인공 훈련 Lv.${c.heroLevel} 달성 시 자동 합류</button>`;
     const milestones = c.hero ? `<div class="ct-milestones">${CAPTAINS.filter(x => x.heroLevel).map(x => `<span class="${owned(x.id) ? 'done' : ''}"><b>Lv.${x.heroLevel}</b>${esc(x.name)} 합류</span>`).join('')}</div>` : '';
     const modal = document.createElement('div');
@@ -505,7 +507,7 @@
     const finder = byId[FINDER[c.id]];
     const modal = document.createElement('div');
     modal.className = 'ct-modal';
-    modal.innerHTML = `<div class="ct-modal-backdrop" data-ct-close></div><article class="ct-unknown-card" data-grade="${c.grade}" data-type="${c.type}" role="dialog" aria-modal="true" aria-label="미확인 함장"><button type="button" class="ct-close" data-ct-close aria-label="닫기">×</button><span class="ct-unknown-mark big">?</span><small>${TYPE_EN[c.type]} · ELITE</small><h3>미확인 함장</h3><p>${finder ? `<b>${esc(nameOf(finder))}</b> 함장을 훈련하면 5% 확률로 이 함장의 소식을 듣게 됩니다.` : '아직 단서가 없습니다.'}</p></article>`;
+    modal.innerHTML = `<div class="ct-modal-backdrop" data-ct-close></div><article class="ct-unknown-card" data-grade="${c.grade}" data-type="${c.type}" role="dialog" aria-modal="true" aria-label="미확인 함장"><button type="button" class="ct-close" data-ct-close aria-label="닫기">×</button><span class="ct-unknown-mark big">?</span><small>${TYPE_EN[c.type]} · ELITE</small><h3>미확인 함장</h3><p>${finder ? `${finder.hero ? '주인공을' : '동료 함장을'} 훈련하면 5% 확률로 이 함장의 소식을 듣게 됩니다.` : '아직 단서가 없습니다.'}</p></article>`;
     document.body.append(modal);
   }
   function closeModal() { document.querySelector('.ct-modal')?.remove(); }
@@ -686,6 +688,18 @@
     if (!opening && state.seenRank >= state.rank) return;
     clearTimeout(ceremonyTimer);
     ceremonyTimer = setTimeout(() => { if (busy()) queueCeremony(); else showCeremony(); }, 1200);
+  }
+  // 각성 함장 합류 알림: 전투 화면과 결말 시나리오(대기 중인 장면 포함)가 모두 끝난 뒤에 띄운다.
+  let partnerTimer = 0;
+  const storyRunning = () => Boolean(read('starfleet-mars-scenario-v1')?.stage);
+  function queuePartnerJoin() {
+    clearTimeout(partnerTimer);
+    partnerTimer = setTimeout(() => {
+      if (!joined.includes('partner')) return;               // 함장 훈련 탭 등에서 이미 알렸다
+      if (busy() || storyRunning()) { queuePartnerJoin(); return; }
+      joined.splice(joined.indexOf('partner'), 1); joined.unshift('partner');
+      showJoin();
+    }, 1500);
   }
   const tierOf = rank => (rank >= 6 ? 2 : rank >= 3 ? 1 : 0);
   function showCeremony() {

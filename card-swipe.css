@@ -1,0 +1,18 @@
+/* 함선 탐색 결과 카드 넘기기 (card-swipe.js) */
+.ship-exploration-overlay .ship-exploration-card-wrap{user-select:none;-webkit-user-select:none}
+.ship-exploration-overlay .ship-exploration-card-wrap .ship-exploration-card{cursor:grab}
+.ship-exploration-overlay .ship-exploration-card-wrap.is-swiping .ship-exploration-card{cursor:grabbing}
+.ship-exploration-overlay .ship-exploration-card-wrap img{-webkit-user-drag:none}
+
+/* 넘기기로 자리 잡은 카드: 등장 애니메이션을 다시 틀지 않는다. */
+.ship-exploration-card.acquisition-detail-card.swipe-landed{animation:none!important;opacity:1;transform:none;filter:none;will-change:transform}
+.ship-exploration-card.acquisition-detail-card.swipe-landed.rarity-flash{animation:ship-sr-flash .5s ease-out 1!important}
+
+/* 끄는 동안 함께 보이는 다음·이전 카드(카드 자리 위에 겹쳐 놓는다) */
+.ship-exploration-overlay.ship-exploration-reveal .ship-exploration-window .ship-exploration-card-wrap .ship-exploration-card.acquisition-detail-card.swipe-peek{position:absolute!important;margin:0!important;animation:none!important;opacity:1;pointer-events:none;will-change:transform}
+
+/* 아직 연출을 보지 않은 SSR·L 은 넘기는 중에 내용이 보이지 않게 뒷면으로 둔다(등급 색도 드러내지 않는다). */
+.ship-exploration-overlay.ship-exploration-reveal .ship-exploration-window .ship-exploration-card-wrap .ship-exploration-card.acquisition-detail-card.swipe-mystery{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;height:min(480px,62dvh);overflow:hidden!important;border:3px solid #5c86a6!important;border-radius:20px!important;background:repeating-linear-gradient(45deg,#7fd8ff0f 0 2px,transparent 2px 16px),radial-gradient(circle at 50% 42%,#1d3d5c 0%,#0a1626 55%,#050a13 100%)!important;box-shadow:0 0 18px #4fb7ff55,0 18px 50px #000c!important}
+.swipe-mystery span{display:grid;place-items:center;width:96px;height:96px;border:2px solid #8fd8ff;border-radius:50%;font:700 54px/1 var(--font-num,var(--font-body));color:#dff5ff;box-shadow:0 0 22px #58c8ff88,inset 0 0 18px #58c8ff55}
+.swipe-mystery b{font:400 19px/1.3 var(--font-display,var(--font-body));letter-spacing:.12em;color:#dff5ff;text-shadow:0 0 12px #58c8ff}
+.swipe-mystery small{font:400 12px/1.4 var(--font-body);color:#9fbdd6}

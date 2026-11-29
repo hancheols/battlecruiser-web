@@ -1504,7 +1504,8 @@ function initializeFleetFormation(){
       stackCards.innerHTML=draws.slice(1).map((draw,stackIndex)=>`<article class="ship-exploration-card ship-detail-card acquisition-detail-card acquisition-back-card ${draw.kind==='ship'?`rarity-detail-${draw.ship.rarity||'R'}`:'acquisition-item-card'}" style="--stack-index:${stackIndex}">${detailMarkup(draw)}</article>`).join('');
     }
     let index=0,specialFxTimer=null,ssrWindowFx=null,ssrWhiteFlash=null,lWhiteFlash=null,acqCine=null,acqCineTimers=[];
-    const reveal=indexToShow=>{
+    const cinePlayed=new Set();   // SSR·L 획득 연출은 카드마다 한 번만. 다시 넘겨 보면 바로 카드가 나온다.
+    const reveal=(indexToShow,options={})=>{
       clearTimeout(specialFxTimer);
       ssrDiscoveryAudio.pause();
       legendDiscoveryAudio.pause();
@@ -1516,7 +1517,7 @@ function initializeFleetFormation(){
       index=Math.max(0,Math.min(draws.length-1,indexToShow));
       const draw=draws[index],isShip=draw.kind==='ship',ship=isShip?draw.ship:null,rarity=isShip?(ship.rarity||'R'):null;
       wrap.classList.remove('rarity-reveal-L','rarity-reveal-SSR');
-      card.className=`ship-exploration-card ship-detail-card acquisition-detail-card ${isShip?`rarity-detail-${rarity}`:'acquisition-item-card'} ${index>=previousIndex?'slide-from-right':'slide-from-left'} ${index===0?'card-drop-reveal':'card-linked-reveal'}`;
+      card.className=`ship-exploration-card ship-detail-card acquisition-detail-card ${isShip?`rarity-detail-${rarity}`:'acquisition-item-card'} ${options.swiped?'swipe-landed':`${index>=previousIndex?'slide-from-right':'slide-from-left'} ${index===0?'card-drop-reveal':'card-linked-reveal'}`}`;
       if(isShip&&(ship.name==='우주항모'||rarity==='L'))card.classList.add('carrier-detail');
       if(isShip){card.dataset.shipName=ship.name;card.dataset.shipType=ship.type;card.dataset.rarity=rarity;if(ship.frameId)card.dataset.frameId=ship.frameId;else delete card.dataset.frameId;}
       else{delete card.dataset.shipName;delete card.dataset.shipType;delete card.dataset.rarity;delete card.dataset.frameId;}
@@ -1526,7 +1527,11 @@ function initializeFleetFormation(){
       specialFx.innerHTML='<i></i>';
       // SSR·L 획득 연출: ① 예고(신호가 금빛으로, L은 붉은빛으로 반전) → ② 공개(실루엣 → 빛줄기로 색 공개) → ③ 각인("SSR"/"LEGENDARY")
       // 연출이 끝나면 카드가 떨어지고 광택·NEW 도장이 붙는다. 연출 중 화면을 누르면 바로 카드로 건너뛴다.
-      if(rarity==='L'||rarity==='SSR'){
+      if((rarity==='L'||rarity==='SSR')&&cinePlayed.has(index)){
+        card.classList.add(rarity==='L'?'acq-foil-l':'acq-foil-ssr');
+        if(draw.firstDiscovery)card.insertAdjacentHTML('beforeend','<span class="acq-new-stamp" aria-label="새로 발견한 함선">NEW</span>');
+      }else if(rarity==='L'||rarity==='SSR'){
+        cinePlayed.add(index);
         const isL=rarity==='L';
         card.classList.add('cine-hold');
         acqCine=document.createElement('div');
@@ -1568,27 +1573,32 @@ function initializeFleetFormation(){
         at(stampAt+900,settle);
       }
       if(rarity==='SR')card.classList.add('rarity-flash');
-      if(!card.classList.contains('cine-hold'))requestAnimationFrame(()=>card.classList.add('revealed'));
+      if(options.swiped&&!card.classList.contains('cine-hold'))card.classList.add('revealed');
+      else if(!card.classList.contains('cine-hold'))requestAnimationFrame(()=>card.classList.add('revealed'));
       counter.textContent=`${index+1} / ${draws.length}`;
       previous.disabled=index===0;next.disabled=index===draws.length-1;
       actions.hidden=index!==draws.length-1;
     };
-    previous.onclick=()=>reveal(index-1);
-    next.onclick=()=>reveal(index+1);
-    let cardSwipe=null;
-    wrap.addEventListener('pointerdown',event=>{
-      if(!event.target.closest('.ship-exploration-card')||wrap.hidden||event.pointerType==='mouse')return;
-      cardSwipe={id:event.pointerId,x:event.clientX,y:event.clientY};
-    });
-    overlay.addEventListener('pointerup',event=>{
-      if(!cardSwipe||event.pointerId!==cardSwipe.id)return;
-      const dx=event.clientX-cardSwipe.x,dy=event.clientY-cardSwipe.y;
-      cardSwipe=null;
-      if(Math.abs(dx)<42||Math.abs(dx)<Math.abs(dy)*1.2)return;
-      event.preventDefault();
-      reveal(index+(dx<0?1:-1));
-    });
-    overlay.addEventListener('pointercancel',()=>{cardSwipe=null;});
+    // 넘기는 동안 함께 보일 다음·이전 카드. 아직 연출을 보지 않은 SSR·L 은 뒷면만 보여 준다.
+    const buildPeek=target=>{
+      const draw=draws[target],isShip=draw.kind==='ship',ship=isShip?draw.ship:null,rarity=isShip?(ship.rarity||'R'):null,special=rarity==='L'||rarity==='SSR';
+      const peek=document.createElement('article');
+      peek.setAttribute('aria-hidden','true');
+      if(special&&!cinePlayed.has(target)){
+        peek.className='ship-exploration-card ship-detail-card acquisition-detail-card swipe-mystery';
+        peek.innerHTML='<span>?</span><b>미확인 신호</b><small>넘기면 확인합니다</small>';
+        return peek;
+      }
+      peek.className=`ship-exploration-card ship-detail-card acquisition-detail-card ${isShip?`rarity-detail-${rarity}`:'acquisition-item-card'}`;
+      if(isShip&&(ship.name==='우주항모'||rarity==='L'))peek.classList.add('carrier-detail');
+      if(isShip){peek.dataset.shipName=ship.name;peek.dataset.shipType=ship.type;peek.dataset.rarity=rarity;if(ship.frameId)peek.dataset.frameId=ship.frameId;}
+      peek.innerHTML=detailMarkup(draw);
+      if(special&&draw.firstDiscovery)peek.insertAdjacentHTML('beforeend','<span class="acq-new-stamp">NEW</span>');
+      return peek;
+    };
+    const swipe=window.createCardSwipe?.({wrap,card,total:()=>draws.length,current:()=>index,buildPeek,show:target=>reveal(target,{swiped:true}),isLocked:()=>card.classList.contains('cine-hold')});
+    previous.onclick=()=>swipe?swipe.step(-1):reveal(index-1);
+    next.onclick=()=>swipe?swipe.step(1):reveal(index+1);
     // 처음 탐색하는 사람을 위해 "왼쪽으로 넘기기" 안내를 한 번만 보여 줍니다. 카드를 한 번 누르거나 8초가 지나면 사라집니다.
     if(draws.length>1){
       const HINT_KEY='starfleet-card-swipe-hint-v1';
