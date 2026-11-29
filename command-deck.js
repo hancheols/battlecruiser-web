@@ -1413,8 +1413,9 @@ function initializeFleetFormation(){
   };
   clearResearchUpdateNotice(explorationPool);
   clearResearchUpdateNotice(document.getElementById('weapon-pool'));
-  const removeShipExploreOverlay=()=>{ssrDiscoveryAudio.pause();legendDiscoveryAudio.pause();document.getElementById('ship-exploration-overlay')?.remove();};
-  const playShipExplorationSound=()=>{const audio=window.createGameAudio('sound/ship_search.ogg');audio.preload='auto';audio.volume=.72;audio.play().catch(()=>{});};
+  const removeShipExploreOverlay=()=>{ssrDiscoveryAudio.pause();stopLegendSound();document.getElementById('ship-exploration-overlay')?.remove();};
+  let shipSearchAudio=null;
+  const playShipExplorationSound=()=>{const audio=window.createGameAudio('sound/ship_search.ogg');shipSearchAudio=audio;audio.preload='auto';audio.volume=.72;audio.play().catch(()=>{});};
   const acquisitionDropSound=window.createGameAudio('sound/get.wav');
   acquisitionDropSound.preload='auto';
   acquisitionDropSound.volume=.48;
@@ -1422,9 +1423,8 @@ function initializeFleetFormation(){
   ssrDiscoveryAudio.preload='auto';
   ssrDiscoveryAudio.volume=.72;
   const playSsrDiscoverySound=()=>{try{ssrDiscoveryAudio.currentTime=0;ssrDiscoveryAudio.play().catch(()=>{});}catch{}};
-  // L급 획득음: 다른 게임의 소리(Legend_get*.ogg)는 쓰지 않는다(2026-11-24 삭제). alien-voice.js 가 엔진 소리와 군중 환호를 낸다.
-  const legendDiscoveryAudio=window.createLegendFanfare?window.createLegendFanfare('l',.8):{play(){return Promise.resolve();},pause(){},set currentTime(_){}};
-  const playLegendDiscoverySound=()=>{try{legendDiscoveryAudio.currentTime=0;legendDiscoveryAudio.play().catch(()=>{});}catch{}};
+  // L급 획득음은 l-cine.js 가 맡는다(탐지음 → 섬광의 빔 폭발음과 환호). 다른 게임의 소리는 쓰지 않는다.
+  const stopLegendSound=()=>window.LCine?.sound.stop();
   const playAcquisitionDropSound=()=>{
     const audio=acquisitionDropSound.cloneNode();
     audio.volume=acquisitionDropSound.volume;
@@ -1487,6 +1487,7 @@ function initializeFleetFormation(){
     overlay.id='ship-exploration-overlay';overlay.className='ship-exploration-overlay ship-exploration-reveal';
     overlay.innerHTML=`<div class="ship-exploration-window"><div class="ship-exploration-stack" ${count===10?'':'hidden'} aria-hidden="true"><div class="ship-exploration-stack-cards"></div></div><div class="acquisition-special-fx" aria-hidden="true"><i></i></div><div class="ship-exploration-signal" aria-live="polite">신호 수신중<span>...</span></div><div class="ship-exploration-card-wrap" hidden><button type="button" class="ship-exploration-nav previous" aria-label="이전 카드">‹</button><article class="ship-exploration-card ship-detail-card acquisition-detail-card"></article><button type="button" class="ship-exploration-nav next" aria-label="다음 카드">›</button></div><div class="ship-exploration-counter" hidden></div><div class="ship-exploration-actions" hidden><p class="ship-explore-shortage" role="status" hidden></p><button type="button" class="ship-explore-again">${count}회 탐색</button><button type="button" class="ship-explore-return">돌아가기</button></div></div>`;
     document.body.append(overlay);
+    draws.forEach(draw=>{if(draw.kind==='ship'&&draw.ship.rarity==='L')window.LCine?.prepare(draw.ship.image);});
     if(!skipSignal)playShipExplorationSound();
     const explorationWindow=overlay.querySelector('.ship-exploration-window'),signal=overlay.querySelector('.ship-exploration-signal'),stack=overlay.querySelector('.ship-exploration-stack'),stackCards=overlay.querySelector('.ship-exploration-stack-cards'),specialFx=overlay.querySelector('.acquisition-special-fx'),wrap=overlay.querySelector('.ship-exploration-card-wrap'),card=overlay.querySelector('.ship-exploration-card'),counter=overlay.querySelector('.ship-exploration-counter'),previous=overlay.querySelector('.previous'),next=overlay.querySelector('.next'),actions=overlay.querySelector('.ship-exploration-actions');
     card.addEventListener('animationstart',event=>{if(event.animationName==='acquisition-front-drop'&&!['SSR','L'].includes(card.dataset.rarity))playAcquisitionDropSound();});
@@ -1508,7 +1509,7 @@ function initializeFleetFormation(){
     const reveal=(indexToShow,options={})=>{
       clearTimeout(specialFxTimer);
       ssrDiscoveryAudio.pause();
-      legendDiscoveryAudio.pause();
+      stopLegendSound();
       ssrWindowFx?.remove();ssrWindowFx=null;
       ssrWhiteFlash?.remove();ssrWhiteFlash=null;
       lWhiteFlash?.remove();lWhiteFlash=null;
@@ -1537,11 +1538,12 @@ function initializeFleetFormation(){
         acqCine=document.createElement('div');
         acqCine.className=`acq-cine ${isL?'acq-cine-l':'acq-cine-ssr'}`;
         acqCine.setAttribute('aria-hidden','true');
-        acqCine.innerHTML=`<i class="acq-cine-rays"></i>${isL?`<i class="acq-cine-warp">${Array.from({length:36},(_,i)=>`<b style="--a:${i*10+Math.round(Math.random()*6)}deg;animation-delay:-${(Math.random()*.55).toFixed(2)}s"></b>`).join('')}</i>`:''}<div class="acq-cine-signal"><span><i></i><i></i><i></i><em></em></span><b>신호 수신중</b></div><div class="acq-cine-ship"><span class="acq-cine-aura"></span><img class="acq-cine-sil" src="${ship.image}" alt=""/><img class="acq-cine-col" src="${ship.image}" alt=""/><span class="acq-cine-sweep"></span></div><strong class="acq-cine-stamp">${isL?'LEGENDARY':'SSR'}</strong><div class="acq-cine-fx"></div><i class="acq-cine-flash"></i>`;
+        acqCine.innerHTML=`<i class="acq-cine-rays"></i>${isL?`<i class="acq-cine-warp">${Array.from({length:36},(_,i)=>`<b style="--a:${i*10+Math.round(Math.random()*6)}deg;animation-delay:-${(Math.random()*.55).toFixed(2)}s"></b>`).join('')}</i>`:''}${isL&&window.LCine?'':'<div class="acq-cine-signal"><span><i></i><i></i><i></i><em></em></span><b>신호 수신중</b></div>'}<div class="acq-cine-ship"><span class="acq-cine-aura"></span><img class="acq-cine-sil" src="${ship.image}" alt=""/><img class="acq-cine-col" src="${ship.image}" alt=""/><span class="acq-cine-sweep"></span></div><strong class="acq-cine-stamp">${isL?'LEGENDARY':'SSR'}</strong><div class="acq-cine-fx"></div><i class="acq-cine-flash"></i>`;
         explorationWindow.append(acqCine);
         const cine=acqCine,signalBox=cine.querySelector('.acq-cine-signal'),fxBox=cine.querySelector('.acq-cine-fx');
         const at=(ms,fn)=>acqCineTimers.push(setTimeout(()=>{if(cine.isConnected)fn();},ms));
-        const setSignal=(color,pulse)=>{signalBox.style.setProperty('--sig',color);signalBox.style.setProperty('--pulse',pulse);};
+        const detect=isL&&Boolean(window.LCine);
+        const setSignal=(color,pulse)=>{if(!signalBox)return;signalBox.style.setProperty('--sig',color);signalBox.style.setProperty('--pulse',pulse);};
         const settle=()=>{
           if(!cine.isConnected||cine.classList.contains('settled'))return;
           acqCineTimers.forEach(clearTimeout);acqCineTimers=[];
@@ -1552,16 +1554,22 @@ function initializeFleetFormation(){
           if(draw.firstDiscovery&&!card.querySelector('.acq-new-stamp'))card.insertAdjacentHTML('beforeend','<span class="acq-new-stamp" aria-label="새로 발견한 함선">NEW</span>');
           if(isL)for(let i=0;i<14;i++){const ember=document.createElement('i');ember.className='acq-cine-ember';ember.style.left=`${10+Math.random()*80}%`;ember.style.top=`${30+Math.random()*50}%`;ember.style.animationDelay=`${(Math.random()*2).toFixed(2)}s`;ember.style.animationDuration=`${(2.2+Math.random()*1.8).toFixed(2)}s`;fxBox.append(ember);}
         };
-        cine.addEventListener('click',settle);
-        // ① 예고
-        setSignal('#9fe8ff','.9s');
-        at(430,()=>setSignal('#ffe28a','.6s'));
-        at(860,()=>setSignal('#ffd25e',isL?'.42s':'.35s'));
-        const glitchAt=1290,flashAt=isL?1940:1290;
-        if(isL)at(glitchAt,()=>{signalBox.classList.add('glitch');setSignal('#ff4d6d','.25s');});
+        // 건너뛰면 연출 소리도 함께 멈춘다(끝까지 본 경우에는 여운이 이어진다).
+        cine.addEventListener('click',()=>{if(detect&&!cine.classList.contains('settled'))stopLegendSound();settle();});
+        // ① 예고: L급은 검은 함선 실루엣이 지나가는 탐지 화면(탐지음 3번), SSR 은 신호가 금빛으로 바뀐다.
+        const flashAt=detect?window.LCine.DURATION:1290;
+        if(detect){
+          shipSearchAudio?.pause();
+          window.LCine.mount(cine,ship.image,at);
+          window.LCine.sound.detect();
+        }else{
+          setSignal('#9fe8ff','.9s');
+          at(430,()=>setSignal('#ffe28a','.6s'));
+          at(860,()=>setSignal('#ffd25e','.35s'));
+        }
         // 섬광 → ② 공개
-        at(flashAt,()=>{(isL?playLegendDiscoverySound:playSsrDiscoverySound)();cine.classList.add('stage-reveal');});
-        const sweepAt=flashAt+(isL?1350:850);
+        at(flashAt,()=>{if(detect)window.LCine.sound.burst();else if(!isL)playSsrDiscoverySound();cine.classList.add('stage-reveal');});
+        const sweepAt=flashAt+(isL?900:850);
         at(sweepAt,()=>cine.classList.add('stage-sweep'));
         if(isL)at(sweepAt,()=>{explorationWindow.classList.remove('acq-cine-shake');void explorationWindow.offsetWidth;explorationWindow.classList.add('acq-cine-shake');});
         // ③ 각인 → 카드
@@ -1570,7 +1578,7 @@ function initializeFleetFormation(){
           cine.classList.add('stage-stamp');
           for(let i=0;i<(isL?26:16);i++){const spark=document.createElement('i');spark.className='acq-cine-spark';const angle=Math.random()*Math.PI*2,distance=(isL?190:150)*(.5+Math.random()*.6);spark.style.setProperty('--x',`${Math.round(Math.cos(angle)*distance)}px`);spark.style.setProperty('--y',`${Math.round(Math.sin(angle)*distance)}px`);fxBox.append(spark);}
         });
-        at(stampAt+900,settle);
+        at(stampAt+(isL?1150:900),settle);
       }
       if(rarity==='SR')card.classList.add('rarity-flash');
       if(options.swiped&&!card.classList.contains('cine-hold'))card.classList.add('revealed');

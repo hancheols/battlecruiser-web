@@ -1,4 +1,4 @@
-// 직접 합성한 소리 모음: 외계 상인 목소리와 L급 획득음(엔진 소리 + 군중 환호). 웹 오디오로 만들며 외부 소리 파일·다른 게임의 소리를 쓰지 않는다.
+// 직접 합성한 소리 모음: 외계 상인 목소리와 성급 돌파 효과음(엔진 소리 + 군중 환호). 웹 오디오로 만들며 외부 소리 파일·다른 게임의 소리를 쓰지 않는다.
 // 음절마다 음높이가 오르내리고(톱니파 두 개) 모음 필터(포먼트 두 개)와 떨림(비브라토)을 입혀 "외계어" 처럼 들리게 한다.
 // createAlienVoice(종류) 는 기존 Audio 처럼 currentTime 과 play() 를 쓸 수 있는 객체를 돌려준다.
 (() => {
@@ -9,7 +9,7 @@
     yes:    [[.14, 236, 226, [600, 2500]], [.28, 226, 246, [380, 2700]]],                                   // 상점에 들어올 때(네?) — 살짝만 올라가는 부드러운 끝
     thanks: [[.14, 240, 256, [850, 1250]], [.14, 256, 236, [600, 2500]], [.12, 236, 226, [380, 2700]], [.32, 230, 198, [750, 1100]]]   // 구매 완료(고마워요) — 낮게 내려앉는 마무리
   };
-  const STRETCH = 2, GAP = .02, PEAK = 1.6, GAIN_L = .45;   // STRETCH: 아르카 목소리 재생 시간 배수(음높이는 그대로) / GAIN_L: L급 획득음 음량 보정
+  const STRETCH = 2, GAP = .02, PEAK = 1.6, GAIN_L = .45;   // STRETCH: 아르카 목소리 재생 시간 배수(음높이는 그대로) / GAIN_L: 돌파 효과음 음량 보정
   let shared = null;
 
   const effects = () => {
@@ -90,10 +90,9 @@
     };
   }
 
-  // ── L급 획득음: 함선 엔진 소리 + 군중 환호(직접 합성) ───────────────────────────────
+  // ── SSR→L 성급 돌파 효과음: 함선 엔진 소리 + 군중 환호 ───────────────────────────────
   // 섬광 순간(0초)에 엔진이 크게 점화되어 올라가고, 군중이 "와아!" 하며 환호와 박수가 이어진다.
-  // 'l' 은 연출 시간표에 맞춰 화면 흔들림(약 1.35초)에 엔진 재점화, 각인(약 1.77초)에 환호 절정을 더하고,
-  // 'burst' 는 돌파 폭발 한 번만 낸다. 실제 녹음이 아니라 근사치이므로, 나중에 Pixabay 의 군중 환호 파일을 받으면 군중 층만 바꿔도 된다.
+  // 'burst'(돌파 폭발 한 번)만 쓴다. L급 획득 연출의 소리는 l-cine.js 가 맡는다. 환호는 합성한 근사치다.
   const noise = (ctx, seconds) => {
     const len = Math.floor(ctx.sampleRate * seconds), buf = ctx.createBuffer(1, len, ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < len; i += 1) d[i] = Math.random() * 2 - 1;
@@ -189,23 +188,14 @@
     const cg = ctx.createGain(); cg.gain.value = .55 * power;
     clap.connect(chp); chp.connect(cg); cg.connect(dest); clap.start(t); clap.stop(t + len + .05);
   }
-  function fanfare(ctx, dest, variant = 'l', start = 0) {
+  function fanfare(ctx, dest, variant = 'burst', start = 0) {
     const t = start;
-    if (variant === 'l') {
-      engine(ctx, dest, { t, len: 3.0, power: 1 });
-      crowd(ctx, dest, { t, len: 3.0, size: 16, peakAt: .95, power: 1, clapFrom: .8 });
-      // 화면 흔들림(약 1.35초): 엔진 재점화
-      engine(ctx, dest, { t: t + 1.35, len: 1.4, power: .55, startHz: 62, topHz: 112 });
-      // 각인(약 1.77초): 환호가 한 번 더 치솟는다
-      crowd(ctx, dest, { t: t + 1.7, len: 1.3, size: 10, peakAt: .35, power: .8, clapFrom: .1 });
-      return 3.1;
-    }
     engine(ctx, dest, { t, len: 1.9, power: .85 });
     crowd(ctx, dest, { t, len: 1.9, size: 10, peakAt: .7, power: .8, clapFrom: .5 });
     return 2.0;
   }
   // 기존 Audio 와 같은 모양(currentTime, play, pause)으로 쓸 수 있다. pause() 는 소리를 빠르게 줄여 끈다.
-  function makeFanfare(variant = 'l', base = .8) {
+  function makeFanfare(variant = 'burst', base = .8) {
     loadEngine();
     let master = null, ctxRef = null;
     return {
@@ -234,5 +224,6 @@
 
   window.createAlienVoice = make;
   window.createLegendFanfare = makeFanfare;
+  loadEngine();   // 첫 돌파에서도 합성 대체음이 아닌 엔진 파일이 나도록 게임을 열 때 미리 불러온다
   window.AlienVoice = { SPEC, render, fanfare, kinds: Object.keys(SPEC), peak: PEAK };
 })();

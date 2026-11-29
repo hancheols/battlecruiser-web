@@ -1,0 +1,36 @@
+/* L급 획득 연출 (l-cine.js, command-deck.js 의 acq-cine-l). 기본 연출 스타일(research-lab.css) 위에 덧씌운다. */
+
+/* 1) 탐지 화면: 검은 함선 실루엣이 오른쪽에서 왼쪽으로 지나간다 */
+.lc-scan{inset:0;overflow:hidden;--scan:#6fe3ff;--lw:360px;transition:opacity .15s}
+.acq-cine.stage-reveal .lc-scan{opacity:0}
+.lc-scan>*{position:absolute;pointer-events:none}
+.lc-glow{left:-30%;right:-30%;top:18%;height:58%;background:radial-gradient(ellipse at 50% 50%,color-mix(in srgb,var(--scan) 62%,transparent) 0%,color-mix(in srgb,var(--scan) 22%,transparent) 38%,transparent 70%)}
+.lc-grid{inset:0;background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--scan) 17%,transparent) 0 1px,transparent 1px 34px),repeating-linear-gradient(90deg,color-mix(in srgb,var(--scan) 17%,transparent) 0 1px,transparent 1px 34px);-webkit-mask-image:radial-gradient(ellipse at 50% 47%,#000 20%,transparent 78%);mask-image:radial-gradient(ellipse at 50% 47%,#000 20%,transparent 78%)}
+.lc-line{top:0;bottom:0;left:0;width:2px;background:var(--scan);box-shadow:0 0 16px 4px var(--scan);opacity:.75;animation:lc-line .69s linear 10ms 3 both}
+.lc-ping{left:50%;top:47%;width:560px;height:560px;margin:-280px;border-radius:50%;border:2px solid var(--scan);box-shadow:0 0 18px var(--scan),inset 0 0 28px color-mix(in srgb,var(--scan) 40%,transparent);opacity:0}
+.lc-ping.go{animation:lc-ping .66s cubic-bezier(.15,.7,.35,1) forwards}
+.lc-pass{left:50%;top:47%;width:0;height:0;--sw:330px;visibility:hidden}
+.lc-pass.go{visibility:visible;animation:lc-pass 2s cubic-bezier(.25,.55,.75,.45) both}
+.lc-shadow{position:absolute;max-width:none;filter:drop-shadow(0 0 1px var(--scan)) drop-shadow(0 0 7px var(--scan))}
+.lc-trail{position:absolute;left:119px;top:-20px;width:270px;height:40px;border-radius:50%;background:linear-gradient(90deg,color-mix(in srgb,var(--scan) 75%,transparent),transparent);filter:blur(13px);opacity:.7}
+.lc-dots{left:0;right:0;bottom:11%;display:flex;justify-content:center;gap:16px}
+.lc-dots b{width:34px;height:6px;border-radius:3px;background:#ffffff22;transition:background .1s,box-shadow .1s}
+.lc-dots b.on{background:var(--c);box-shadow:0 0 12px var(--c)}
+
+/* 2) 섬광부터: 광선은 금색, 함선은 크게. 대기 중에는 떨리며 다가오고 공개 순간 한 번 더 커진다 */
+.acq-cine-l.stage-reveal{--tone:#ffc93c;--tone2:#ff9f1a}
+.acq-cine-l.stage-reveal .acq-cine-rays{background:repeating-conic-gradient(from 0deg at 50% 47%,#ffd25ecc 0deg 4deg,transparent 4deg 10deg,#b9780bcc 10deg 13deg,transparent 13deg 18deg)}
+.acq-cine-l .acq-cine-ship{left:3%;right:3%;top:19%;height:59%;aspect-ratio:auto}
+.acq-cine-l .acq-cine-ship canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.acq-cine-l.stage-reveal .acq-cine-ship{transition:none;animation:lc-charge .9s cubic-bezier(.35,0,.65,1) both}
+.acq-cine-l.stage-reveal.stage-sweep .acq-cine-ship{animation:lc-punch .55s cubic-bezier(.2,.9,.3,1) both}
+.acq-cine-l .acq-cine-stamp{top:78%;z-index:4;font-size:min(64px,16.5vw)}   /* 작은 화면에서 글자가 잘리지 않게 */
+.lc-skip{left:0;right:0;bottom:3.5%;z-index:6;text-align:center;font:500 13px/1 var(--font-body);letter-spacing:.04em;color:#e6efff;text-shadow:0 0 6px #000,0 0 10px #000;opacity:0;animation:lc-skip .4s ease .6s forwards}
+
+@keyframes lc-pass{from{transform:translateX(calc(var(--lw) * .5 + var(--sw) * .5 - 14px))}to{transform:translateX(calc(var(--lw) * -.5 - var(--sw) * .5 - 16px))}}
+@keyframes lc-line{from{transform:translateX(calc(var(--lw) + 12px))}to{transform:translateX(-14px)}}
+@keyframes lc-ping{0%{transform:scale(.08);opacity:.95}100%{transform:scale(1.15);opacity:0}}
+@keyframes lc-charge{0%{opacity:0;transform:scale(.7)}25%{opacity:1}55%{transform:scale(.9) translateX(0)}65%{transform:scale(.93) translateX(-3px)}73%{transform:scale(.96) translateX(3px)}81%{transform:scale(.99) translateX(-4px)}90%{transform:scale(1.01) translateX(4px)}100%{opacity:1;transform:scale(1.02)}}
+@keyframes lc-punch{0%{opacity:1;transform:scale(1.02)}35%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1.03)}}
+@keyframes lc-skip{to{opacity:.9}}
+@media (prefers-reduced-motion:reduce){.lc-line,.lc-ping.go{animation:none;opacity:0}.acq-cine-l.stage-reveal .acq-cine-ship,.acq-cine-l.stage-reveal.stage-sweep .acq-cine-ship{animation:none;opacity:1}}
