@@ -1,0 +1,15 @@
+/* 실수로 새로고침되지 않게: 화면 맨 위에서 더 끌어 내려도 크롬의 '당겨서 새로고침'이 켜지지 않는다. */
+html,body{overscroll-behavior:none}
+
+/* 게임 종료 확인 팝업 (exit-guard.js) */
+.exit-guard{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:20px;background:#02060dcc;touch-action:none}
+.exit-guard-box{width:min(100%,320px);padding:22px 20px 16px;border:1px solid #52778c;border-radius:12px;background:linear-gradient(180deg,#12233a,#071521);box-shadow:0 18px 48px #000a;text-align:center;color:#eaf4ff}
+.exit-guard-box h2{margin:0 0 8px;font:400 20px/1.35 var(--font-display,var(--font-body));word-break:keep-all}
+.exit-guard-box p{margin:0 0 18px;font:400 13px/1.55 var(--font-body);color:#b9cde0;word-break:keep-all}
+.exit-guard-actions{display:flex;gap:10px}
+.exit-guard-actions button{flex:1;min-height:44px;border-radius:8px;font:700 15px/1 var(--font-body);cursor:pointer}
+.exit-guard-actions [data-exit="stay"]{border:1px solid #9eefff;background:linear-gradient(180deg,#2b6a9e,#1a4568);color:#fff}
+.exit-guard-actions [data-exit="quit"]{border:1px solid #52778c;background:#071521;color:#bddbea}
+.exit-guard-actions button:focus-visible{outline:2px solid #58dfff88;outline-offset:2px}
+.exit-guard-box small{display:block;margin-top:12px;font:400 11px/1.4 var(--font-body);color:#8fa8c0}
+.exit-guard [hidden]{display:none!important}

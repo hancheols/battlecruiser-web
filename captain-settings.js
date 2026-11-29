@@ -167,7 +167,7 @@
         const result=account?await account.deleteAccount():{status:'error'};
         if(result.status==='deleted'){
           status(t('계정을 삭제했습니다. 잠시 뒤 처음 화면으로 돌아갑니다.','Account deleted. Returning to the start screen.'));
-          setTimeout(()=>location.reload(),900);
+          setTimeout(()=>(window.gameReload||(()=>location.reload()))(),900);
         }else{
           input.disabled=false;button.disabled=false;
           status(result.httpStatus===429?t('요청이 너무 많습니다. 잠시 뒤 다시 시도해 주세요.','Too many requests. Please try again later.'):t('삭제하지 못했습니다. 네트워크를 확인하고 다시 시도해 주세요.','Could not delete. Check your network and try again.'));
@@ -200,7 +200,7 @@
           slot.querySelector('[data-google-switch]').onclick=async()=>{
             status(t('전환하는 중입니다...','Switching...'));
             const done=await account.switchTo(credential);
-            if(done.status==='switched')location.reload();
+            if(done.status==='switched')(window.gameReload||(()=>location.reload()))();
             else status(t('전환하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','Could not switch. Please try again later.'));
           };
           return;
