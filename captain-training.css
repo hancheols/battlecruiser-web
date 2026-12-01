@@ -335,3 +335,52 @@
   .ct-spark,.ct-ember,.ct-promo-ring,.ct-promo-flash{display:none!important}
   .ct-promo-rays,.ct-promo-glow{opacity:.5}
 }
+
+/* 전술교범 칸: 아이콘 아래에 정예·심화·기초 */
+.ct-supply-tier>i{font-style:normal;font-family:var(--font-body);font-weight:700;font-size:10px;line-height:1.2;color:#f2d68a;white-space:nowrap}
+.ct-supply-tier.silver>i{color:#d5e2ee}
+.ct-supply-tier.bronze>i{color:#e6ab7a}
+
+/* 경험치 막대: 차오를 때 빛나고, 가득 찰 때마다 번쩍인다 */
+.ct-bar.ct-exp.is-filling{box-shadow:0 0 10px #a77bff99;height:9px}
+.ct-bar.ct-exp.is-flash{animation:ct-gauge-flash .32s ease-out}
+@keyframes ct-gauge-flash{0%{filter:brightness(3);box-shadow:0 0 18px 4px #fff3b0}100%{filter:brightness(1)}}
+
+/* 레벨 상승(돌파) 연출과 능력치 팝업 */
+.ct-levelup{position:fixed;inset:0;z-index:9100;display:grid;place-items:center;padding:20px;overflow:hidden;cursor:pointer;background:radial-gradient(circle at 50% 42%,#3a2c0acc 0%,#040a14c4 55%,#02060de0 100%);font-family:var(--font-body);color:#fff;animation:ct-lu-in .18s ease-out both}
+.ct-levelup.is-leaving{animation:ct-lu-out .18s ease-in forwards;pointer-events:none}
+.ct-levelup>i,.ct-lu-sparks{position:absolute;pointer-events:none}
+.ct-lu-rays{left:50%;top:42%;width:150vmax;height:150vmax;margin:-75vmax;border-radius:50%;background:repeating-conic-gradient(#ffe39a38 0deg 5deg,transparent 5deg 15deg);-webkit-mask-image:radial-gradient(circle,#000 0 8%,transparent 34%);mask-image:radial-gradient(circle,#000 0 8%,transparent 34%);animation:ct-lu-spin 9s linear infinite}
+.ct-lu-ring{left:50%;top:42%;width:120px;height:120px;margin:-60px;border-radius:50%;border:3px solid #ffe39a;box-shadow:0 0 22px #ffd25e,inset 0 0 18px #ffd25e88;opacity:0;animation:ct-lu-ring .75s cubic-bezier(.15,.7,.3,1) .05s forwards}
+.ct-lu-ring.late{animation-delay:.28s}
+.ct-lu-sparks{left:50%;top:42%}
+.ct-lu-spark{position:absolute;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff6c8;box-shadow:0 0 8px #ffc93c;opacity:0;animation:ct-lu-spark .95s cubic-bezier(.12,.7,.3,1) var(--t) forwards}
+.ct-lu-box{position:relative;display:grid;justify-items:center;gap:6px;width:min(100%,330px);padding:18px 16px 12px;border-radius:16px;border:1px solid #ffdf8a99;background:linear-gradient(180deg,#2a2110f2,#0a1422f5 62%);box-shadow:0 0 38px #ffc93c55,0 20px 50px #000c;text-align:center;animation:ct-lu-pop .42s cubic-bezier(.25,1.5,.45,1) both}
+.ct-lu-title{font-family:var(--font-num);font-weight:700;font-size:min(40px,11vw);line-height:1;letter-spacing:.04em;background:linear-gradient(180deg,#fffbe0 10%,#ffd25e 55%,#e08a12);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 2px 0 #4a2c00) drop-shadow(0 0 12px #ffc93c99);animation:ct-lu-title .5s cubic-bezier(.2,1.8,.4,1) .08s both}
+.ct-lu-name{font-family:var(--font-display);font-size:16px;color:#9fd3ff}
+.ct-levelup[data-grade="elite"] .ct-lu-name{color:#d2a7ff}
+.ct-lu-level{display:flex;align-items:baseline;gap:8px;font-family:var(--font-num);font-size:17px;color:#9fb2c8}
+.ct-lu-level>i{font-style:normal;font-size:11px;color:#ffd25e}
+.ct-lu-level>b{font-size:27px;color:#fff;text-shadow:0 0 12px #ffd25e}
+.ct-lu-stats{list-style:none;width:100%;margin:6px 0 0;padding:0;display:grid;gap:5px}
+.ct-lu-stats li{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"label up" "value up";align-items:center;column-gap:8px;padding:7px 10px;border-radius:9px;background:#06101dd9;border:1px solid #ffffff17;text-align:left;animation:ct-lu-row .34s ease-out both}
+.ct-lu-stats li:nth-child(1){animation-delay:.18s}.ct-lu-stats li:nth-child(2){animation-delay:.3s}.ct-lu-stats li:nth-child(3){animation-delay:.42s}
+.ct-lu-stats li>span{grid-area:label;font-size:11px;color:#9fbdd6}
+.ct-lu-stats li>b{grid-area:value;display:flex;align-items:baseline;gap:6px;font-family:var(--font-num);font-weight:700}
+.ct-lu-stats s{text-decoration:none;font-size:13px;color:#8da0b5}
+.ct-lu-stats i{font-style:normal;font-size:9px;color:#ffd25e}
+.ct-lu-stats strong{font-size:17px;color:#fff}
+.ct-lu-stats li>em{grid-area:up;font-style:normal;font-family:var(--font-num);font-weight:700;font-size:13px;color:#7dffa8;white-space:nowrap}
+.ct-lu-box>small{margin-top:4px;font-size:10px;color:#8da7c2}
+@keyframes ct-lu-in{from{opacity:0}to{opacity:1}}
+@keyframes ct-lu-out{to{opacity:0}}
+@keyframes ct-lu-spin{to{transform:rotate(360deg)}}
+@keyframes ct-lu-ring{0%{transform:scale(.3);opacity:1}100%{transform:scale(3.6);opacity:0}}
+@keyframes ct-lu-spark{0%{opacity:1;transform:rotate(var(--a)) translateX(20px) scale(1.2)}100%{opacity:0;transform:rotate(var(--a)) translateX(var(--d)) scale(.3)}}
+@keyframes ct-lu-pop{0%{opacity:0;transform:scale(.7)}100%{opacity:1;transform:scale(1)}}
+@keyframes ct-lu-title{0%{opacity:0;transform:scale(2.1)}100%{opacity:1;transform:scale(1)}}
+@keyframes ct-lu-row{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){.ct-lu-rays,.ct-lu-ring,.ct-lu-spark,.ct-lu-box,.ct-lu-title,.ct-lu-stats li,.ct-bar.ct-exp.is-flash{animation:none!important}.ct-lu-ring,.ct-lu-spark{display:none}}
+
+/* 좁은 화면: 교범 버튼은 아이콘을 위에 올려 글자가 밖으로 나가지 않게 한다 */
+@media (max-width:380px){.ct-manual{flex-direction:column;gap:2px;padding:6px 2px;text-align:center}.ct-manual span{justify-items:center}}

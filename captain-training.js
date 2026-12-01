@@ -13,13 +13,13 @@
   const MAX_LEVEL = 100;
   const TIER = 10;
   const TICKET = 'captainTicket', CERT = 'promotionCert';
-  // 훈련 1회: 기본 경험치 + 매뉴얼(금 10%·은 20%·동 50%) + 경험치 2배 15% / 고급 함장 발견(발견할 함장이 없으면 진급 시험) 5%
+  // 훈련 1회: 기본 경험치 + 전술교범(정예 10%·심화 20%·기초 50%) + 경험치 2배 15% / 고급 함장 발견(발견할 함장이 없으면 진급 시험) 5%
   const BASE_EXP = 100;
   const DOUBLE_CHANCE = .15, SPECIAL_CHANCE = .05;
   const MANUALS = [
-    { id: 'manualGold', tier: 'gold', name: '함장 매뉴얼(금)', short: '금', exp: 1000, chance: .10, image: 'icons/captain-manual-gold.svg?v=2' },
-    { id: 'manualSilver', tier: 'silver', name: '함장 매뉴얼(은)', short: '은', exp: 300, chance: .20, image: 'icons/captain-manual-silver.svg?v=2' },
-    { id: 'manualBronze', tier: 'bronze', name: '함장 매뉴얼(동)', short: '동', exp: 100, chance: .50, image: 'icons/captain-manual-bronze.svg?v=2' }
+    { id: 'manualGold', tier: 'gold', name: '전술교범(정예)', short: '정예', exp: 1000, chance: .10, image: 'icons/captain-manual-gold.svg?v=2' },
+    { id: 'manualSilver', tier: 'silver', name: '전술교범(심화)', short: '심화', exp: 300, chance: .20, image: 'icons/captain-manual-silver.svg?v=2' },
+    { id: 'manualBronze', tier: 'bronze', name: '전술교범(기초)', short: '기초', exp: 100, chance: .50, image: 'icons/captain-manual-bronze.svg?v=2' }
   ];
   const TICKET_IMG = 'icons/captain-training-ticket.svg?v=2', CERT_IMG = 'icons/promotion-certificate.svg?v=2';
   // 비전문 함선에 탑승하면 함선의 공격력·공격 속도·내구도가 이만큼 낮아진다(함장 효과·특수기술은 그대로 적용).
@@ -432,9 +432,9 @@
   function levelTag(id) { const bt = btOf(id); return `<span class="ct-card-lvl">Lv.<b>${levelOf(id)}</b>${bt ? `<i class="ct-card-bt" title="돌파 ${bt}회">✦${bt}</i>` : ''}</span>`; }
 
   function suppliesPanel() {
-    // 물자 이름은 모두 칸 위 테두리에 표기한다. 매뉴얼 금·은·동은 '훈련 매뉴얼' 한 칸(3칸 너비)에 모아 보여 준다.
+    // 물자 이름은 모두 칸 위 테두리에 표기한다. 전술교범은 한 칸(3칸 너비)에 모으고, 그 아래를 정예·심화·기초로 나눈다.
     const item = (img, name, n, cls = '') => `<span class="ct-supply ${cls}"><em class="ct-supply-legend">${name}</em><img src="${img}" alt=""/><b>${fmt(n)}</b></span>`;
-    const manuals = `<span class="ct-supply manual"><em class="ct-supply-legend">훈련 매뉴얼</em>${MANUALS.map(m => `<span class="ct-supply-tier ${m.tier}"><img src="${m.image}" alt=""/><b>${fmt(lootCount(m.id))}</b></span>`).join('')}</span>`;
+    const manuals = `<span class="ct-supply manual"><em class="ct-supply-legend">전술교범</em>${MANUALS.map(m => `<span class="ct-supply-tier ${m.tier}" title="${m.name}"><img src="${m.image}" alt="${m.name}"/><i>${m.short}</i><b>${fmt(lootCount(m.id))}</b></span>`).join('')}</span>`;
     return `<section class="ct-supplies"><header><small>TRAINING SUPPLIES</small><b>훈련 물자</b></header><div class="ct-supply-row">${item(TICKET_IMG, '훈련티켓', lootCount(TICKET), 'ticket')}${manuals}${item(CERT_IMG, '진급 증서', lootCount(CERT), 'cert')}</div></section>`;
   }
 
@@ -450,14 +450,38 @@
     pool.innerHTML = `<div class="ct-root">${suppliesPanel()}${fleetPanel()}${rosterPanel()}</div>`;
   }
 
-  // 함장 카드 상세: 초상화·전문 함종·효과·특수기술·훈련(티켓·매뉴얼·돌파)/영입
-  let lastCard = null;
-  function openCard(id) {
+  // 함장 카드 상세: 초상화·전문 함종·효과·특수기술·훈련(티켓·전술교범·돌파)/영입
+  let lastCard = null, cardScroll = 0;
+  const cardOf = id => document.querySelector(`.ct-modal .ct-detail[data-id="${id}"]`);
+  const rememberScroll = () => { const open = document.querySelector('.ct-modal .ct-detail'); if (open) cardScroll = open.scrollTop; };
+  function openCard(id, { keepScroll = false } = {}) {
     const c = byId[id];
     if (!c) return;
+    const top = keepScroll && lastCard === id ? cardScroll : 0;
     closeModal();
     lastCard = id;
     if (!discovered(id)) { openUnknown(c); return; }
+    const modal = detailModal(id);
+    document.body.append(modal);
+    modal.querySelector('.ct-detail').scrollTop = top;
+    modal.querySelector('.ct-close').focus({ preventScroll: true });
+  }
+  // 열려 있는 카드의 내용만 새 값으로 바꾼다(스크롤 위치와 그림은 그대로).
+  function refreshCard(id) {
+    const article = cardOf(id);
+    if (!article) { openCard(id, { keepScroll: true }); return cardOf(id); }
+    const next = detailModal(id), top = article.scrollTop;
+    const pressed = document.activeElement?.closest?.('.ct-detail') ? ['ctManual', 'ctTrain', 'ctBreak'].map(key => [key, document.activeElement.dataset[key], document.activeElement.dataset.times]).find(item => item[1]) : null;
+    for (const part of ['.ct-detail-body', '.ct-detail-id']) article.querySelector(part).innerHTML = next.querySelector(part).innerHTML;
+    article.scrollTop = top;
+    if (pressed) {
+      const attr = { ctManual: 'data-ct-manual', ctTrain: 'data-ct-train', ctBreak: 'data-ct-break' }[pressed[0]];
+      article.querySelector(`[${attr}="${pressed[1]}"]${pressed[2] ? `[data-times="${pressed[2]}"]` : ''}:not(:disabled)`)?.focus({ preventScroll: true });
+    }
+    return article;
+  }
+  function detailModal(id) {
+    const c = byId[id];
     const has = owned(id), level = levelOf(id), bt = btOf(id), exp = expOf(id), cap = capOf(bt);
     const atCap = level >= cap, maxed = level >= MAX_LEVEL, need = expToNext(level);
     const nextLevelBt = atCap ? null : [level + 1, bt];
@@ -470,7 +494,7 @@
     let action = '';
     if (has) {
       const tickets = lootCount(TICKET), certs = lootCount(CERT), cost = certCost(bt);
-      const manualBtns = MANUALS.slice().reverse().map(m => { const n = lootCount(m.id); return `<button type="button" class="ct-manual ${m.tier}" data-ct-manual="${m.id}" data-ct-id="${id}" ${n && !maxed && !(atCap && exp >= need) ? '' : 'disabled'}><img src="${m.image}" alt=""/><span><b>${m.short} ×${fmt(n)}</b><em>EXP +${fmt(m.exp)}</em></span></button>`; }).join('');
+      const manualBtns = MANUALS.slice().reverse().map(m => { const n = lootCount(m.id); return `<button type="button" class="ct-manual ${m.tier}" data-ct-manual="${m.id}" data-ct-id="${id}" aria-label="${m.name}" ${n && !maxed && !(atCap && exp >= need) ? '' : 'disabled'}><img src="${m.image}" alt=""/><span><b>${m.short} ×${fmt(n)}</b><em>EXP +${fmt(m.exp)}</em></span></button>`; }).join('');
       action = `<section class="ct-train">
         <div class="ct-train-head"><span class="ct-level"><b>Lv.${level}</b> / ${cap}</span><span class="ct-pips" title="돌파 ${bt}/${MAX_LEVEL / TIER - 1}">${pips}</span></div>
         <span class="ct-bar ct-exp"><span style="width:${maxed ? 100 : Math.min(100, exp / need * 100).toFixed(1)}%"></span></span>
@@ -486,7 +510,7 @@
     const milestones = c.hero ? `<div class="ct-milestones">${CAPTAINS.filter(x => x.heroLevel).map(x => `<span class="${owned(x.id) ? 'done' : ''}"><b>Lv.${x.heroLevel}</b>${esc(x.name)} 합류</span>`).join('')}</div>` : '';
     const modal = document.createElement('div');
     modal.className = 'ct-modal';
-    modal.innerHTML = `<div class="ct-modal-backdrop" data-ct-close></div><article class="ct-detail" data-grade="${c.grade}" data-type="${c.type}" role="dialog" aria-modal="true" aria-label="${esc(nameOf(c))} 함장 카드">
+    modal.innerHTML = `<div class="ct-modal-backdrop" data-ct-close></div><article class="ct-detail" data-id="${id}" data-grade="${c.grade}" data-type="${c.type}" role="dialog" aria-modal="true" aria-label="${esc(nameOf(c))} 함장 카드">
       <button type="button" class="ct-close" data-ct-close aria-label="닫기">×</button>
       <div class="ct-detail-art">${portraitOf(c)}<span class="ct-card-shade"></span>
         <div class="ct-detail-id"><span class="ct-detail-names"><h3>${esc(nameOf(c))}</h3><p class="ct-detail-en">${esc(enOf(c))}</p><span class="ct-card-meta">${gradeTag(c)}<i class="ct-card-type">${TYPE_NAMES[c.type]}</i>${has ? levelTag(id) : ''}</span></span>${c.hero ? `<span class="ct-detail-rank" title="${RANKS[state.rank].name}">${insignia(state.rank, '', { shine: true })}</span>` : ''}</div>
@@ -499,8 +523,7 @@
           <div class="ct-skill"><dt>특수기술 <span>${esc(c.skill.name)} · ${c.skill.en}</span></dt><dd>${c.skill.text(value)}${preview && has ? ` <i>${preview[2]} ${pct(nextV)}</i>` : ''}</dd></div>
         </dl>${milestones}${action}
       </div></article>`;
-    document.body.append(modal);
-    modal.querySelector('.ct-close').focus();
+    return modal;
   }
   // 아직 발견하지 못한 고급 함장
   function openUnknown(c) {
@@ -564,19 +587,120 @@
     rec.level = level; rec.exp = level >= MAX_LEVEL ? 0 : exp;
     return added;
   }
+  const snapshot = id => {
+    const c = byId[id], level = levelOf(id), bt = btOf(id);
+    return { level, bt, exp: expOf(id), cap: capOf(bt), passive: passiveOf(c, level, bt), skill: skillValue(c, level, bt) };
+  };
+  const gaugeRatio = point => (point.level >= MAX_LEVEL ? 1 : Math.min(1, point.exp / expToNext(point.level)));
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const calm = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+  let growthRun = 0;
+  let unshown = null;   // 아직 팝업으로 알리지 못한 성장의 시작값 {id, before}. 연타로 연출이 이어져도 지키고 있다.
+  // before 에서 지금 상태까지 보여 준다. 더 새 연출이 시작되면 false 를 돌려주고 그만둔다.
+  async function playGrowth(id, before) {
+    const run = ++growthRun, after = snapshot(id);
+    if (!unshown || unshown.id !== id) unshown = { id, before };
+    closeLevelUp();
+    const article = refreshCard(id);
+    const bar = article?.querySelector('.ct-exp > span');
+    if (bar) {
+      const levels = [article.querySelector('.ct-level b'), article.querySelector('.ct-detail-id .ct-card-lvl b')];
+      const showLevel = value => levels.forEach(node => { if (node) node.textContent = node.closest('.ct-level') ? `Lv.${value}` : String(value); });
+      const track = bar.parentElement;
+      const put = ratio => { bar.style.transition = 'none'; bar.style.width = `${(ratio * 100).toFixed(1)}%`; void bar.offsetWidth; };
+      const fill = async (ratio, ms) => {
+        const time = calm() ? 0 : ms;
+        bar.style.transition = `width ${time}ms cubic-bezier(.3,.7,.35,1)`;
+        bar.style.width = `${(ratio * 100).toFixed(1)}%`;
+        await wait(time + 40);
+      };
+      const flash = () => { track.classList.remove('is-flash'); void track.offsetWidth; track.classList.add('is-flash'); };
+      const gained = after.level - before.level;
+      track.classList.add('is-filling');
+      showLevel(before.level);
+      put(gaugeRatio(before));
+      if (gained <= 0) await fill(gaugeRatio(after), 620);
+      else {
+        // 여러 레벨이 한 번에 올라도 막대는 최대 세 번만 가득 찬다.
+        const cycles = Math.min(gained, 3);
+        for (let i = 1; i <= cycles; i += 1) {
+          await fill(1, i === 1 ? 430 : 240);
+          if (run !== growthRun) return false;
+          showLevel(before.level + Math.round(gained * i / cycles));
+          flash();
+          await wait(calm() ? 0 : 90);
+          put(0);
+        }
+        await fill(gaugeRatio(after), 380);
+      }
+      if (run !== growthRun) return false;
+      showLevel(after.level);
+      track.classList.remove('is-filling');
+    }
+    const from = unshown.before;
+    unshown = null;
+    if (after.level > from.level || after.bt > from.bt) await showLevelUp(id, from, after);
+    return run === growthRun;
+  }
+
+  // 레벨 상승(또는 돌파) 연출과 올라간 능력치. 잠시 보여 주고 저절로 닫히며, 누르면 바로 닫힌다.
+  const LEVELUP_MS = 3200;
+  let dismissLevelUp = null;
+  function closeLevelUp() { dismissLevelUp?.(); }
+  const precise = value => `${Number((value * 100).toFixed(2))}%`;
+  function showLevelUp(id, before, after) {
+    closeLevelUp();
+    const c = byId[id], broke = after.bt > before.bt, leveled = after.level > before.level;
+    const row = (label, from, to, signed) => `<li><span>${label}</span><b><s>${signed}${precise(from)}</s><i>▶</i><strong>${signed}${precise(to)}</strong></b><em>▲ ${precise(to - from)}</em></li>`;
+    const rows = [
+      row('공격력·내구도', before.passive, after.passive, '+'),
+      row(esc(c.skill.name), before.skill, after.skill, ''),
+      broke ? `<li><span>최대 레벨</span><b><s>Lv.${before.cap}</s><i>▶</i><strong>Lv.${after.cap}</strong></b><em>▲ ${after.cap - before.cap}</em></li>` : ''
+    ].join('');
+    const sparks = Array.from({ length: 22 }, (_, i) => `<i class="ct-lu-spark" style="--a:${Math.round(i * 360 / 22 + (i % 2) * 8)}deg;--d:${120 + (i % 4) * 28}px;--t:${(i % 5) * .05}s"></i>`).join('');
+    const layer = document.createElement('div');
+    layer.className = 'ct-levelup';
+    layer.dataset.grade = c.grade;
+    layer.setAttribute('role', 'status');
+    layer.innerHTML = `<i class="ct-lu-rays"></i><i class="ct-lu-ring"></i><i class="ct-lu-ring late"></i><div class="ct-lu-sparks" aria-hidden="true">${sparks}</div><div class="ct-lu-box">
+      <strong class="ct-lu-title">${leveled ? 'LEVEL UP!' : '돌파 성공!'}</strong>
+      <span class="ct-lu-name">${esc(nameOf(c))}${broke && leveled ? ' · 돌파' : ''}</span>
+      <span class="ct-lu-level">${leveled ? `Lv.${before.level}<i>▶</i><b>Lv.${after.level}</b>` : `<b>Lv.${after.level}</b>`}</span>
+      <ul class="ct-lu-stats">${rows}</ul><small>화면을 누르면 닫힙니다</small></div>`;
+    document.body.append(layer);
+    return new Promise(resolve => {
+      let timer = 0;
+      const done = () => {
+        if (dismissLevelUp !== done) return;
+        dismissLevelUp = null;
+        clearTimeout(timer);
+        layer.classList.add('is-leaving');
+        setTimeout(() => layer.remove(), 180);
+        resolve();
+      };
+      dismissLevelUp = done;
+      timer = setTimeout(done, LEVELUP_MS);
+      // 연타하던 손가락이 팝업을 바로 닫지 않도록, 나타난 직후의 누름은 무시한다.
+      const openedAt = Date.now();
+      layer.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); if (Date.now() - openedAt > 450) done(); });
+    });
+  }
+
   function afterGrowth(id) {
     save();
     sync();
     render();
     window.dispatchEvent(new Event('captain-training-updated'));
   }
-  function train(id, times = 1) {
+  let training = false;
+  async function train(id, times = 1) {
     const c = byId[id];
-    if (!c || !owned(id)) return;
+    if (!c || !owned(id) || training) return;
     const have = lootCount(TICKET), runs = Math.min(times, have);
     if (runs < 1) { window.notice?.('훈련티켓이 부족합니다. 상점 보급품에서 구입할 수 있습니다.'); return; }
     if (!window.consumeExplorationLoot?.(TICKET, runs)) { window.notice?.('훈련티켓을 사용하지 못했습니다.'); return; }
-    const before = { level: levelOf(id), bt: btOf(id) };
+    if (!cardOf(id)) openCard(id, { keepScroll: true });   // '다시' 로 부르면 카드를 먼저 되돌려 놓는다
+    const before = snapshot(id);
     const result = { id, runs, exp: 0, wasted: 0, doubles: 0, exams: 0, found: [], manuals: { manualGold: 0, manualSilver: 0, manualBronze: 0 } };
     for (let i = 0; i < runs; i++) {
       let gain = BASE_EXP;
@@ -594,30 +718,37 @@
     for (const [mid, n] of Object.entries(result.manuals)) if (n) window.grantExplorationLoot?.(mid, n);
     if (result.exams) window.grantExplorationLoot?.(CERT, result.exams);
     result.from = before; result.to = { level: levelOf(id), bt: btOf(id) };
-    afterGrowth(id);
-    showTrainResult(result);
+    training = true;                                       // 연출이 끝나 결과가 뜰 때까지 다시 훈련하거나 닫지 않는다
+    try {
+      afterGrowth(id);
+      await playGrowth(id, before);
+    } finally {
+      training = false;
+      showTrainResult(result);
+    }
   }
-  function useManual(id, manualId) {
+  async function useManual(id, manualId) {
     const c = byId[id], m = MANUALS.find(x => x.id === manualId);
-    if (!c || !m || !owned(id) || !lootCount(manualId)) return;
+    if (!c || !m || !owned(id) || !lootCount(manualId) || training) return;
     if (levelOf(id) >= MAX_LEVEL) return;
     if (!window.consumeExplorationLoot?.(manualId, 1)) return;
-    const from = levelOf(id), added = addExp(id, m.exp);
+    const before = snapshot(id), added = addExp(id, m.exp);
     afterGrowth(id);
-    window.notice?.(`${m.name} 사용 · EXP +${fmt(added)}${added < m.exp ? ` (${fmt(m.exp - added)} 초과분 소멸)` : ''}${levelOf(id) > from ? ` · Lv.${levelOf(id)}` : ''}`);
-    if (joined.length) showJoin(); else openCard(id);
+    window.notice?.(`${m.name} 사용 · EXP +${fmt(added)}${added < m.exp ? ` (${fmt(m.exp - added)} 초과분 소멸)` : ''}`);
+    const finished = await playGrowth(id, before);
+    if (finished && joined.length && cardOf(id)) showJoin();
   }
   function breakthrough(id) {
     const c = byId[id];
-    if (!c || !owned(id)) return;
+    if (!c || !owned(id) || training) return;
     const bt = btOf(id), cost = certCost(bt);
     if (levelOf(id) < capOf(bt) || levelOf(id) >= MAX_LEVEL) return;
     if (lootCount(CERT) < cost || !window.consumeExplorationLoot?.(CERT, cost)) { window.notice?.(`진급 증서가 ${cost}개 필요합니다.`); return; }
+    const before = snapshot(id);
     state.captains[id].bt = bt + 1;
     addExp(id, 0);
     afterGrowth(id);
-    window.notice?.(`${nameOf(c)} 돌파 성공 · 최대 Lv.${capOf(bt + 1)}`);
-    if (joined.length) showJoin(); else openCard(id);
+    playGrowth(id, before).then(finished => { if (finished && joined.length && cardOf(id)) showJoin(); });
   }
 
   // 훈련 결과
@@ -625,13 +756,14 @@
   function showTrainResult(r) {
     lastTrain = r;
     const c = byId[r.id];
+    rememberScroll();
     closeModal();
     const manualRows = MANUALS.filter(m => r.manuals[m.id]).map(m => `<span class="ct-loot ${m.tier}"><img src="${m.image}" alt=""/>${m.short} ×${r.manuals[m.id]}</span>`).join('');
     const levelUp = r.to.level > r.from.level;
     const rows = [
       `<li><span>경험치</span><b>+${fmt(r.exp)}</b>${r.doubles ? `<em class="ct-double">2배 ×${r.doubles}</em>` : ''}</li>`,
       `<li><span>레벨</span><b>${levelUp ? `Lv.${r.from.level} → Lv.${r.to.level}` : `Lv.${r.to.level}`}</b>${levelUp ? '<em class="ct-up">LEVEL UP</em>' : ''}</li>`,
-      `<li class="wrap"><span>함장 매뉴얼</span><div class="ct-loots">${manualRows || '<i>획득 없음</i>'}</div></li>`,
+      `<li class="wrap"><span>전술교범</span><div class="ct-loots">${manualRows || '<i>획득 없음</i>'}</div></li>`,
       r.exams ? `<li class="exam"><span>진급 시험 합격</span><b>진급 증서 +${r.exams}</b><em class="ct-up">×${r.exams}</em></li>` : '',
       r.wasted ? `<li class="note"><span>돌파 대기로 적립되지 않은 경험치 ${fmt(r.wasted)}</span></li>` : ''
     ].join('');
@@ -670,6 +802,7 @@
     const id = joined.shift();
     if (!id) return;
     const c = byId[id];
+    rememberScroll();
     closeModal();
     const modal = document.createElement('div');
     modal.className = 'ct-modal ct-ceremony';
@@ -681,7 +814,7 @@
   let ceremonyTimer = 0;
   // 타이틀·연령 확인·인트로 영상·튜토리얼·시나리오 대화가 떠 있으면 기다린다.
   const shown = el => { if (!el || el.hidden) return false; const s = getComputedStyle(el); return s.display !== 'none' && s.visibility !== 'hidden' && Number(s.opacity) > 0 && el.getClientRects().length > 0; };
-  const BLOCKERS = '#title-screen, dialog.age-gate, #intro-video, .eva9-tutorial, .luca-tutorial, .farah-tutorial, .mars-scenario, .captain-select-overlay, .ct-modal';
+  const BLOCKERS = '#title-screen, dialog.age-gate, #intro-video, .eva9-tutorial, .luca-tutorial, .farah-tutorial, .mars-scenario, .captain-select-overlay, .ct-modal, .ct-levelup';
   const busy = () => document.hidden || document.getElementById('battle')?.classList.contains('active') || [...document.querySelectorAll(BLOCKERS)].some(el => el.tagName === 'DIALOG' ? el.open : shown(el));
   function queueCeremony() {
     const opening = state.unlocked && !state.unlockSeen;
@@ -750,14 +883,15 @@
   // ── 이벤트 ────────────────────────────────────────────────────────────
   document.addEventListener('click', event => {
     const t = event.target;
-    if (t.closest('[data-ct-close]')) { closeModal(); lastCard = null; if (joined.length) showJoin(); return; }
-    if (t.closest('[data-ct-join-ok]')) { closeModal(); if (joined.length) showJoin(); else if (lastCard && isCaptainTabOpen()) openCard(lastCard); return; }
+    if (training && t.closest('[data-ct-close]')) return;
+    if (t.closest('[data-ct-close]')) { closeLevelUp(); closeModal(); lastCard = null; if (joined.length) showJoin(); return; }
+    if (t.closest('[data-ct-join-ok]')) { closeModal(); if (joined.length) showJoin(); else if (lastCard && isCaptainTabOpen()) openCard(lastCard, { keepScroll: true }); return; }
     if (t.closest('[data-ct-goto]')) { closeModal(); window.show?.('summon'); window.summonTab?.('captain'); return; }
     const train_ = t.closest('[data-ct-train]'); if (train_) { train(train_.dataset.ctTrain, Number(train_.dataset.times) || 1); return; }
     const manual = t.closest('[data-ct-manual]'); if (manual) { useManual(manual.dataset.ctId, manual.dataset.ctManual); return; }
     const brk = t.closest('[data-ct-break]'); if (brk) { breakthrough(brk.dataset.ctBreak); return; }
     if (t.closest('[data-ct-again]') && lastTrain) { train(lastTrain.id, lastTrain.runs); return; }
-    if (t.closest('[data-ct-result-ok]') && lastTrain) { const r = lastTrain; closeModal(); if (r.found.length) showDiscovery(r.found[0]); else if (joined.length) showJoin(); else openCard(r.id); return; }
+    if (t.closest('[data-ct-result-ok]') && lastTrain) { const r = lastTrain; closeModal(); if (r.found.length) showDiscovery(r.found[0]); else if (joined.length) showJoin(); else openCard(r.id, { keepScroll: true }); return; }
     const disc = t.closest('[data-ct-discovery-ok]'); if (disc) { const rest = lastTrain?.found?.filter(x => x !== disc.dataset.ctDiscoveryOk) || []; if (lastTrain) lastTrain.found = rest; if (rest.length) showDiscovery(rest[0]); else openCard(disc.dataset.ctDiscoveryOk); return; }
     const rec = t.closest('[data-ct-recruit]'); if (rec) { recruit(rec.dataset.ctRecruit); return; }
     const pick = t.closest('[data-ct-pick]');
@@ -774,9 +908,19 @@
     const slot = t.closest('[data-ct-slot]'); if (slot) { openPicker(Number(slot.dataset.ctSlot)); return; }
     const card = t.closest('[data-ct-open]'); if (card) openCard(card.dataset.ctOpen);
   });
-  document.addEventListener('keydown', event => { if (event.key === 'Escape' && document.querySelector('.ct-modal:not(.ct-ceremony)')) closeModal(); });
+  document.addEventListener('keydown', event => { if (event.key === 'Escape') { if (dismissLevelUp) closeLevelUp(); else if (!training && document.querySelector('.ct-modal:not(.ct-ceremony)')) closeModal(); } });
+
+  // 레벨이 가장 높은 함장. 레벨이 같으면 고급 함장을 먼저 고른다.
+  function bestCaptain() {
+    if (!state.unlocked) return null;
+    const top = CAPTAINS.filter(c => owned(c.id)).sort((a, b) => levelOf(b.id) - levelOf(a.id) || (b.grade === 'elite') - (a.grade === 'elite'))[0];
+    if (!top) return null;
+    const full = nameOf(top);
+    return { id: top.id, name: full.split(' ')[0], fullName: full, level: levelOf(top.id), grade: top.grade, gradeName: top.grade === 'elite' ? '고급' : '일반' };
+  }
 
   window.CaptainTraining = {
+    best: bestCaptain,
     battleEffects,
     insignia,
     isUnlocked: () => state.unlocked,
@@ -801,7 +945,7 @@
       }
     };
     paintTab();
-    setTimeout(sync, 300);
+    setTimeout(() => { sync(); window.dispatchEvent(new Event('captain-training-updated')); }, 300);
   });
   window.addEventListener('campaign-gate-cleared', () => setTimeout(sync, 60));
   ['fleet-ownership-updated', 'game-resources-updated', 'commander-character-changed'].forEach(name => window.addEventListener(name, () => setTimeout(sync, 30)));
