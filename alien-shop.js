@@ -338,7 +338,8 @@
   }
   function membershipSlotMarkup(slot) {
     const d = membershipDescriptor(slot);
-    return `<article class="alien-shop-good membership-card${slot.kind === 'ship' ? ' is-ship' : ''}"><div class="alien-shop-good-art"><img src="${d.image}" alt="" /></div><div class="alien-shop-good-bottom membership-bottom"><div class="membership-info"><span class="alien-shop-good-badge membership-badge">MEMBERSHIP</span><h3>${d.title}</h3><p>${d.sub || '사자증표로 교환하는 멤버십 상품'}</p></div><button type="button" data-membership-buy="${slot.id}" ${slot.bought ? 'disabled' : ''}>${slot.bought ? '구매 완료' : `<img class="membership-token-icon" src="icons/lion-token.png" alt="사자증표"/> ${format(d.price)}`}</button></div></article>`;
+    const owned = !slot.bought && slot.kind === 'ship' && Boolean(window.isFrigateOwned?.(slot.shipName));
+    return `<article class="alien-shop-good membership-card${slot.kind === 'ship' ? ' is-ship' : ''}"><div class="alien-shop-good-art"><img src="${d.image}" alt="" /></div><div class="alien-shop-good-bottom membership-bottom"><div class="membership-info"><span class="alien-shop-good-badge membership-badge">MEMBERSHIP</span><h3>${d.title}</h3><p>${d.sub || '사자증표로 교환하는 멤버십 상품'}</p></div><button type="button" data-membership-buy="${slot.id}" ${slot.bought || owned ? 'disabled' : ''}>${slot.bought ? '구매 완료' : owned ? '보유 중' : `<img class="membership-token-icon" src="icons/lion-token.png" alt="사자증표"/> ${format(d.price)}`}</button></div></article>`;
   }
   // 멤버십 서비스 잠금: 미개방이면 판매대 중앙에 잠금 안내를 띄우고, 누르면 증표 2개로 해제할지 묻는다.
   const MEMBERSHIP_UNLOCK_KEY = 'starfleet-membership-unlocked-v1';
@@ -405,6 +406,7 @@
     const state = membershipState();
     const slot = state.slots.find(item => item.id === id);
     if (!slot || slot.bought) return;
+    if (slot.kind === 'ship' && window.isFrigateOwned?.(slot.shipName)) { showToast('이미 보유한 프리깃입니다.'); return; }
     const d = membershipDescriptor(slot);
     const current = balances();
     if (Number(current[d.currency]) < d.price) { showToast(`${d.unit}이 부족합니다.`); return; }

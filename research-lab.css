@@ -74,7 +74,7 @@
 #summon .captain-coming-soon strong{display:inline-block;margin-top:8px;padding:4px 12px;border:1px solid #55d88c;border-radius:3px;background:linear-gradient(135deg,#1b5b3b,#113023);color:#c6ffdc;font-size:11px;letter-spacing:.12em;box-shadow:inset 0 1px #d8ffec55,0 0 14px #2df27d55}
 #summon .captain-coming-soon p{margin:9px 0 0;color:#a6c5b1;font-size:10px}
 #summon .summon-tabs .research-tab-captain:disabled{cursor:not-allowed;filter:saturate(.72)}
-#summon .summon-tabs .research-tab-captain:disabled::after{content:"업데이트 예정";inset:0;left:0;right:0;bottom:0;height:auto;display:grid;place-items:center;z-index:4;opacity:1;transform:none;animation:none;border:1px solid #4ec987;background:linear-gradient(135deg,#071911ed,#123524ed);color:#a6ffc9;font-size:9px;font-weight:1000;letter-spacing:.08em;text-shadow:0 0 9px #39ff8b66;box-shadow:inset 0 1px #caffdf22,0 0 12px #1ce76d22;pointer-events:auto}
+#summon .summon-tabs .research-tab-captain:disabled::after{content:"시나리오 진행필요";text-align:center;line-height:1.6;padding:0 4px;word-break:keep-all;inset:0;left:0;right:0;bottom:0;height:auto;display:grid;place-items:center;z-index:4;opacity:1;transform:none;animation:none;border:1px solid #4ec987;background:linear-gradient(135deg,#071911ed,#123524ed);color:#a6ffc9;font-size:9px;font-weight:1000;letter-spacing:.08em;text-shadow:0 0 9px #39ff8b66;box-shadow:inset 0 1px #caffdf22,0 0 12px #1ce76d22;pointer-events:auto}
 
 /* Research selector: compact command-console plates with specialist insignias. */
 #summon .summon-tabs{

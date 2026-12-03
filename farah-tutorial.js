@@ -228,6 +228,7 @@
   const finish=()=>{const reachedMarsFive=state.step==='final';setStep('complete');window.notice?.('파라의 튜토리얼을 마쳤습니다.');if(reachedMarsFive){window.show?.('home');window.dispatchEvent(new Event('farah-tutorial-completed'));}};
   const grantGateShip=gate=>{
     const name=SHIPS[gate];if(!name||state.grants[gate])return true;
+    if(window.isFrigateOwned?.(name)){state.grants[gate]=true;save();return true;}
     const before=Number(window.getFleetCatalog?.().find(ship=>ship.name===name)?.copies)||0;
     window.acquireFleetShip?.(name);
     const after=Number(window.getFleetCatalog?.().find(ship=>ship.name===name)?.copies)||0;

@@ -703,8 +703,8 @@ window.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  tabs.insertAdjacentHTML('beforeend', `<button class="research-tab research-tab-captain" data-research="captain" aria-pressed="false" aria-label="함장 훈련, 업데이트 예정" disabled><span class="research-tab-badge" aria-hidden="true"><span class="research-badge-orbit"></span><svg viewBox="0 0 48 48"><path d="M24 5 38 11v12c0 10-5.8 16.6-14 21-8.2-4.4-14-11-14-21V11Z"/><path d="m24 13 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2-4.5-4.4 6.2-.9Z"/></svg></span><span class="research-tab-copy"><small>COMMAND LINK</small><strong>함장 훈련</strong></span></button>`);
-  weaponPool.insertAdjacentHTML('afterend', `<div id="captain-pool" class="summon-pool hidden"><div class="summon-art captain-art"><div class="captain-avatar">★</div><i>✦</i><i>✦</i></div><div class="captain-coming-soon"><small>COMMANDER TRAINING</small><b>함장 훈련</b><strong>업데이트 예정</strong><p>함장 육성 및 고유 전술 시스템을 준비 중입니다.</p></div></div>`);
+  tabs.insertAdjacentHTML('beforeend', `<button class="research-tab research-tab-captain" data-research="captain" aria-pressed="false" aria-label="함장 훈련, 시나리오 진행필요" disabled><span class="research-tab-badge" aria-hidden="true"><span class="research-badge-orbit"></span><svg viewBox="0 0 48 48"><path d="M24 5 38 11v12c0 10-5.8 16.6-14 21-8.2-4.4-14-11-14-21V11Z"/><path d="m24 13 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2-5.6-2.9-5.6 2.9 1.1-6.2-4.5-4.4 6.2-.9Z"/></svg></span><span class="research-tab-copy"><small>COMMAND LINK</small><strong>함장 훈련</strong></span></button>`);
+  weaponPool.insertAdjacentHTML('afterend', `<div id="captain-pool" class="summon-pool hidden"><div class="summon-art captain-art"><div class="captain-avatar">★</div><i>✦</i><i>✦</i></div><div class="captain-coming-soon"><small>COMMANDER TRAINING</small><b>함장 훈련</b><strong>시나리오 진행필요</strong><p>시나리오를 진행하면 개방됩니다.</p></div></div>`);
 
   window.summonTab = (kind) => {
     ['ship', 'weapon', 'captain'].forEach((type) => document.getElementById(`${type}-pool`).classList.toggle('hidden', type !== kind));

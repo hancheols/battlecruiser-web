@@ -1082,6 +1082,7 @@ function initializeFleetFormation(){
     if(!resolved)return false;
     if(resolved.isFrame||availableFleetShips.some(candidate=>fleetShipKey(candidate)===fleetShipKey(resolved))){const variants=shipVariants(resolved),base=variants.find(item=>item.stars===0);if(base)base.copies+=1;else variants.push({stars:0,copies:1});enhancementState[shipKey(resolved)]={variants};saveShipProgress();}
     if(resolved.isFrame)return false;
+    if(resolved.type==='frigate'&&!discoveredShips[shipKey(resolved)]){discoveredShips[shipKey(resolved)]=true;saveDiscoveredShips();}
     const firstEmpty=fleetAssignments.findIndex((candidate,index)=>!candidate&&(index===3)===(resolved?.type==='frigate'));if(firstEmpty<0||fleetAssignments.some(candidate=>fleetShipKey(candidate)===fleetShipKey(resolved)))return false;
     return assignFleetShip(firstEmpty,resolved);
   };
@@ -1091,6 +1092,12 @@ function initializeFleetFormation(){
   let discoveredShips={};
   try{discoveredShips=JSON.parse(localStorage.getItem(shipDiscoveryStorageKey)||'{}')||{};}catch{discoveredShips={};}
   const saveDiscoveredShips=()=>{try{localStorage.setItem(shipDiscoveryStorageKey,JSON.stringify(discoveredShips));}catch{}};
+  // 프리깃은 한 척만 가진다. 획득 기록이나 보유 수 중 하나라도 있으면 이미 얻은 것이다.
+  const ownsFrigate=ship=>ship?.type==='frigate'&&(!!discoveredShips[shipKey(ship)]||normalizedVariants(ship).some(item=>item.copies>0));
+  // 한 번의 탐색(10회) 안에서 먼저 뽑혀 지급을 기다리는 프리깃
+  const pendingFrigates=new Set();
+  const frigateTaken=ship=>ship?.type==='frigate'&&(ownsFrigate(ship)||pendingFrigates.has(shipKey(ship)));
+  window.isFrigateOwned=name=>ownsFrigate(availableFleetShips.find(ship=>ship.type==='frigate'&&ship.name===name));
   const firstTokenEventKey='starfleet-first-token-event-v1';
   window.purchaseFirstTokenEvent=()=>{
     if(localStorage.getItem(firstTokenEventKey)==='claimed')return {ok:false,reason:'이미 구매한 이벤트입니다.'};
@@ -1188,8 +1195,8 @@ function initializeFleetFormation(){
   const explorationShips=availableFleetShips.filter(ship=>!explorationUnavailableShips.has(ship.name));
   // SSR 함선 교환권: 교환 가능한 SSR 함선 목록과 교환 처리(함선 탐색과 같은 방식으로 보유·도감 등록)
   // Membership Service: L급 함선 목록과 지급(이름으로 찾아 획득 처리)
-  window.getLClassShips=()=>availableFleetShips.filter(ship=>ship.rarity==='L'&&!ship.isFrame);
-  window.grantMembershipShip=name=>{const ship=availableFleetShips.find(candidate=>candidate.rarity==='L'&&candidate.name===name);if(!ship)return false;window.acquireFleetShip(ship);return true;};
+  window.getLClassShips=()=>availableFleetShips.filter(ship=>ship.rarity==='L'&&!ship.isFrame&&!ownsFrigate(ship));
+  window.grantMembershipShip=name=>{const ship=availableFleetShips.find(candidate=>candidate.rarity==='L'&&candidate.name===name);if(!ship||ownsFrigate(ship))return false;window.acquireFleetShip(ship);return true;};
   // 쿠폰: 코드마다 한 기기에서 한 번만 쓸 수 있다. 함선은 함대 편성은 건드리지 않고 보유 목록에만 1척씩 넣는다.
   // 테스트용 코드는 앱 파일에 그대로 보이므로 출시 전에 모두 지웠다. 정식 쿠폰은 서버에서 코드·기한·횟수를 확인하는 방식으로 만든다.
   const COUPON_STORAGE_KEY='starfleet-coupons-v1';
@@ -1203,7 +1210,7 @@ function initializeFleetFormation(){
     if(usedCoupons().includes(code))return {ok:false,reason:'used'};
     let ships=0;
     if(coupon.ships){
-      for(const ship of availableFleetShips.filter(candidate=>candidate.rarity===coupon.ships&&!candidate.isFrame)){
+      for(const ship of availableFleetShips.filter(candidate=>candidate.rarity===coupon.ships&&!candidate.isFrame&&!ownsFrigate(candidate))){
         const variants=shipVariants(ship),base=variants.find(item=>item.stars===0);
         if(base)base.copies+=1;else variants.push({stars:0,copies:1,rarity:ship.rarity});
         enhancementState[shipKey(ship)]={variants};
@@ -1216,10 +1223,10 @@ function initializeFleetFormation(){
     try{localStorage.setItem(COUPON_STORAGE_KEY,JSON.stringify([...usedCoupons(),code]));}catch{}
     return {ok:true,ships};
   };
-  window.getSsrTicketShips=()=>availableFleetShips.filter(ship=>ship.rarity==='SSR'&&!ship.isFrame).map(ship=>({...ship,typeName:fleetTypeNames[ship.type]||ship.type}));
+  window.getSsrTicketShips=()=>availableFleetShips.filter(ship=>ship.rarity==='SSR'&&!ship.isFrame&&!ownsFrigate(ship)).map(ship=>({...ship,typeName:fleetTypeNames[ship.type]||ship.type}));
   window.redeemSsrShipTicket=ship=>{
     const resolved=availableFleetShips.find(candidate=>candidate.rarity==='SSR'&&fleetShipKey(candidate)===fleetShipKey(ship));
-    if(!resolved)return false;
+    if(!resolved||ownsFrigate(resolved))return false;
     discoveredShips[shipKey(resolved)]=true;saveDiscoveredShips();
     window.acquireFleetShip(resolved);
     window.refreshFleetSlotStars?.();
@@ -1227,7 +1234,7 @@ function initializeFleetFormation(){
   };
   // 정밀탐색: 선택한 함종만 뽑고, 정밀탐색드론을 소모한다(탐색이 끝나면 기본 탐색으로 되돌린다).
   const precisionSearch={type:null,itemId:'scoutTron'};
-  const activeExplorationShips=()=>explorationShips.filter(ship=>(!precisionSearch.type||ship.type===precisionSearch.type)&&(ship.type!=='frigate'||!discoveredShips[shipKey(ship)]));
+  const activeExplorationShips=()=>explorationShips.filter(ship=>(!precisionSearch.type||ship.type===precisionSearch.type)&&!frigateTaken(ship));
   const precisionSearchTypes=[['dreadnought','중전함'],['battlecruiser','전투순양함'],['destroyer','구축함']];
   const precisionTypeTiles=[
     {type:'dreadnought',label:'중전함',ship:'니미츠',image:'dreadnought-nimitz-codex.png'},
@@ -1281,7 +1288,8 @@ function initializeFleetFormation(){
     ssrGuaranteeState.lDraws=Math.max(0,Math.floor(Number(saved.lDraws)||0))%100;
     ssrGuaranteeState.points=Math.max(0,Math.floor(Number(saved.points)||0));
   }catch{}
-  const selectedSsrGuaranteeShip=()=>ssrGuaranteeShips.find(ship=>shipKey(ship)===ssrGuaranteeState.selectedShipKey)||ssrGuaranteeShips[0];
+  const eligibleGuaranteeShips=()=>ssrGuaranteeShips.filter(ship=>!frigateTaken(ship));
+  const selectedSsrGuaranteeShip=()=>{const list=eligibleGuaranteeShips();return list.find(ship=>shipKey(ship)===ssrGuaranteeState.selectedShipKey)||list[0]||ssrGuaranteeShips[0];};
   const saveSsrGuarantee=()=>{try{localStorage.setItem(ssrGuaranteeStorageKey,JSON.stringify(ssrGuaranteeState));}catch{}};
   let ssrGuaranteePanel=null;
   const renderSsrGuaranteePanel=()=>{
@@ -1309,7 +1317,7 @@ function initializeFleetFormation(){
     const member=scoutMembership();
     const overlay=document.createElement('div');overlay.className='scout-point-shop';
     // 프리깃은 한 척만 가질 수 있으므로 이미 얻은 프리깃은 교환 목록에서 뺀다.
-    const ships=explorationShips.filter(ship=>ship.rarity===tab&&(ship.type!=='frigate'||!discoveredShips[shipKey(ship)]));
+    const ships=explorationShips.filter(ship=>ship.rarity===tab&&!frigateTaken(ship));
     const locked=tab==='L'&&!member,price=scoutPointPrice(tab);
     overlay.innerHTML=`<section class="scout-point-dialog" role="dialog" aria-modal="true" aria-label="탐색 포인트 교환"><header><div><small>SCOUT POINT EXCHANGE</small><h2>탐색 포인트 교환</h2></div><button type="button" class="scout-point-close" aria-label="닫기">×</button></header>
       <p class="scout-point-balance">보유 포인트 <b>${ssrGuaranteeState.points.toLocaleString('ko-KR')}</b><span>탐색 1회마다 1포인트</span>${member?'<em>Membership 20% 할인 적용</em>':''}</p>
@@ -1335,7 +1343,7 @@ function initializeFleetFormation(){
   const openSsrGuaranteePicker=()=>{
     document.querySelector('.ssr-guarantee-picker-overlay')?.remove();
     const overlay=document.createElement('div');overlay.className='ssr-guarantee-picker-overlay';
-    overlay.innerHTML=`<section class="ssr-guarantee-picker" role="dialog" aria-modal="true" aria-label="SSR 확정 함선 선택"><header><div><small>SELECT TARGET · SSR</small><h2>확정 획득 함선 선택</h2></div><button type="button" class="ssr-guarantee-picker-close" aria-label="닫기">×</button></header><p>이미지를 누르면 50번째 탐색의 목표 함선으로 지정됩니다.</p><div class="ssr-guarantee-carousel"><button type="button" class="ssr-guarantee-arrow previous" aria-label="이전 함선 3개">‹</button><div class="ssr-guarantee-track">${ssrGuaranteeShips.map(ship=>`<button type="button" class="ssr-guarantee-option${shipKey(ship)===ssrGuaranteeState.selectedShipKey?' selected':''}" data-ssr-key="${shipKey(ship)}" aria-label="${ship.name} 선택"><span class="ssr-guarantee-option-image"><img src="${ship.image}" alt=""/></span><b>${ship.name}</b><small>${typeDisplayLabels[ship.type]||'함선'}</small></button>`).join('')}</div><button type="button" class="ssr-guarantee-arrow next" aria-label="다음 함선 3개">›</button></div><div class="ssr-guarantee-picker-footer">좌우로 밀어 다른 SSR 함선을 확인하세요</div></section>`;
+    overlay.innerHTML=`<section class="ssr-guarantee-picker" role="dialog" aria-modal="true" aria-label="SSR 확정 함선 선택"><header><div><small>SELECT TARGET · SSR</small><h2>확정 획득 함선 선택</h2></div><button type="button" class="ssr-guarantee-picker-close" aria-label="닫기">×</button></header><p>이미지를 누르면 50번째 탐색의 목표 함선으로 지정됩니다.</p><div class="ssr-guarantee-carousel"><button type="button" class="ssr-guarantee-arrow previous" aria-label="이전 함선 3개">‹</button><div class="ssr-guarantee-track">${eligibleGuaranteeShips().map(ship=>`<button type="button" class="ssr-guarantee-option${shipKey(ship)===shipKey(selectedSsrGuaranteeShip())?' selected':''}" data-ssr-key="${shipKey(ship)}" aria-label="${ship.name} 선택"><span class="ssr-guarantee-option-image"><img src="${ship.image}" alt=""/></span><b>${ship.name}</b><small>${typeDisplayLabels[ship.type]||'함선'}</small></button>`).join('')}</div><button type="button" class="ssr-guarantee-arrow next" aria-label="다음 함선 3개">›</button></div><div class="ssr-guarantee-picker-footer">좌우로 밀어 다른 SSR 함선을 확인하세요</div></section>`;
     document.body.append(overlay);
     const close=()=>overlay.remove(),track=overlay.querySelector('.ssr-guarantee-track');
     overlay.querySelector('.ssr-guarantee-picker-close').onclick=close;
@@ -1469,23 +1477,26 @@ function initializeFleetFormation(){
     removeShipExploreOverlay();
     if(freeUsed){markFreeSearchUsed();window.syncExplorationCostLabels?.();}
     let bonusL=0;
+    pendingFrigates.clear();
+    const hold=draw=>{if(draw?.kind==='ship'&&draw.ship.type==='frigate')pendingFrigates.add(shipKey(draw.ship));return draw;};
     const draws=Array.from({length:count},()=>{
       const guaranteed=ssrGuaranteeState.draws===49;
       const draw=guaranteed?{kind:'ship',ship:selectedSsrGuaranteeShip(),guaranteed:true}:drawExplorationReward();
       ssrGuaranteeState.draws=(ssrGuaranteeState.draws+1)%50;
       ssrGuaranteeState.lDraws=(ssrGuaranteeState.lDraws+1)%100;if(ssrGuaranteeState.lDraws===0)bonusL+=1;
       ssrGuaranteeState.points+=1;
-      return draw;
+      return hold(draw);
     });
-    const pickShip=rarity=>{const pool=activeExplorationShips().filter(ship=>ship.rarity===rarity),all=explorationShips.filter(ship=>ship.rarity===rarity),list=pool.length?pool:all;return list[Math.floor(Math.random()*list.length)];};
+    const pickShip=rarity=>{const pool=activeExplorationShips().filter(ship=>ship.rarity===rarity),all=explorationShips.filter(ship=>ship.rarity===rarity&&!frigateTaken(ship)),list=pool.length?pool:all;return list[Math.floor(Math.random()*list.length)];};
     // 10회 탐색: SR 이상 함선이 하나도 없으면 마지막 결과를 무작위 SR 함선으로 바꾼다.
-    if(count===10&&!draws.some(draw=>draw.kind==='ship'&&['SR','SSR','L'].includes(draw.ship.rarity))){const ship=pickShip('SR');if(ship)draws[draws.length-1]={kind:'ship',ship,srGuaranteed:true};}
+    if(count===10&&!draws.some(draw=>draw.kind==='ship'&&['SR','SSR','L'].includes(draw.ship.rarity))){const ship=pickShip('SR');if(ship)draws[draws.length-1]=hold({kind:'ship',ship,srGuaranteed:true});}
     // 100회마다: 그 회차 결과는 그대로 두고 무작위 L급 함선 1척을 추가로 준다.
-    for(let index=0;index<bonusL;index+=1){const ship=pickShip('L');if(ship)draws.push({kind:'ship',ship,bonusL:true});}
+    for(let index=0;index<bonusL;index+=1){const ship=pickShip('L');if(ship)draws.push(hold({kind:'ship',ship,bonusL:true}));}
     draws.forEach(draw=>{
       if(draw.kind==='item')window.grantExplorationLoot(draw.itemId,draw.count);
       else{const key=shipKey(draw.ship);draw.firstDiscovery=!discoveredShips[key];discoveredShips[key]=true;window.acquireFleetShip(draw.ship);}
     });
+    pendingFrigates.clear();
     saveSsrGuarantee();renderSsrGuaranteePanel();
     saveDiscoveredShips();
     window.dispatchEvent(new CustomEvent('ship-exploration-completed',{detail:{count}}));
