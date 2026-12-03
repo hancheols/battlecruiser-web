@@ -36,7 +36,14 @@
 #collection .formation-stage .formation-slot .pedestal-label small{font-size:clamp(6px,1.6cqw,8px)!important;line-height:1.1;letter-spacing:.03em}
 #collection .formation-stage .formation-slot .pedestal-label b{max-width:96%;font-size:clamp(9px,2.7cqw,13px)!important;line-height:1.1;letter-spacing:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #collection .formation-stage .formation-slot.frigate-locked{filter:none;opacity:.85}
-#collection .formation-stage .formation-slot.frigate-locked .empty-hologram{visibility:hidden}
+/* 프리깃 칸은 잠겨 있어도 이름이 보여야 찾을 수 있다. */
+#collection .formation-stage .formation-slot.slot-3 .empty-hologram{align-content:center;justify-items:center;gap:3px}
+#collection .formation-stage .formation-slot.slot-3 .empty-hologram b{padding:3px 10px;border:1px solid #bdefff;border-radius:999px;background:#08253ae6;color:#fff;font:900 clamp(12px,3.6cqw,17px)/1.2 var(--font-display);letter-spacing:.04em;white-space:nowrap;box-shadow:0 0 12px #59d3ff99}
+#collection .formation-stage .formation-slot.slot-3 .empty-hologram i{font-style:normal;white-space:nowrap}
+#collection .formation-stage .formation-slot.frigate-locked .empty-hologram{visibility:visible;animation:none;opacity:1}
+#collection .formation-stage .formation-slot.frigate-locked .empty-hologram i{display:none}
+#collection .formation-stage .formation-slot.frigate-locked .empty-hologram{transform:translateY(22%)}
+#collection .formation-stage .formation-slot.frigate-locked .frigate-slot-lock{top:36%}
 #collection .formation-stage .frigate-slot-lock{top:50%;font-size:clamp(16px,5cqw,24px)}
 #collection .formation-stage .formation-slot.dragging{opacity:.4}
 #collection .formation-stage .formation-slot.drag-over{outline:1px solid #bcf6ff;outline-offset:-5px}

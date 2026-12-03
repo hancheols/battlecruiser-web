@@ -821,7 +821,7 @@ function initializeFleetFormation(){
   hangarButton.classList.add('fleet-hangar-button');
   hangarButton.setAttribute('aria-label','격납고 · 보유 함선과 함선 도감');hangarButton.title='격납고';
   hangarButton.innerHTML='<span class="fleet-hangar-copy"><b>격납고</b><small>HANGAR</small></span>';
-  ['Dreadnought','BattleCruiser','Destroyer','Frigate'].forEach((name,i)=>{stage.insertAdjacentHTML('beforeend',`<div class="formation-slot slot-${i}" data-fleet-slot="${i}" data-slot-role="${name}" aria-label="${name} slot"><div class="hologram-mount"></div><div class="hologram-base" aria-hidden="true"><span>＋</span><span class="hologram-ticker"></span><span class="empty-hologram">함선 배치</span></div><span class="pedestal-label" aria-hidden="true"></span>${i===3?'<span class="frigate-slot-lock" aria-hidden="true">🔒</span><span class="frigate-slot-warning" role="status" hidden></span>':''}</div>`);});
+  ['Dreadnought','BattleCruiser','Destroyer','Frigate'].forEach((name,i)=>{stage.insertAdjacentHTML('beforeend',`<div class="formation-slot slot-${i}" data-fleet-slot="${i}" data-slot-role="${name}" aria-label="${name} slot"><div class="hologram-mount"></div><div class="hologram-base" aria-hidden="true"><span>＋</span><span class="hologram-ticker"></span><span class="empty-hologram">${i===3?'<b>프리깃</b><i>함선 배치</i>':'함선 배치'}</span></div><span class="pedestal-label" aria-hidden="true"></span>${i===3?'<span class="frigate-slot-lock" aria-hidden="true">🔒</span><span class="frigate-slot-warning" role="status" hidden></span>':''}</div>`);});
   let power=1280,timer;
   window.getFleetPower=()=>power;
   window.setFleetPower=value=>{
@@ -1077,7 +1077,7 @@ function initializeFleetFormation(){
     if(!resolved)return false;
     if(resolved.isFrame||availableFleetShips.some(candidate=>fleetShipKey(candidate)===fleetShipKey(resolved))){const variants=shipVariants(resolved),base=variants.find(item=>item.stars===0);if(base)base.copies+=1;else variants.push({stars:0,copies:1});enhancementState[shipKey(resolved)]={variants};saveShipProgress();}
     if(resolved.isFrame)return false;
-    const firstEmpty=fleetAssignments.findIndex((candidate,index)=>!candidate&&(index!==3||resolved?.type==='frigate'));if(firstEmpty<0||fleetAssignments.some(candidate=>fleetShipKey(candidate)===fleetShipKey(resolved)))return false;
+    const firstEmpty=fleetAssignments.findIndex((candidate,index)=>!candidate&&(index===3)===(resolved?.type==='frigate'));if(firstEmpty<0||fleetAssignments.some(candidate=>fleetShipKey(candidate)===fleetShipKey(resolved)))return false;
     return assignFleetShip(firstEmpty,resolved);
   };
   window.addEventListener('fleet-ship-acquired',event=>window.acquireFleetShip(event.detail));

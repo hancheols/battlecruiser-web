@@ -1,0 +1,20 @@
+/* 튜토리얼에서 눌러야 할 곳을 가리키는 화살표. 누르기를 방해하지 않도록 pointer-events 를 끈다. */
+.tutorial-arrow{position:fixed;left:0;top:0;z-index:2147483300;pointer-events:none;visibility:hidden;width:max-content}
+.tutorial-arrow.is-on{visibility:visible}
+.tutorial-arrow-bounce{display:flex;flex-direction:column;align-items:center;gap:2px;animation:tutorialArrowDown .62s ease-in-out infinite alternate}
+.tutorial-arrow b{order:0;padding:4px 9px;border:2px solid #fff;border-radius:999px;background:#c8251d;color:#fff;font:900 12px/1.2 var(--font-display);white-space:nowrap;box-shadow:0 3px 10px #000b}
+.tutorial-arrow svg{order:1;display:block;width:44px;height:48px;overflow:visible;filter:drop-shadow(0 0 2px #000) drop-shadow(0 0 9px #ffd34d) drop-shadow(0 5px 7px #000a)}
+.tutorial-arrow path{fill:#ffd12e;stroke:#fff;stroke-width:3.5;stroke-linejoin:round}
+.tutorial-arrow[data-dir="up"] .tutorial-arrow-bounce{animation-name:tutorialArrowUp}
+.tutorial-arrow[data-dir="up"] b{order:1}
+.tutorial-arrow[data-dir="up"] svg{order:0;transform:rotate(180deg)}
+.tutorial-arrow[data-dir="right"] .tutorial-arrow-bounce{flex-direction:row;animation-name:tutorialArrowRight}
+.tutorial-arrow[data-dir="right"] svg{transform:rotate(-90deg)}
+.tutorial-arrow[data-dir="left"] .tutorial-arrow-bounce{flex-direction:row;animation-name:tutorialArrowLeft}
+.tutorial-arrow[data-dir="left"] b{order:1}
+.tutorial-arrow[data-dir="left"] svg{order:0;transform:rotate(90deg)}
+@keyframes tutorialArrowDown{from{transform:translateY(-9px)}to{transform:translateY(5px)}}
+@keyframes tutorialArrowUp{from{transform:translateY(9px)}to{transform:translateY(-5px)}}
+@keyframes tutorialArrowRight{from{transform:translateX(-9px)}to{transform:translateX(5px)}}
+@keyframes tutorialArrowLeft{from{transform:translateX(9px)}to{transform:translateX(-5px)}}
+@media(prefers-reduced-motion:reduce){.tutorial-arrow-bounce{animation:none!important}}

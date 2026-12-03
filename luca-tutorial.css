@@ -13,3 +13,7 @@
 /* 상점 버튼 강조: 크게 커졌다 줄어드는 빛 (루카 대사 중) */
 .luca-shop-pulse{animation:lucaShopPulse 1s ease-in-out infinite;outline:3px solid #ffd77a;outline-offset:4px;z-index:2}
 @keyframes lucaShopPulse{0%,100%{transform:scale(1);box-shadow:0 0 0 0 #ffd77acc}50%{transform:scale(1.14);box-shadow:0 0 28px 12px #ffd77aee}}
+
+/* 안내 중 다른 곳을 눌렀을 때의 알림 (상점 창보다 위) */
+.luca-lock-hint{position:fixed;left:50%;top:42%;z-index:2147483250;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 32px);padding:11px 16px;border:1px solid #ffd77a;border-radius:10px;background:#0b1626f2;color:#fff;font:700 13px/1.4 var(--font-body,system-ui);text-align:center;box-shadow:0 8px 24px #000b;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .18s,visibility .18s}
+.luca-lock-hint.show{opacity:1;visibility:visible}

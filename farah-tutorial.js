@@ -31,17 +31,20 @@
       if(pick('.formation-panel.fleet-hangar-popup:not([hidden])'))return [...document.querySelectorAll('.owned-ship-choice')].find(card=>card.textContent.includes('스타 크루저'))||null;
       return pick('.formation-actions button[data-panel="hangar"]');
     }
+    // 전투에서 졌다면 [재도전] 버튼을 가리킵니다.
+    if(/^combat[1-5]$/.test(step))return [...document.querySelectorAll('#battle-result button')].find(button=>button.textContent.trim()==='재도전'&&button.getClientRects().length)||null;
     return null;
   };
   let highlighted=null;
   const highlight=()=>{
     const el=active()?targetElement():null;
+    window.TutorialArrow?.point('farah',el);
     if(el===highlighted)return;
     highlighted?.classList.remove('farah-target-pulse');
     highlighted=el;
     el?.classList.add('farah-target-pulse');
   };
-  setInterval(highlight,400);
+  setInterval(highlight,200);
   // 전투를 지켜보는 동안 파라가 함대 정보를 무작위로 9초씩 알려 줍니다.
   const BATTLE_TIPS=[
     '함선은 중전함, 전투순양함, 구축함 3종류가 있어.',

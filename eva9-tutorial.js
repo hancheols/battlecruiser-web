@@ -60,13 +60,16 @@
     littleBoy:()=>({title:'리틀보이 출전',body:'엔지니어 Farah에게 받으신 리틀보이를 출전시키겠습니다. 목록에서 리틀보이를 선택하세요.'}),
     final:()=>({title:'연구실 안내 완료',body:'연구실은 함대 전력을 강화하는 데 핵심적인 역할을 하고 있습니다. 또 뵙겠습니다, 함장님.',action:'고마워, 에바'})
   };
-  const setStep=step=>{state.step=step;save();paint();};
+  // 리틀보이가 좌·우익 칸에 들어가 있으면 목록에서 '편성됨'으로 잠겨 진행할 수 없으므로 먼저 빼 줍니다.
+  const freeLittleBoy=()=>(window.getFleetAssignments?.()||[]).forEach((ship,slot)=>{if(slot!==3&&ship?.name==='리틀보이')window.setFleetSlot?.(slot,null);});
+  const setStep=step=>{state.step=step;if(step==='frigateSlot'||step==='littleBoy')freeLittleBoy();save();paint();};
   // 하단 버튼을 눌러야 하는 단계 (함대관리 메뉴, 10회 탐색·연구 버튼, 프리깃 개발 버튼 등)
-  const EVA_TOP_STEP=/^(fleetNav|frigateSlot|littleBoy|explore10|weapon10|frigateOpenDev)$/;
+  const EVA_TOP_STEP=/^(fleetNav|frigateSlot|explore10|weapon10|frigateOpenDev)$/;
   // 연구일지와 범용연구코어 보유량 (연구실 저장값을 그대로 읽습니다)
   const researchCounts=()=>{try{const r=JSON.parse(localStorage.getItem('starfleet-tactical-weapon-research-v1')||'{}')||{};return {journal:Math.max(0,Math.floor(Number(r.researchJournal)||0)),core:Math.max(0,Math.floor(Number(r.researchCore)||0))};}catch{return {journal:0,core:0};}};
   const deliverCompletionGift=()=>window.deliverCaptainMail?.({id:COMPLETION_MAIL,title:'EVA-9 · 연구실 교육 완료 선물',sender:'EVA-9 · 연구실 운영관',body:'전함 탐색과 전술무기 연구 교육을 완료하셨습니다. 다음 함대 개발에 필요한 보급품을 보내드립니다.',rewards:{gold:2000,thorium:100,scoutTron:10,researchStaff:10}});
-  const finish=()=>{deliverCompletionGift();setStep('complete');window.notice?.('EVA-9 연구실 튜토리얼을 마쳤습니다. 선물이 메일함에 도착했습니다.');window.dispatchEvent(new Event('eva9-tutorial-completed'));};
+  // 안내를 마치면 함교로 돌아가 다음 안내(루카의 상점 소개)가 바로 이어지게 합니다.
+  const finish=()=>{deliverCompletionGift();setStep('complete');window.show?.('home');window.notice?.('EVA-9 연구실 튜토리얼을 마쳤습니다. 선물이 메일함에 도착했습니다.');window.dispatchEvent(new Event('eva9-tutorial-completed'));};
   const paint=()=>{
     if(!panel)return;
     const line=lines[state.step]?.();panel.hidden=!line;
@@ -158,18 +161,33 @@
     if(!/^(weapon10|frigateOpen|frigateOpenDev)$/.test(state.step))return;
     if(document.getElementById('weapon-pool')?.classList.contains('hidden'))window.summonTab?.('weapon');
   };
+  // 단계마다 눌러야 할 곳. 앞에 적은 것부터 화면에 보이는 것을 화살표가 가리킵니다.
+  const ARROW_TARGETS={
+    profileOpen:['.captain-profile-open'],mailOpen:['.captain-profile-mail-button'],mailSelect:['.captain-mail-row.eva-mail-target'],
+    mailClaim:['.captain-mail-claim'],mailNext:['[data-mail-back]'],explore10:['#ship-pool .summon-action.ten'],exploreConfirm:['.ship-explore-confirm'],
+    exploreResult:['.ship-explore-return','.ship-exploration-card-wrap'],weaponTab:['.research-tab[data-research="weapon"]'],weapon10:['[data-tactical-pull="10"]'],
+    weaponResult:['.tactical-research-finish'],frigateOpenDev:['[data-tactical-develop="frigate"]'],frigateNode:['[data-branch-node="firepower1"]'],
+    frigateDevelop:['.tactical-tech-overlay .cannon-tech-action'],frigateClose:['.tactical-tech-overlay .tactical-tech-close'],
+    fleetNav:['.fixed-nav [data-screen="collection"]'],frigateSlot:['#collection [data-fleet-slot="3"]'],littleBoy:['#collection .fleet-ship-choice[data-ship-name="리틀보이"]']
+  };
+  const shown=element=>element.getClientRects().length>0&&getComputedStyle(element).visibility!=='hidden';
+  const arrowTarget=()=>{
+    for(const selector of ARROW_TARGETS[state.step]||[]){const found=[...document.querySelectorAll(selector)].find(shown);if(found)return found;}
+    return null;
+  };
+  const markMailRows=()=>document.querySelectorAll('[data-mail-open]').forEach(row=>row.classList.toggle('eva-mail-target',state.step==='mailSelect'&&pendingIds().includes(row.dataset.mailOpen)));
   // 10회 연구 단계에서는 [10회 연구] 버튼에 광택 효과를 줘서 찾기 쉽게 합니다.
-  // 화면이 짧으면 버튼이 아래 메뉴에 가려지므로, 보이는 곳까지 한 번 올려 줍니다.
-  let shineTarget=null,scrolledTarget=null;
+  let shineTarget=null;
   setInterval(()=>{
     showStepTab();
+    if(state.step==='mailSelect')markMailRows();
+    window.TutorialArrow?.point('eva',active()?arrowTarget():null);
     const target=state.step==='weapon10'?document.querySelector('[data-tactical-pull="10"]'):null;
-    if(target&&target!==scrolledTarget&&target.getBoundingClientRect().width){scrolledTarget=target;target.scrollIntoView({block:'center',behavior:'smooth'});}
     if(target===shineTarget)return;
     shineTarget?.classList.remove('eva9-shine');
     shineTarget=target;
     target?.classList.add('eva9-shine');
-  },400);
+  },200);
   window.addEventListener('weapon-research-completed',event=>{if(state.step==='weapon10'&&Number(event.detail?.count)===10)setStep('weaponResult');});
   window.addEventListener('tactical-research-updated',event=>{if(state.step==='frigateDevelop'&&event.detail?.field==='frigate'&&Number(event.detail?.level)>=1)setStep('frigateClose');});
   window.addEventListener('game-screen-changed',event=>{if(state.step==='fleetNav'&&event.detail?.screen==='collection')setStep('frigateSlot');});
@@ -192,6 +210,7 @@
       const mail=pendingMail();state.mailId=mail?.id||'';state.step=mail?'profileOpen':'labPrompt';
     }
     if(state.step==='littleBoy')state.step=window.getFleetAssignments?.()[3]?.name==='리틀보이'?'final':'frigateSlot';
+    if(state.step==='frigateSlot')freeLittleBoy();
     save();paint();
     if(state.step==='complete')deliverCompletionGift();
     setTimeout(()=>{
