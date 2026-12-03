@@ -20,6 +20,8 @@
 .farah-actions button:hover,.farah-tutorial-chip:hover{filter:brightness(1.22)}
 .farah-tutorial-chip{position:fixed;z-index:2147483000;right:max(8px,env(safe-area-inset-right));top:max(8px,env(safe-area-inset-top));max-width:calc(100vw - 24px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-shadow:0 5px 20px #0009}
 .farah-tutorial:not(.farah-collapsed)+.farah-tutorial-chip{display:none}
+/* 전투 중에는 접힌 '튜토리얼 보기' 버튼이 관문 이름·전투 시간을 가리지 않게 상단 정보 아래로 내린다. */
+body:has(#battle.active) .farah-tutorial-chip,body:has(#battle.active) .eva9-tutorial-chip{top:calc(env(safe-area-inset-top,0px) + 108px)}
 .farah-actions button[hidden]{display:none}
 .farah-tutorial[data-step="profile"]{bottom:max(1rem,env(safe-area-inset-bottom));width:min(400px,calc(100vw - 2rem));max-width:none}
 .farah-tutorial[data-step="profile"]>img{width:clamp(100px,13vw,150px)}

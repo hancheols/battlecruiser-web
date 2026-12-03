@@ -102,5 +102,10 @@
     arm(event);
   }, true);
 
+  // 길게 누르기(PC 는 오른쪽 클릭)로 브라우저의 그림 메뉴(공유·다운로드·그리기 어시스트)가 뜨지 않게 한다. 입력 칸과 링크는 그대로 둔다.
+  window.addEventListener('contextmenu', event => {
+    if (!event.target.closest?.('input,textarea,[contenteditable="true"],a[href]')) event.preventDefault();
+  }, true);
+
   window.exitGuard = { show, close, isOpen: () => Boolean(overlay) };
 })();
