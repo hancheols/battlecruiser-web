@@ -25,7 +25,11 @@
     { sku: 'training-ticket-ten', itemId: 'captainTicket', name: '훈련티켓 묶음', image: 'icons/captain-training-ticket.svg', detail: '훈련티켓 10개를 한 번에 보급', amount: 10, currency: 'thorium', price: 900, badge: '10개 묶음', groups: ['supply'] },
     { sku: 'research-crew-ten', itemId: 'researchStaff', name: '연구인력 묶음', image: 'icons/research-personnel-20261002.png', detail: '연구인력 10개를 한 번에 보급', amount: 10, currency: 'thorium', price: 450, badge: '10개 묶음', groups: ['supply'] },
   ];
-  const TOKEN_PACKS = [1, 5, 10, 20, 25, 50, 100, 200, 500, 1000];
+  const TOKEN_PACKS = [1, 5, 10, 20, 25, 50, 100, 200, 450];
+  // 현금 상품 값(원). 기본은 개당 1,500원이고, 450개는 구글 플레이의 상품 1개 가격 상한에 맞춰 60만 원이다.
+  const TOKEN_PRICE_OVERRIDES = { 450: 600000 };
+  const tokenPackPrice = amount => TOKEN_PRICE_OVERRIDES[amount] ?? amount * 1500;
+  const tokenUnitText = amount => { const unit = tokenPackPrice(amount) / amount; return `개당 ${Number.isInteger(unit) ? '' : '약 '}₩${Math.round(unit).toLocaleString('ko-KR')}`; };
   const THORIUM_OFFERS = [1, 5, 10, 20, 50, 100, 500, 1000].map(amount => ({
     sku: `token-thorium-${amount}`, name: `토륨 ${format(amount * 100)}개`, image: 'icons/lion-token.png',
     detail: `사자증표 ${format(amount)}개 교환 · 1개당 토륨 100개`, amount, currency: 'lionToken', price: amount,
@@ -108,7 +112,7 @@
     }
     if (amount === 25) {
       return `<div class="alien-shop-twenty-five" role="img" aria-label="사자증표 20개 더미와 낱개 5개">
-        <span class="alien-shop-tray-fragment" style="width:60px;height:60px"><img src="icons/lion-token-pile.png" alt="" style="width:120px" /></span>
+        <span class="alien-shop-tray-fragment" style="width:60px;height:60px"><img src="icons/lion-token-pile.png?v=20261203-1" alt="" style="width:120px" /></span>
         <div class="alien-shop-five-group" aria-hidden="true">${tokenPileMarkup(5)}</div>
       </div>`;
     }
@@ -120,7 +124,7 @@
     const traySize = trayCount <= 1 ? 120 : trayCount <= 4 ? 64 : trayCount <= 6 ? 50 : trayCount <= 12 ? 37 : 26;
     const trays = Array.from({ length: trayCount }, (_, index) => {
       const fraction = index < fullTrays ? 1 : remainder / 40;
-      return `<span class="alien-shop-tray-fragment" style="width:${(traySize * fraction).toFixed(2)}px;height:${(traySize / 2).toFixed(2)}px"><img src="icons/lion-token-pile.png" alt="" style="width:${traySize}px" /></span>`;
+      return `<span class="alien-shop-tray-fragment" style="width:${(traySize * fraction).toFixed(2)}px;height:${(traySize / 2).toFixed(2)}px"><img src="icons/lion-token-pile.png?v=20261203-1" alt="" style="width:${traySize}px" /></span>`;
     }).join('');
     return `<div class="alien-shop-tray-grid" role="img" aria-label="사자증표 ${format(amount)}개" style="grid-template-columns:repeat(${columns},${traySize}px)">${trays}</div>`;
   }
@@ -457,8 +461,8 @@
       <div class="alien-shop-good-art">${tokenPileMarkup(amount)}</div>
       <span class="alien-shop-good-badge">암시장 · 현금 상품</span>
       <h3>사자증표 <small>× ${format(amount)}</small></h3>
-      <p>개당 ₩1,500 · 결제 연동 준비 중</p>
-      <div class="alien-shop-good-bottom"><span class="alien-shop-owned">₩${format(amount * 1500)}</span><button type="button" data-cash-pack="${amount}">상품 보기</button></div>
+      <p>${tokenUnitText(amount)} · 결제 연동 준비 중</p>
+      <div class="alien-shop-good-bottom"><span class="alien-shop-owned">₩${format(tokenPackPrice(amount))}</span><button type="button" data-cash-pack="${amount}">상품 보기</button></div>
     </article>`;
   }
 
@@ -643,13 +647,13 @@
   }
 
   function openCashPack(amount) {
-    const price = amount * 1500;
+    const price = tokenPackPrice(amount);
     const purchase = document.createElement('div');
     purchase.className = 'alien-shop-purchase';
     purchase.innerHTML = `<section class="alien-shop-purchase-card" role="dialog" aria-modal="true" aria-labelledby="alien-shop-purchase-title">
       <button type="button" class="alien-shop-purchase-close" data-shop-cancel aria-label="상품 정보 닫기">×</button>
       <small>BLACK MARKET · CASH ITEM</small><h3 id="alien-shop-purchase-title">상품 정보</h3>
-      <div class="alien-shop-purchase-item"><img src="icons/lion-token.png" alt="" /><div><strong>사자증표 × ${format(amount)}</strong><span>개당 ₩1,500 · 총 결제 금액 ₩${format(price)}</span></div></div>
+      <div class="alien-shop-purchase-item"><img src="icons/lion-token.png" alt="" /><div><strong>사자증표 × ${format(amount)}</strong><span>${tokenUnitText(amount)} · 총 결제 금액 ₩${format(price)}</span></div></div>
       <p class="alien-shop-payment-note">현재 원화 결제 시스템이 연결되지 않아 구매는 아직 진행할 수 없습니다.</p>
       <div class="alien-shop-purchase-actions"><button type="button" data-shop-cancel>닫기</button><button type="button" class="alien-shop-confirm" disabled>결제 연결 준비 중</button></div>
     </section>`;

@@ -152,10 +152,19 @@
   window.addEventListener('captain-mail-opened',event=>{if(state.step==='mailSelect'&&pendingIds().includes(event.detail?.id)){state.mailId=event.detail.id;setStep('mailClaim');}});
   window.addEventListener('captain-mail-claimed',event=>{if(state.step==='mailClaim'&&event.detail?.id===state.mailId){if(pendingIds().length)setStep('mailNext');else nextAfterMail();}});
   window.addEventListener('ship-exploration-completed',event=>{if(state.step==='exploreConfirm'&&Number(event.detail?.count)===10)setStep('exploreResult');});
+  // 무기 연구 화면의 버튼을 눌러야 하는 단계에서는 무기 연구 탭을 맞춰 줍니다.
+  // 앱을 다시 켜면 연구실이 전함 탐색 탭으로 열리는데, 이 단계에서는 탭 누르기도 막혀 있어 그대로 두면 진행할 수 없습니다.
+  const showStepTab=()=>{
+    if(!/^(weapon10|frigateOpen|frigateOpenDev)$/.test(state.step))return;
+    if(document.getElementById('weapon-pool')?.classList.contains('hidden'))window.summonTab?.('weapon');
+  };
   // 10회 연구 단계에서는 [10회 연구] 버튼에 광택 효과를 줘서 찾기 쉽게 합니다.
-  let shineTarget=null;
+  // 화면이 짧으면 버튼이 아래 메뉴에 가려지므로, 보이는 곳까지 한 번 올려 줍니다.
+  let shineTarget=null,scrolledTarget=null;
   setInterval(()=>{
+    showStepTab();
     const target=state.step==='weapon10'?document.querySelector('[data-tactical-pull="10"]'):null;
+    if(target&&target!==scrolledTarget&&target.getBoundingClientRect().width){scrolledTarget=target;target.scrollIntoView({block:'center',behavior:'smooth'});}
     if(target===shineTarget)return;
     shineTarget?.classList.remove('eva9-shine');
     shineTarget=target;
@@ -189,6 +198,7 @@
       if(!state.step){start();return;}
       if(!active())return;
       if(['explore10a','explore10','weaponTab','weapon10','frigateOpen','frigateOpenDev'].includes(state.step))window.openResearchLab?.();
+      showStepTab();
       if(['frigateSlot','littleBoy','final'].includes(state.step))window.openFleetManagement?.();
     },120);
   });
