@@ -29,6 +29,18 @@
   gate.setAttribute('aria-labelledby', 'age-gate-title');
   gate.addEventListener('cancel', event => event.preventDefault());   // Esc 로 닫을 수 없다
 
+  // 첫 실행에는 튜토리얼(파라·EVA-9)도 함께 켜지는데, 그 클릭 차단기는 문서 단계에서 허용 목록 밖의 클릭을 모두 막는다.
+  // 그래서 이 창의 클릭은 그보다 먼저(창 단계) 받아 직접 처리한다. 약관 링크는 기본 동작 그대로 새 창에 열린다.
+  const handleClick = event => {
+    if (!gate.contains(event.target)) return;
+    event.stopImmediatePropagation();
+    const button = event.target.closest('button');
+    if (!button) return;
+    event.preventDefault();
+    button.onclick?.();
+  };
+  window.addEventListener('click', handleClick, true);
+
   const ask = () => {
     gate.innerHTML = `<div class="age-gate-card"><small>BATTLECRUISER</small><h2 id="age-gate-title">연령 확인</h2><p>「전투 순양함」은 <strong>만 14세 이상</strong>만 이용할 수 있습니다.</p><p>계속하면 <a href="terms.html" target="_blank" rel="noopener">서비스 이용약관</a>과 <a href="privacy.html" target="_blank" rel="noopener">개인정보 처리방침</a>을 확인한 것으로 봅니다.</p><div class="age-gate-actions"><button type="button" class="age-yes">만 14세 이상입니다</button><button type="button" class="age-no">만 14세 미만입니다</button></div></div>`;
     gate.querySelector('.age-yes').onclick = confirm;
@@ -42,6 +54,7 @@
   };
   const confirm = () => {
     try { localStorage.setItem(KEY, JSON.stringify({ confirmedAt: new Date().toISOString(), version: 1 })); } catch (_) {}
+    window.removeEventListener('click', handleClick, true);
     gate.close();
     gate.remove();
     style.remove();

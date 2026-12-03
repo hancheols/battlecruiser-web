@@ -122,8 +122,10 @@
     if(!line)return;
     panel.dataset.step=state.step;
     const portrait=panel.querySelector('img');
-    if(currentMood&&currentMood!==line.mood){portrait.classList.remove('farah-expression-change');void portrait.offsetWidth;portrait.src=`farah-nadir-${line.mood}.png`;portrait.classList.add('farah-expression-change');}
-    else portrait.src=`farah-nadir-${line.mood}.png`;
+    // 표정마다 파일 형식이 다르다(웃는 표정은 용량을 줄인 WebP).
+    const portraitSrc=line.mood==='confident'?'farah-nadir-confident.webp?v=20261124-1':'farah-nadir-focused.png';
+    if(currentMood&&currentMood!==line.mood){portrait.classList.remove('farah-expression-change');void portrait.offsetWidth;portrait.src=portraitSrc;portrait.classList.add('farah-expression-change');}
+    else if(portrait.getAttribute('src')!==portraitSrc)portrait.src=portraitSrc;
     currentMood=line.mood;
     const portraitButton=panel.querySelector('[data-farah-portrait-toggle]');
     portraitButton.textContent='대화창 내리기';
