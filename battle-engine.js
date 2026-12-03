@@ -7967,6 +7967,40 @@
     return true;
   }
 
+  // 니미츠 함재기는 공격하는 동안 이동 방향과 상관없이 표적을 바라본다.
+  // 표적 주위를 계속 옮겨 다녀 보는 방향이 변하므로, 움직이는 동안에도 짧은 간격으로 다시 맞춘다.
+  const nimitzAiming = new Set();
+  let nimitzAimTimer = 0;
+  // 지금 각도에서 가까운 쪽으로 돈다(반 바퀴 넘게 헛돌지 않게 각도를 이어서 쌓는다).
+  function turnNimitzFighter(fighter, radians) {
+    const previous = fighter._nimitzAngle ?? (parseFloat(fighter.style.getPropertyValue('--bastion-fighter-angle')) || radians);
+    const next = previous + Math.atan2(Math.sin(radians - previous), Math.cos(radians - previous));
+    fighter._nimitzAngle = next;
+    fighter.style.setProperty('--bastion-fighter-angle', `${next}rad`);
+  }
+  function aimNimitzFighters() {
+    clearTimeout(nimitzAimTimer);
+    nimitzAimTimer = 0;
+    const field = refs.field?.getBoundingClientRect();
+    const turns = [];
+    for (const fighter of nimitzAiming) {
+      if (!fighter.isConnected || fighter.classList.contains('returning')) { nimitzAiming.delete(fighter); continue; }
+      const target = fighter._nimitzTarget;
+      if (!field || !target || target.dead) continue;
+      const box = fighter.getBoundingClientRect(), point = pointOf(target);
+      const dx = field.left + point.x * field.width - (box.left + box.width / 2);
+      const dy = field.top + point.y * field.height - (box.top + box.height / 2);
+      if (Math.hypot(dx, dy) > 1) turns.push([fighter, Math.atan2(dy, dx) + Math.PI / 2]);
+    }
+    turns.forEach(([fighter, radians]) => turnNimitzFighter(fighter, radians));
+    if (nimitzAiming.size) nimitzAimTimer = setTimeout(aimNimitzFighters, 60);
+  }
+  function trackNimitzFighter(fighter, target) {
+    fighter._nimitzTarget = target;
+    nimitzAiming.add(fighter);
+    aimNimitzFighters();
+  }
+
   function launchNimitzFighter(ally, index, multiplier, usesInventory) {
     if (!state || state.status !== 'combat' || ally.dead) return;
     let target = randomNimitzEnemyTarget(ally);
@@ -7994,7 +8028,6 @@
         returnNimitzFighter(fighter, ally, attackPoint);
         return;
       }
-      setBastionFighterFacing(fighter, attackPoint, pointOf(liveTarget));
       sustainNimitzFighterAttack(fighter, ally, liveTarget, attackPoint, multiplier);
     }, NIMITZ_FIGHTER.travel);
   }
@@ -8009,10 +8042,9 @@
       return;
     }
     // 우주항모 인터셉터처럼 목표 주변의 임의 지점을 계속 옮겨 다니며 공격한다.
-    const currentPoint = fighter._nimitzAttackPoint || attackPoint;
     const nextPoint = bastionAttackPoint(liveTarget);
     fighter._nimitzAttackPoint = nextPoint;
-    setBastionFighterFacing(fighter, currentPoint, nextPoint);
+    trackNimitzFighter(fighter, liveTarget);
     fighter.style.left = percent(nextPoint.x);
     fighter.style.top = percent(nextPoint.y);
     playFighterShotSound();
@@ -8028,7 +8060,10 @@
   function returnNimitzFighter(fighter, ally, attackPoint) {
     if (fighter.classList.contains('returning')) return;
     fighter.classList.add('returning');
-    setBastionFighterFacing(fighter, fighter._nimitzAttackPoint || attackPoint, { x: ally.x, y: ally.y });
+    nimitzAiming.delete(fighter);
+    const heading = fighter._nimitzAngle;
+    setBastionFighterFacing(fighter, fighter._nimitzAttackPoint || attackPoint, { x: ally.x, y: ally.y });   // 돌아갈 때는 모함을 향한다
+    if (heading !== undefined) { const home = parseFloat(fighter.style.getPropertyValue('--bastion-fighter-angle')); fighter._nimitzAngle = heading; turnNimitzFighter(fighter, home); }
     fighter.style.left = percent(ally.x);
     fighter.style.top = percent(ally.y);
     schedule(() => fighter.classList.add('docking'), NIMITZ_FIGHTER.returnTravel - 70);
