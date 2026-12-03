@@ -180,6 +180,12 @@
     return { ...state, date: key, claims: Math.max(0, Number(state.claims) || 0), rewards: Array.isArray(state.rewards) ? state.rewards : [] };
   }
 
+  // 오늘 아직 받지 않은 방문 선물 횟수(붉은 점 표시용)
+  window.getShopGiftRemaining = () => {
+    const state = dailyGiftState();
+    return Math.max(0, (isKoreanHoliday(state.date) ? 2 : 1) - state.claims);
+  };
+
   function dailyFeaturedState() {
     const key = todayKey();
     let state;
@@ -347,22 +353,39 @@
   function membershipLockedMarkup() {
     return `<section class="membership-locked"><div class="membership-locked-preview" aria-hidden="true">${membershipState().slots.map(membershipSlotMarkup).join('')}</div><div class="membership-lock-overlay"><button type="button" class="membership-unlock-button" data-membership-unlock><span class="membership-unlock-coins">${lionCoinsMarkup()}</span><b>로 잠금해제</b></button></div></section>`;
   }
-  function openMembershipUnlockConfirm() {
-    document.querySelector('.membership-unlock-confirm')?.remove();
+  const closeMembershipPopup = () => document.querySelector('.membership-unlock-confirm')?.remove();
+  // 상점 창(z 15000) 위에 보이도록 body 에 붙인다. 바깥을 누르면 닫힌다.
+  function openMembershipPopup(label, body, actions) {
+    closeMembershipPopup();
     const pop = document.createElement('section');
     pop.className = 'membership-unlock-confirm';
     pop.setAttribute('role', 'dialog');
-    pop.setAttribute('aria-label', 'Membership Service 잠금 해제');
-    pop.innerHTML = `<div class="membership-unlock-card"><h3>Membership Service</h3><p>사자증표 ${MEMBERSHIP_UNLOCK_COST}개를 지불하고<br/>멤버십 서비스를 해제하시겠습니까?</p><div class="membership-unlock-actions"><button type="button" data-unlock-yes>해제</button><button type="button" data-unlock-no>취소</button></div></div>`;
+    pop.setAttribute('aria-modal', 'true');
+    pop.setAttribute('aria-label', label);
+    pop.innerHTML = `<div class="membership-unlock-card"><h3>Membership Service</h3>${body}<div class="membership-unlock-actions">${actions.map((action, index) => `<button type="button" data-popup-action="${index}"${action.primary ? ' class="is-primary"' : ''}>${action.text}</button>`).join('')}</div></div>`;
     document.body.append(pop);
     pop.addEventListener('click', event => {
-      if (event.target === pop || event.target.closest('[data-unlock-no]')) { pop.remove(); return; }
-      if (event.target.closest('[data-unlock-yes]')) { pop.remove(); unlockMembership(); }
+      const button = event.target.closest('[data-popup-action]');
+      if (!button && event.target !== pop) return;
+      pop.remove();
+      if (button) actions[Number(button.dataset.popupAction)].run?.();
     });
+    pop.querySelector('button')?.focus();
+  }
+  function openMembershipUnlockConfirm() {
+    openMembershipPopup('Membership Service 잠금 해제',
+      `<p>사자증표 ${MEMBERSHIP_UNLOCK_COST}개를 지불하고<br/>멤버십 서비스를 이용하시겠습니까?</p>`,
+      [{ text: '해제', primary: true, run: unlockMembership }, { text: '취소' }]);
+  }
+  function openMembershipShortage(owned) {
+    openMembershipPopup('사자증표 부족',
+      `<p><img class="membership-shortage-token" src="icons/lion-token.png" alt=""/>사자증표가 <strong>${format(MEMBERSHIP_UNLOCK_COST - owned)}개</strong> 부족합니다.</p><p class="membership-shortage-detail">필요 ${format(MEMBERSHIP_UNLOCK_COST)}개 · 보유 ${format(owned)}개</p>`,
+      [{ text: '증표 얻기', primary: true, run: () => { activeTab = 'black-market'; membershipOpen = false; render(); } }, { text: '닫기' }]);
   }
   function unlockMembership() {
     const current = balances();
-    if (Number(current.lionToken) < MEMBERSHIP_UNLOCK_COST) { showToast('사자증표가 부족합니다.'); return; }
+    const owned = Math.max(0, Math.floor(Number(current.lionToken) || 0));
+    if (owned < MEMBERSHIP_UNLOCK_COST) { openMembershipShortage(owned); return; }
     current.lionToken -= MEMBERSHIP_UNLOCK_COST;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
@@ -370,6 +393,7 @@
     } catch { showToast('해제를 저장하지 못했습니다.'); return; }
     window.updateGameResourceHud?.();
     window.dispatchEvent(new Event('game-resources-updated'));
+    membershipOpen = true;
     render();
     showToast('멤버십 서비스를 해제했습니다.');
   }
@@ -498,8 +522,8 @@
     overlay.querySelectorAll('[data-membership-buy]').forEach(button => { button.onclick = () => buyMembership(Number(button.dataset.membershipBuy)); });
     overlay.querySelector('.alien-shop-section-title').textContent = membershipOpen ? 'Membership Service' : (TABS.find(tab => tab.id === activeTab)?.label || '오늘 특가!');
     const sectionCount = overlay.querySelector('.alien-shop-section-count');
-    sectionCount.hidden = activeTab === 'featured';
-    sectionCount.textContent = activeTab === 'featured' ? '' : `${activeTab === 'black-market' ? TOKEN_PACKS.length : activeTab === 'research' ? THORIUM_OFFERS.length : goods.length}개 상품`;
+    sectionCount.hidden = membershipOpen ? !isMembershipUnlocked() : activeTab === 'featured';
+    sectionCount.textContent = membershipOpen ? `${membershipState().slots.length}개 상품` : activeTab === 'featured' ? '' : `${activeTab === 'black-market' ? TOKEN_PACKS.length : activeTab === 'research' ? THORIUM_OFFERS.length : goods.length}개 상품`;
   }
 
   function showToast(message) {
@@ -666,6 +690,7 @@
 
   function closeShop() {
     if (!overlay) return;
+    closeMembershipPopup();
     clearTimeout(toastTimer);
     overlay.remove();
     overlay = null;
@@ -677,7 +702,8 @@
   function onKeyDown(event) {
     if (!overlay) return;
     if (event.key === 'Escape') {
-      if (overlay.querySelector('.alien-shop-purchase')) closePurchase();
+      if (document.querySelector('.membership-unlock-confirm')) closeMembershipPopup();
+      else if (overlay.querySelector('.alien-shop-purchase')) closePurchase();
       else closeShop();
       return;
     }

@@ -13,3 +13,10 @@
 #command-deck .deck-shortcut.store>.shop-sign-sparkle.sparkle-b{left:70%;top:60%;animation-delay:-4s}
 #command-deck .deck-shortcut.store>.shop-sign-sparkle.sparkle-c{left:54%;top:69%;animation-delay:0s}
 @keyframes shop-sign-twinkle{0%,100%{opacity:0;transform:scale(.2) rotate(-25deg)}8%{opacity:1;transform:scale(1.15) rotate(8deg)}20%{opacity:.8;transform:scale(.72) rotate(25deg)}27%{opacity:0;transform:scale(.25) rotate(45deg)} }
+/* 간판 아래 SHOP 라벨 칸. EVENT 라벨과 같은 모양이며, 간판 방패(가로 가운데) 아래에 둔다. */
+#command-deck button.deck-shortcut.store>.deck-shop-label{position:absolute!important;z-index:3!important;display:block!important;box-sizing:border-box!important;left:61.5%!important;top:calc(100% - 1px)!important;width:72px!important;padding:2px 3px 3px!important;border:1px solid #ffd37abb!important;border-radius:5px!important;background:linear-gradient(180deg,#352238df,#091827ed)!important;box-shadow:inset 0 1px #fff3,0 0 8px #f9b95d55!important;transform:translateX(-50%)!important;color:#fff0ae!important;font:1000 11px/1.25 var(--font-num)!important;letter-spacing:.18em!important;text-indent:.18em;text-align:center!important;white-space:nowrap;text-shadow:0 0 3px #fff,0 0 8px #ffc85b,0 0 16px #ff8d45,0 2px 4px #000!important;pointer-events:auto}
+#command-deck button.deck-shortcut.store>.deck-shop-label::before,
+#command-deck button.deck-shortcut.store>.deck-shop-label::after{position:absolute;top:50%;margin-top:-5px;color:#bdf8ff;font-size:9px;line-height:10px;text-indent:0;text-shadow:0 0 5px #62eeff,0 0 11px #fff;animation:event-sparkle 1.8s ease-in-out infinite;pointer-events:none}
+#command-deck button.deck-shortcut.store>.deck-shop-label::before{content:"✦";left:5px}
+#command-deck button.deck-shortcut.store>.deck-shop-label::after{content:"✧";right:5px;animation-delay:.9s}
+@media (max-width:480px){#command-deck button.deck-shortcut.store>.deck-shop-label{width:calc(72 * var(--bridge-u))!important;font-size:clamp(8px,calc(11 * var(--bridge-u)),11px)!important}}

@@ -139,6 +139,12 @@
     return { ok: true, message: '함대를 회수했습니다. 보상을 받아 주세요.' };
   }
 
+  // 귀환해 보상을 기다리는 파견이 있는지(붉은 점 표시용). 저장 상태는 바꾸지 않는다.
+  function claimable() {
+    const mission = read().active;
+    return Boolean(mission) && (mission.status === 'pending' || Number(mission.endsAt) <= now());
+  }
+
   function claim() {
     const state = settle(read());
     const mission = state.active;
@@ -172,8 +178,16 @@
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(pirate.key) || 'null') || {}; } catch {}
     const fresh = saved.day === dayKey();
+    const unlocked = Math.min(pirate.stages.length, Math.max(1, Number(saved.unlocked) || 1));
+    // 한 번이라도 격파한 단계(소탕 가능). 이 기록이 없던 저장분은 개방 단계와 마지막 클리어 기록에서 되살린다.
+    const beaten = [...new Set([
+      ...(Array.isArray(saved.beaten) ? saved.beaten : []),
+      ...(Array.isArray(saved.cleared) ? saved.cleared : []),
+      ...Array.from({ length: unlocked - 1 }, (_, index) => index + 1)
+    ].map(Number))].filter(stage => pirate.stages.some(item => item.stage === stage));
     return {
-      unlocked: Math.min(pirate.stages.length, Math.max(1, Number(saved.unlocked) || 1)),
+      unlocked,
+      beaten,
       day: dayKey(),
       attempts: fresh ? Math.max(0, Number(saved.attempts) || 0) : 0,
       cleared: fresh && Array.isArray(saved.cleared) ? saved.cleared.map(Number) : []
@@ -189,7 +203,8 @@
     return Math.max(0, Number(current.thorium) || 0);
   };
 
-  function bountyStart(pirateId, stage) {
+  // 도전과 소탕이 함께 쓰는 확인 절차.
+  function bountyCheck(pirateId, stage) {
     const pirate = pirateById(pirateId);
     const spec = pirate?.stages.find(item => item.stage === Number(stage));
     if (!spec) return { ok: false, message: '현상수배를 찾을 수 없습니다.' };
@@ -197,8 +212,10 @@
     const state = readBounty(pirate);
     if (spec.stage > state.unlocked) return { ok: false, message: '이전 단계를 먼저 클리어하세요.' };
     if (state.cleared.length) return { ok: false, message: '오늘은 이미 클리어했습니다. 내일 다시 도전할 수 있습니다.' };
-    if (window.tutorialAllowsScreen && !window.tutorialAllowsScreen('battle')) return { ok: false, message: '튜토리얼을 먼저 진행해 주세요.' };
-    if (!(window.getFleetAssignments?.() || []).slice(0, 3).some(Boolean)) return { ok: false, message: '함대관리에서 주력 함선을 먼저 편성하세요.' };
+    return { ok: true, pirate, spec, state };
+  }
+  // 도전 1회를 센다. 무료 횟수가 지났으면 토륨을 받는다.
+  function spendAttempt(pirate, state) {
     const cost = attemptCost(state.attempts);
     if (cost) {
       const have = thoriumBalance();
@@ -207,6 +224,17 @@
     }
     state.attempts += 1;
     writeBounty(pirate, state);
+    return { ok: true, cost };
+  }
+
+  function bountyStart(pirateId, stage) {
+    const checked = bountyCheck(pirateId, stage);
+    if (!checked.ok) return checked;
+    const { pirate, spec, state } = checked;
+    if (window.tutorialAllowsScreen && !window.tutorialAllowsScreen('battle')) return { ok: false, message: '튜토리얼을 먼저 진행해 주세요.' };
+    if (!(window.getFleetAssignments?.() || []).slice(0, 3).some(Boolean)) return { ok: false, message: '함대관리에서 주력 함선을 먼저 편성하세요.' };
+    const paid = spendAttempt(pirate, state);
+    if (!paid.ok) return paid;
     const operation = { chapter: 1, region: 'bounty', regionName: '현상수배', regionEn: 'BOUNTY', gate: 1, bounty: { ...spec, pirate: pirate.id, image: pirate.image } };
     window.battleOperation = operation;
     window.show?.('battle');
@@ -226,19 +254,36 @@
     // 하루에 모든 단계를 통틀어 한 번만 클리어할 수 있고, 보상도 그때 한 번만 받는다.
     const first = state.cleared.length === 0;
     if (first) state.cleared.push(spec.stage);
+    if (!state.beaten.includes(spec.stage)) state.beaten.push(spec.stage);
     state.unlocked = Math.max(state.unlocked, Math.min(pirate.stages.length, spec.stage + 1));
     writeBounty(pirate, state);
     return { reward: first ? spec.reward : 0, gold: first ? spec.gold || 0 : 0, next: false };
   }
 
+  // 소탕: 한 번 격파한 단계는 전투 없이 바로 클리어한다. 도전 횟수·비용·하루 1회 클리어·보상은 도전 승리와 같다.
+  function bountySweep(pirateId, stage) {
+    const checked = bountyCheck(pirateId, stage);
+    if (!checked.ok) return checked;
+    const { pirate, spec, state } = checked;
+    if (!state.beaten.includes(spec.stage)) return { ok: false, message: '한 번 클리어한 단계만 소탕할 수 있습니다.' };
+    const paid = spendAttempt(pirate, state);
+    if (!paid.ok) return paid;
+    const outcome = bountyFinish(pirate.id, spec.stage, true);
+    const reward = { thorium: outcome.reward, gold: outcome.gold || 0 };
+    if (!grantResources(reward)) return { ok: false, message: '보상 저장에 실패했습니다.' };
+    window.updateGameResourceHud?.();
+    return { ok: true, pirate, spec, cost: paid.cost, ...reward };
+  }
+
   function bountyReturn() {
     ui.sub = 'bounty';
     ui.confirmStage = '';
+    ui.swept = null;
     window.show?.('earth-union');
     window.openUnionFacility?.('command');
   }
 
-  const ui = { sub: 'menu', confirmStage: '', regionId: null, slots: [null, null, null], notice: '', picking: false, sheetNote: '', sort: 'power-asc', onlyEligible: false, weapon: '' };
+  const ui = { sub: 'menu', confirmStage: '', swept: null, regionId: null, slots: [null, null, null], notice: '', picking: false, sheetNote: '', sort: 'power-asc', onlyEligible: false, weapon: '' };
   const esc = value => String(value ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const fmt = ms => {
     const total = Math.max(0, Math.floor(ms / 1000));
@@ -319,7 +364,12 @@
       const tag = done ? `<span class="cmd-tag done">${doneHere ? '오늘 클리어' : '내일 도전'}</span>`
         : locked ? '<span class="cmd-tag">잠김</span>'
         : `<span class="cmd-tag go">${confirm ? `토륨 ${cost} 사용 · 한 번 더 누르면 시작` : cost ? `도전 · 토륨 ${cost}` : '도전'}</span>`;
-      return `<button type="button" class="cmd-cell cmd-bounty-row${locked ? ' locked' : ''}${done ? ' done' : ''}${confirm ? ' confirm' : ''}" data-cmd="bounty-go" data-pirate="${pirate.id}" data-stage="${item.stage}"${locked || done ? ' disabled' : ''}><div><div class="cmd-row-title"><b>${item.stage}단계 · ${esc(item.name)}</b></div><small class="cmd-bounty-meta">내구도 ${item.hp.toLocaleString('ko-KR')} · 제한시간 ${item.limit}초</small></div><div class="cmd-bounty-side"><span class="cmd-bounty-reward">토륨 ${item.reward}${item.gold ? ` · 골드 ${item.gold.toLocaleString('ko-KR')}` : ''}</span>${tag}</div></button>`;
+      const row = `<button type="button" class="cmd-cell cmd-bounty-row${locked ? ' locked' : ''}${done ? ' done' : ''}${confirm ? ' confirm' : ''}" data-cmd="bounty-go" data-pirate="${pirate.id}" data-stage="${item.stage}"${locked || done ? ' disabled' : ''}><div><div class="cmd-row-title"><b>${item.stage}단계 · ${esc(item.name)}</b></div><small class="cmd-bounty-meta">내구도 ${item.hp.toLocaleString('ko-KR')} · 제한시간 ${item.limit}초</small></div><div class="cmd-bounty-side"><span class="cmd-bounty-reward">토륨 ${item.reward}${item.gold ? ` · 골드 ${item.gold.toLocaleString('ko-KR')}` : ''}</span>${tag}</div></button>`;
+      if (done || locked || !state.beaten.includes(item.stage)) return row;
+      const asking = ui.confirmStage === `sweep:${id}`;
+      const higher = Math.max(...state.beaten);
+      const hint = !asking ? '' : `<p class="cmd-sweep-hint" role="status">${higher > item.stage ? `${higher}단계까지 소탕할 수 있습니다. 클리어는 하루 1회뿐입니다. ` : ''}${cost ? `토륨 ${cost}을 사용합니다. ` : ''}${item.stage}단계를 소탕하려면 한 번 더 누르세요.</p>`;
+      return `<div class="cmd-bounty-line">${row}<button type="button" class="cmd-sweep-btn${asking ? ' confirm' : ''}" data-cmd="bounty-sweep" data-pirate="${pirate.id}" data-stage="${item.stage}" aria-label="${item.stage}단계 소탕"><b>소탕</b><small>${asking ? '한 번 더 누르기' : cost ? `전투 없이 클리어 · 토륨 ${cost}` : '전투 없이 바로 클리어'}</small></button></div>${hint}`;
     }).join('');
     const attemptLine = freeLeft ? `오늘 도전 ${state.attempts}회 · 무료 ${freeLeft}회 남음` : `오늘 도전 ${state.attempts}회 · 다음 도전 토륨 ${cost}`;
     return panel(esc(pirate.title), `<div class="cmd-wanted-hero ${pirate.id}"><img src="${pirate.heroImage || pirate.image}" alt="${esc(pirate.title)}" onerror="this.onerror=null;this.src='${pirate.image}'" /><div><small>WANTED</small><b>${esc(pirate.title)}</b><span>출현 ${pirate.dayText}</span><span>${attemptLine}</span></div></div><div class="cmd-menu">${rows}</div>`);
@@ -506,7 +556,10 @@
     let root = document.getElementById('cmd-modal-root');
     if (!root) { root = document.createElement('div'); root.id = 'cmd-modal-root'; document.body.appendChild(root); }
     const region = regionById(ui.regionId);
-    if (ui.picking && region && ui.sub === 'region') {
+    if (ui.swept && ui.sub === 'bounty') {
+      const { pirate, spec, thorium, gold, cost } = ui.swept;
+      root.innerHTML = `<div class="cmd-backdrop" data-cmd="sweep-close"><section class="cmd-sweep-result" role="dialog" aria-modal="true" aria-label="소탕 완료"><small>BOUNTY COMPLETE</small><h3>소탕 완료</h3><p>${esc(pirate.title)}<br/>${spec.stage}단계 · ${esc(spec.name)}</p><div class="cmd-sweep-rewards"><span>토륨 <b>${thorium.toLocaleString('ko-KR')}</b></span>${gold ? `<span>골드 <b>${gold.toLocaleString('ko-KR')}</b></span>` : ''}</div>${cost ? `<p class="cmd-sweep-cost">도전 비용 토륨 ${cost} 사용</p>` : ''}<button type="button" data-cmd="sweep-close">확인</button></section></div>`;
+    } else if (ui.picking && region && ui.sub === 'region') {
       const prevTop = root.querySelector('.cmd-grid')?.scrollTop || 0;
       root.innerHTML = `<div class="cmd-backdrop" data-cmd="pick-close">${pickerHtml(region)}</div>`;
       const grid = root.querySelector('.cmd-grid');
@@ -536,6 +589,20 @@
     const reset = () => { ui.sub = 'menu'; ui.slots = [null, null, null]; ui.picking = false; ui.sheetNote = ''; };
     if (act === 'menu') { reset(); ui.confirmStage = ''; }
     else if (act === 'bounty') { ui.sub = 'bounty'; ui.confirmStage = ''; }
+    else if (act === 'bounty-sweep') {
+      const pirate = pirateById(el.dataset.pirate);
+      const stage = Number(el.dataset.stage);
+      const id = `sweep:${el.dataset.pirate}:${stage}`;
+      const state = pirate && readBounty(pirate);
+      // 비용이 들거나 더 높은 단계를 소탕할 수 있으면(하루 1회뿐이라) 한 번 더 확인한다.
+      if (state && (attemptCost(state.attempts) || state.beaten.some(item => item > stage)) && ui.confirmStage !== id) ui.confirmStage = id;
+      else {
+        ui.confirmStage = '';
+        const result = bountySweep(el.dataset.pirate, stage);
+        if (result.ok) ui.swept = result; else ui.notice = result.message;
+      }
+    }
+    else if (act === 'sweep-close') { if (event.target !== el && el.tagName !== 'BUTTON') return; ui.swept = null; }
     else if (act === 'bounty-go') {
       const pirate = pirateById(el.dataset.pirate);
       const stage = Number(el.dataset.stage);
@@ -644,5 +711,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.UnionCommand = { screen, regions: REGIONS, read, dispatch, recall, claim, pirates: PIRATES, bountyStart, bountyFinish, bountyReturn };
+  window.UnionCommand = { screen, regions: REGIONS, read, dispatch, recall, claim, pirates: PIRATES, bountyStart, bountyFinish, bountyReturn, bountySweep, claimable };
 })();

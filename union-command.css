@@ -225,3 +225,20 @@ button.cmd-status:hover,button.cmd-status:focus-visible{filter:brightness(1.15)}
 .cmd-cell>.cmd-bounty-side{flex:none}
 .cmd-rule{padding:0 6px}
 .cmd-wanted-hero.red img{width:46%;max-width:170px;height:110px;object-fit:contain}
+/* 현상수배 소탕: 한 번 격파한 단계 줄 옆의 버튼과 결과 창 */
+.cmd-bounty-line{display:flex;flex-direction:column;gap:4px}
+.cmd-sweep-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:42px;padding:7px 12px;border:1px solid #fff0b8;border-radius:12px;background:linear-gradient(120deg,#a8701d,#f2d27a 50%,#a8701d);color:#2a1a04;cursor:pointer;box-shadow:0 0 10px #e9c46a55}
+.cmd-sweep-btn b{font:900 17px/1.1 var(--font-display)}
+.cmd-sweep-btn small{font:700 12px/1.2 var(--font-body);white-space:nowrap}
+.cmd-sweep-btn.confirm{background:linear-gradient(120deg,#b8442a,#ff9f7a 50%,#b8442a);border-color:#ffe0d4;color:#2a0a02;box-shadow:0 0 14px #ff9f7a99}
+.cmd-sweep-hint{margin:-4px 0 0;color:#ffd9c7;font:12px/1.5 var(--font-body);word-break:keep-all;text-align:center}
+.cmd-sweep-result{width:min(300px,100%);padding:20px 18px 16px;border:1px solid #e9c46a;border-radius:16px;background:linear-gradient(165deg,#16233d,#070b14);color:#f4ecd2;text-align:center;box-shadow:0 0 28px #e9c46a55}
+.cmd-sweep-result>small{font:700 11px var(--font-num);letter-spacing:.2em;color:#9fd8ff}
+.cmd-sweep-result h3{margin:4px 0 8px;font:900 22px var(--font-display);color:#ffe29b}
+.cmd-sweep-result p{margin:0 0 12px;font:13px/1.6 var(--font-body);word-break:keep-all}
+.cmd-sweep-rewards{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.cmd-sweep-rewards span{padding:7px 12px;border:1px solid #ffd27a66;border-radius:10px;background:#0008;font:13px var(--font-body)}
+.cmd-sweep-rewards b{margin-left:4px;color:#ffd27a;font:700 16px var(--font-num)}
+.cmd-sweep-result p.cmd-sweep-cost{color:#aebbd6;font-size:12px}
+.cmd-sweep-result button{display:block;width:100%;min-height:44px;margin:0;border:1px solid #fff0b8;border-radius:10px;background:linear-gradient(120deg,#a8701d,#f2d27a 50%,#a8701d);color:#2a1a04;font:900 16px var(--font-display);cursor:pointer}
+.cmd-bounty-row .cmd-row-title b,.cmd-bounty-meta{word-break:keep-all}

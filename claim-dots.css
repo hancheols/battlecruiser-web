@@ -1,0 +1,19 @@
+/* 받을 것이 있다는 붉은 점. 기존 버튼 모양(b·i·span 선택자)에 영향받지 않도록 전용 태그를 씁니다. */
+.claim-dot-host{position:relative}
+claim-dot{display:block!important;position:absolute!important;right:3px;top:3px;left:auto;bottom:auto;z-index:5;width:13px!important;height:13px!important;box-sizing:border-box;margin:0!important;padding:0!important;border:2px solid #fff;border-radius:50%;background:radial-gradient(circle at 35% 30%,#ff8f86,#ff2a2a 48%,#c20f1d);box-shadow:0 0 0 1px #5a0008aa,0 0 9px 2px #ff2a2ab3;pointer-events:none;animation:claim-dot-pulse 1.3s ease-in-out infinite}
+@keyframes claim-dot-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.22)}}
+/* 자리별 위치 */
+#persistent-hud .captain-portrait>claim-dot{right:2px;top:auto;bottom:2px;width:16px!important;height:16px!important}
+#command-deck .deck-shortcut.store>claim-dot{right:auto;left:76%;top:34%}
+#command-deck .deck-shortcut.mission-button>claim-dot,#command-deck .mission-button>claim-dot{right:4px;top:4px;width:15px!important;height:15px!important}
+#command-deck .deck-shortcut.research>claim-dot{right:auto;left:8px;top:8px}
+.fixed-nav button>claim-dot{right:calc(50% - 25px);top:7px}
+.mission-tabs button>claim-dot,.alien-shop-tabs button>claim-dot,.summon-tabs button>claim-dot{right:4px;top:3px;width:11px!important;height:11px!important}
+.captain-profile-mail-button>claim-dot{right:9px;top:8px}
+#ship-pool .summon-action>claim-dot{right:7px;top:7px}
+#earth-union .union-plaque>claim-dot{right:-5px;top:-5px;width:15px!important;height:15px!important}
+#earth-union .cmd-cell>claim-dot,#earth-union .cmd-status>claim-dot{right:8px;top:8px}
+@media (prefers-reduced-motion:reduce){claim-dot{animation:none}}
+.mission-claim-all>claim-dot,.captain-mail-claim-all>claim-dot,[data-daily-gift]>claim-dot,[data-mission-claim]>claim-dot,[data-milestone-claim]>claim-dot{right:-3px;top:-5px}
+/* 모서리가 잘리는 큰 버튼은 안쪽에 둔다. */
+[data-claim-mail]>claim-dot,#earth-union [data-cmd="claim"]>claim-dot{right:14px;top:10px}

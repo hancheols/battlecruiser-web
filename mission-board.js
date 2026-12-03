@@ -147,7 +147,7 @@
     });
   };
 
-  // 수령할 보상(미션 또는 마일스톤)이 있으면 미션 버튼에 붉은 '!'를 띄운다.
+  // 수령할 보상(미션 또는 마일스톤) 개수
   const claimableCount = () => {
     let count = 0;
     categories.forEach(category => {
@@ -159,22 +159,9 @@
     });
     return count;
   };
-  const syncMissionAlert = () => {
-    const button = document.querySelector('.mission-button');
-    if (!button) return;
-    let alert = button.querySelector('.mission-alert');
-    if (claimableCount() > 0) {
-      if (!alert) {
-        alert = document.createElement('span');
-        alert.className = 'mission-alert';
-        alert.setAttribute('aria-label', '달성한 미션 있음');
-        alert.textContent = '!';
-        button.append(alert);
-      }
-    } else {
-      alert?.remove();
-    }
-  };
+  // 받을 보상이 생기거나 사라지면 붉은 점(claim-dots.js)을 바로 다시 맞춘다.
+  const syncMissionAlert = () => window.ClaimDots?.soon();
+  window.getMissionClaimable = categoryId => (categoryId ? claimableIn(categoryFor(categoryId)) : claimableCount());
   const syncDeckProgress = () => {
     const daily = categoryFor('daily');
     const completed = daily.missions.filter(mission => achieved(daily, mission)).length;
