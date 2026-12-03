@@ -211,7 +211,9 @@
     });
   }
   function mailListMarkup(){
-    const mails=readMails();
+    // 보급품을 아직 받지 않은 메일을 맨 위에 둔다. 그 안에서와 나머지는 도착한 순서 그대로다.
+    const pendingSupply=mail=>!mail.claimedAt&&Object.keys(mailRewards(mail)).length?1:0;
+    const mails=[...readMails()].sort((a,b)=>pendingSupply(b)-pendingSupply(a));
     const unread=unreadMailCount();
     const canClaimAll=unread>0||mails.some(mail=>!mail.claimedAt&&Object.keys(mailRewards(mail)).length);
     return `<div class="captain-mail-list"><div class="captain-mail-list-heading"><div><strong>받은 메일</strong><small>연합 사령부에서 보낸 소식과 보급품</small></div><button type="button" class="captain-mail-claim-all" data-mail-claim-all ${canClaimAll?'':'disabled'}>모두 받기</button><span>${unread?`새 메일 ${format(unread)}건`:'모두 확인함'}</span></div><div class="captain-mail-rows">${mails.length?mails.map(mail=>{const hasRewards=Object.keys(mailRewards(mail)).length>0;const status=mail.claimedAt?'수령 완료':hasRewards?'보급품':'공지';return `<button type="button" class="captain-mail-row${mail.readAt?'':' unread'}" data-mail-open="${escapeHtml(mail.id)}"><span class="captain-mail-row-icon" aria-hidden="true">${hasRewards?'✦':'✉'}</span><span class="captain-mail-row-main"><span class="captain-mail-row-top"><b>${escapeHtml(mail.title)}</b>${!mail.readAt?'<i class="captain-mail-new">!</i>':''}</span><small>${escapeHtml(mail.sender||'연합 사령부')} · ${new Date(mail.createdAt||Date.now()).toLocaleDateString('ko-KR')}</small></span><em class="${mail.claimedAt?'claimed':''}">${status}<span aria-hidden="true">›</span></em></button>`;}).join(''):'<p class="captain-mail-empty">도착한 메일이 없습니다.</p>'}</div></div>`;
