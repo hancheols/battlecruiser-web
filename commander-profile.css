@@ -125,4 +125,4 @@
 .captain-ship-line>.captain-best[data-grade="elite"]{color:#d2a7ff}
 .captain-ship-line>.captain-best[hidden]{display:none}
 /* 메일 줄의 새 메일·미수령 표시는 붉은 점 */
-.captain-mail-row .captain-mail-new{display:block;width:11px;height:11px;flex:none;border:2px solid #fff;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px #ff2a2ab3}
+.captain-mail-row .captain-mail-new{scale:.5;display:block;width:11px;height:11px;flex:none;border:2px solid #fff;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px #ff2a2ab3}

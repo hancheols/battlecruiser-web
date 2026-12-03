@@ -52,3 +52,7 @@ body:has(#battle.active) .farah-tutorial-chip,body:has(#battle.active) .eva9-tut
 /* 눌러야 할 버튼을 깜빡이는 테두리로 강조 */
 .farah-target-pulse{outline:3px solid #ffd77a;outline-offset:3px;border-radius:10px;animation:farahTargetBlink 1s ease-in-out infinite}
 @keyframes farahTargetBlink{0%,100%{outline-color:#ffd77a;box-shadow:0 0 0 0 #ffd77a80}50%{outline-color:#ffd77a00;box-shadow:0 0 22px 8px #ffd77acc}}
+/* 강화 연습 중에는 함선 상세를 닫는 버튼을 카드 왼쪽 아래에 보여 준다(위쪽은 파라 대화창 자리). 평소에는 카드 바깥을 눌러 닫는다. */
+body.farah-enhancing #ship-detail-modal .ship-detail-close{display:flex!important;align-items:center;justify-content:center;position:absolute!important;z-index:6;left:14px!important;right:auto!important;top:auto!important;bottom:12px!important;width:72px!important;height:34px!important;min-height:0!important;padding:0!important;border:1px solid #a8cbe0;border-radius:8px;background:#10243af2;color:#fff;font-size:0!important;line-height:1}
+body.farah-enhancing #ship-detail-modal .ship-detail-close::after{content:"닫기";font:700 12px/1 var(--font-body)}
+body.farah-enhancing #ship-detail-modal:has(.ship-enhancement-dialog:not([hidden])) .ship-detail-close{display:none!important}

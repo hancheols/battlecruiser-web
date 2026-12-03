@@ -10,6 +10,59 @@
   try{dialogueCollapsed=localStorage.getItem(COLLAPSED_KEY)==='true';}catch{}
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}};
   const active=()=>!!state.step&&state.step!=='complete';
+  // 강화 연습: 스타 크루저 3대와 레이저포 골조 2개를 주고 3성까지 올려 본다.
+  const STAR_CRUISER='스타 크루저',FRAME='frameLaser',KIT={ships:3,frames:2};
+  const variants=()=>window.getShipVariants?.(STAR_CRUISER)||[];
+  const shipTotal=()=>variants().reduce((sum,item)=>sum+item.copies,0);
+  const frameCount=()=>Number(window.getExplorationLootInventory?.()?.[FRAME])||0;
+  const shipMaterial=stars=>({kind:'ship',stars}),frameMaterial={kind:'frame'};
+  // 지금 가진 재료로 다음에 할 강화. 재료가 모자라면 null.
+  const enhancePlan=()=>{
+    const list=variants(),count=stars=>list.filter(item=>item.stars===stars&&item.rarity==='SR').reduce((sum,item)=>sum+item.copies,0);
+    if(list.some(item=>item.stars>=3||item.rarity!=='SR'))return {stage:'done'};
+    const zero=count(0),one=count(1),two=count(2),frames=frameCount();
+    if(two&&one&&(frames||one>=2))return {stage:'three',target:2,materials:frames?[shipMaterial(1),frameMaterial]:[shipMaterial(1),shipMaterial(1)]};
+    if(!two&&one&&(frames||one>=2))return {stage:'two',target:1,materials:[frames?frameMaterial:shipMaterial(1)]};
+    if(zero>=2)return {stage:one||two?'spare':'one',target:0,materials:[shipMaterial(0)]};
+    return null;
+  };
+  const materialKey=item=>item.kind==='frame'?'frame':`ship:${item.stars}`;
+  const optionKey=option=>option.dataset.materialKind==='frame'?'frame':option.dataset.materialShip===STAR_CRUISER?`ship:${option.dataset.materialStars}`:'other';
+  const dialogMatches=(dialog,plan)=>dialog.dataset.targetShip===STAR_CRUISER&&Number(dialog.dataset.targetStars)===plan?.target;
+  const neededCount=(plan,key)=>(plan?.materials||[]).filter(item=>materialKey(item)===key).length;
+  // 재료 버튼을 눌러도 되는지: 빼는 것은 언제나 되고, 넣는 것은 이번 강화에 필요한 재료만 된다.
+  const materialAllowed=option=>{
+    const dialog=option.closest('.ship-enhancement-dialog'),plan=enhancePlan();
+    const used=Number(option.dataset.materialUsed)||0,copies=Number(option.dataset.materialCopies)||0;
+    const slots=dialog.querySelectorAll('.enhancement-material-slot').length,filled=dialog.querySelectorAll('.enhancement-material-slot.filled').length;
+    if(!(used<copies&&filled<slots))return true;
+    return dialogMatches(dialog,plan)&&used<neededCount(plan,optionKey(option));
+  };
+  const enhanceTarget=()=>{
+    if(pick('.ascend-overlay,#bulk-enhancement-result'))return null;
+    const plan=enhancePlan();if(!plan||plan.stage==='done')return null;
+    const dialog=pick('#ship-detail-modal:not([hidden]) .ship-enhancement-dialog:not([hidden])');
+    if(dialog){
+      if(!dialogMatches(dialog,plan))return dialog.querySelector('.ship-enhancement-cancel');
+      for(const option of dialog.querySelectorAll('.enhancement-material-option:not([disabled])')){
+        if((Number(option.dataset.materialUsed)||0)<neededCount(plan,optionKey(option)))return option;
+      }
+      return dialog.querySelector('.ship-enhancement-confirm:not([disabled])');
+    }
+    const modal=pick('#ship-detail-modal:not([hidden])');
+    if(modal){
+      const button=modal.querySelector('.ship-synthesis button:not([disabled])');
+      return modal.dataset.shipName===STAR_CRUISER&&Number(modal.dataset.shipStars)===plan.target&&button?button:modal.querySelector('.ship-detail-close');
+    }
+    if(pick('.formation-panel.fleet-hangar-popup:not([hidden])'))return pick(`.owned-ship-choice[data-ship-name="${STAR_CRUISER}"][data-enhancement-stars="${plan.target}"]`);
+    return pick('.formation-actions button[data-panel="hangar"]');
+  };
+  const ENHANCE_LINES={
+    one:['스타 크루저 강화 · 1성','연습용으로 스타 크루저 3대와 레이저포 골조 2개를 줄게. 격납고에서 0성 스타 크루저를 열고 같은 함선을 재료로 1성을 만들자.'],
+    two:['스타 크루저 강화 · 2성','이번엔 1성 스타 크루저에 함선골조를 재료로 넣어 2성으로 올려 줘.'],
+    spare:['재료 함선 만들기','3성에는 같은 1성 함선이 꼭 필요해. 0성 스타 크루저를 열어 1성을 한 대 더 만들자.'],
+    three:['스타 크루저 강화 · 3성','마지막이야! 2성 스타 크루저를 열고 1성 스타 크루저와 골조를 넣어 3성으로 올려 줘.']
+  };
   // 하단 버튼을 눌러야 하는 단계: 함대관리·함교 메뉴, 출격, 전투 개시
   const TOP_STEP=/^(fleetNav|home[1-5]|sortie[1-5]|prep[1-5]|combat[1-5])$/;
   // 눌러야 할 버튼 위치 (깜빡이는 테두리로 강조)
@@ -22,15 +75,7 @@
     if(/^home[1-5]$/.test(step))return pick('.fixed-nav button[data-screen="home"]');
     if(/^sortie[1-5]$/.test(step))return pick('#home .deck-launch');
     if(/^prep[1-5]$/.test(step))return pick('#battle-start');
-    if(step==='enhance'){
-      // 강화 실행 → 재료 선택 → 함선 강화 버튼 → 함선 상세 → 격납고 → 격납고 안의 스타 크루저 순서로 눌러야 할 곳을 찾습니다.
-      const confirm=pick('.ship-enhancement-confirm:not([disabled])');
-      if(confirm)return confirm;
-      if(pick('#ship-detail-modal .ship-enhancement-dialog:not([hidden])'))return pick('#ship-detail-modal .enhancement-material-option:not([disabled]):not(.selected)');
-      if(pick('#ship-detail-modal:not([hidden])'))return pick('#ship-detail-modal .ship-synthesis button:not([disabled])');
-      if(pick('.formation-panel.fleet-hangar-popup:not([hidden])'))return [...document.querySelectorAll('.owned-ship-choice')].find(card=>card.textContent.includes('스타 크루저'))||null;
-      return pick('.formation-actions button[data-panel="hangar"]');
-    }
+    if(step==='enhance')return enhanceTarget();
     // 전투에서 졌다면 [재도전] 버튼을 가리킵니다.
     if(/^combat[1-5]$/.test(step))return [...document.querySelectorAll('#battle-result button')].find(button=>button.textContent.trim()==='재도전'&&button.getClientRects().length)||null;
     return null;
@@ -45,6 +90,45 @@
     el?.classList.add('farah-target-pulse');
   };
   setInterval(highlight,200);
+  // 강화 단계: 보급을 챙기고, 재료 상황에 맞춰 안내 문구를 바꾼다.
+  let shownStage='';
+  const grantEnhanceKit=()=>{
+    if(state.grants.enhanceKit)return true;
+    if(!window.getShipVariants||!window.acquireFleetShip||!window.grantExplorationLoot)return false;
+    while((Number(state.grants.kitShips)||0)<KIT.ships){
+      const before=shipTotal();window.acquireFleetShip(STAR_CRUISER);
+      if(shipTotal()<=before){window.notice?.('강화 연습 보급을 저장하지 못했습니다.');return false;}
+      state.grants.kitShips=(Number(state.grants.kitShips)||0)+1;save();
+    }
+    if(!state.grants.kitFrames){
+      if(!window.grantExplorationLoot(FRAME,KIT.frames)){window.notice?.('강화 연습 보급을 저장하지 못했습니다.');return false;}
+      state.grants.kitFrames=true;save();
+    }
+    state.grants.enhanceKit=true;save();
+    window.notice?.('강화 연습 보급 · 스타 크루저 3대와 레이저포 골조 2개를 받았습니다.');
+    return true;
+  };
+  const finishEnhance=()=>{
+    if(state.step!=='enhance')return;
+    state.enhancedThree=true;
+    window.promoteFleetAssignment?.(STAR_CRUISER);
+    if((window.getFleetAssignments?.()||[]).some(Boolean))setStep('home5');
+    else{state.resumeGate=5;setStep('chooseSlot');}
+    setTimeout(()=>{const modal=document.querySelector('#ship-detail-modal');if(modal)modal.hidden=true;},0);
+  };
+  const tickEnhance=()=>{
+    if(!panel||state.step!=='enhance'){shownStage='';return;}
+    if(!grantEnhanceKit())return;
+    let plan=enhancePlan();
+    // 안내와 다르게 재료를 써서 더 진행할 수 없으면 모자란 재료를 채워 준다.
+    for(let tries=0;!plan&&tries<6;tries++){
+      if(!frameCount())window.grantExplorationLoot?.(FRAME,1);else window.acquireFleetShip?.(STAR_CRUISER);
+      plan=enhancePlan();
+    }
+    if(plan?.stage==='done'){if(!pick('.ascend-overlay'))finishEnhance();return;}
+    if(plan&&plan.stage!==shownStage){shownStage=plan.stage;paint();}
+  };
+  setInterval(tickEnhance,300);
   // 전투를 지켜보는 동안 파라가 함대 정보를 무작위로 9초씩 알려 줍니다.
   const BATTLE_TIPS=[
     '함선은 중전함, 전투순양함, 구축함 3종류가 있어.',
@@ -94,8 +178,8 @@
     gate3Won:{mood:'confident',title:'3관문 완료',body:'리틀보이를 받았어.',action:'다음'},
     gate3Frigate:{mood:'focused',title:'프리깃 함선',body:'프리깃 함선은 연구 개발이 우선 되어야 쓸 수 있어.',action:'다음'},
     gate3Bridge:{mood:'focused',title:'함교 이동',body:'일단, 함교로 이동하자.',action:'함교로 이동'},
-    gate4Won:{mood:'confident',title:'4관문 완료',body:'스타 크루저를 한 대 더 받았어. 이제 함대관리에서 강화해 보자.',action:'함대관리로 이동'},
-    enhance:{mood:'focused',title:'스타 크루저 강화',body:'격납고를 열고 스타 크루저를 선택한 뒤 강화를 완료해 줘. 같은 함선 한 대를 재료로 쓸 수 있어.'},
+    gate4Won:{mood:'confident',title:'4관문 완료',body:'스타 크루저를 한 대 더 받았어. 연습 재료도 챙겨 줄 테니 함대관리에서 3성까지 강화해 보자.',action:'함대관리로 이동'},
+    enhance:{mood:'focused',title:ENHANCE_LINES.one[0],body:ENHANCE_LINES.one[1]},
     final:{mood:'confident',title:'화성 기초 작전 완료',body:'수고했어, 여기 분위기가 살벌하네... 몸조심하고, 임무성공 축하 선물이 왔을거야, 메일 꼭 확인해봐. 나중에 보자고!',action:'고마워, Farah'}
   };
   for(let gate=1;gate<=5;gate++){
@@ -117,7 +201,10 @@
   const paint=()=>{
     if(!panel||!reveal)return;
     document.body.classList.toggle('farah-profile-active',state.step==='profile');
-    reveal.hidden=state.step!=='reveal';const line=tip?{mood:'focused',title:'함대 정보',body:tip.text}:lines[state.step];panel.hidden=!line;
+    document.body.classList.toggle('farah-enhancing',state.step==='enhance');
+    reveal.hidden=state.step!=='reveal';let line=tip?{mood:'focused',title:'함대 정보',body:tip.text}:lines[state.step];
+    if(!tip&&state.step==='enhance'){const text=ENHANCE_LINES[enhancePlan()?.stage]||ENHANCE_LINES.one;line={mood:'focused',title:text[0],body:text[1]};}
+    if(!tip&&state.step==='home5'&&state.enhancedThree)line={...line,body:'3성 완성! 광자포가 범위 공격으로 강해졌어. 아래 함교 버튼을 눌러 돌아가자.'};panel.hidden=!line;
     panel.classList.toggle('farah-collapsed',!!line&&dialogueCollapsed);
     // 눌러야 할 버튼이 화면 하단(함교·함대관리 메뉴, 출격·전투 버튼)에 있으면 패널을 상단으로 올려 버튼을 가리지 않게 합니다.
     panel.classList.toggle('farah-top',TOP_STEP.test(state.step));
@@ -137,7 +224,7 @@
     panel.querySelector('[data-farah-body]').textContent=line.body;
     for(const [selector,label] of [['[data-farah-action]',line.action],['[data-farah-secondary]',line.secondary]]){const button=panel.querySelector(selector);button.hidden=!label;button.textContent=label||'';}
   };
-  const setStep=step=>{state.step=step;state.version=2;save();paint();};
+  const setStep=step=>{state.step=step;state.version=2;save();if(step==='enhance')grantEnhanceKit();paint();};
   const finish=()=>{const reachedMarsFive=state.step==='final';setStep('complete');window.notice?.('파라의 튜토리얼을 마쳤습니다.');if(reachedMarsFive){window.show?.('home');window.dispatchEvent(new Event('farah-tutorial-completed'));}};
   const grantGateShip=gate=>{
     const name=SHIPS[gate];if(!name||state.grants[gate])return true;
@@ -182,6 +269,7 @@
     if(/^prep[1-5]$/.test(state.step))return !!target.closest('#battle-start');
     if(/^combat[1-5]$/.test(state.step))return !!target.closest('.battle-controls')||!!target.closest('#battle-result button')&&target.closest('#battle-result button').textContent.trim()==='재도전';
     // 성급 강화 연출(.ascend-overlay)은 아무 곳이나 눌러서 건너뛰거나 닫을 수 있어야 합니다.
+    if(state.step==='enhance'){const option=target.closest('#ship-detail-modal .enhancement-material-option');if(option&&!materialAllowed(option))return false;}
     if(state.step==='enhance')return !!target.closest('#collection,#ship-detail-modal,.ship-upgrade-modal,.ship-enhancement-modal,.owned-library-sheet,#bulk-enhancement-result,.ascend-overlay');
     return false;
   };
@@ -206,11 +294,7 @@
     setTimeout(()=>setStep(gate===5?'final':`gate${gate}Won`),500);
   });
   window.addEventListener('fleet-enhancement-completed',event=>{
-    if(state.step==='enhance'&&event.detail?.ship==='스타 크루저'){
-      if((window.getFleetAssignments?.()||[]).some(Boolean))setStep('home5');
-      else{state.resumeGate=5;setStep('chooseSlot');}
-      setTimeout(()=>{const modal=document.querySelector('#ship-detail-modal');if(modal)modal.hidden=true;},0);
-    }
+    if(state.step==='enhance'&&event.detail?.ship===STAR_CRUISER&&Number(event.detail.stars)>=3)finishEnhance();
   });
   window.addEventListener('captain-profile-created',()=>{window.closeCaptainProfile?.();setStep('reveal');});
   window.addEventListener('DOMContentLoaded',()=>{
@@ -236,7 +320,7 @@
     if(/^sortie[1-5]$/.test(state.step)&&!(window.getFleetAssignments?.()||[]).some(Boolean)){state.resumeGate=Number(state.step.match(/[1-5]/)?.[0])||1;state.step='chooseSlot';}
     if(state.step==='chooseShip'&&document.querySelector('#collection .formation-panel')?.hidden)state.step='chooseSlot';
     if(state.step==='profile'&&profileReady())state.step='reveal';
-    save();paint();
+    save();if(state.step==='enhance')grantEnhanceKit();paint();
     if(state.step==='complete'&&state.grants[1]&&(!state.grants[2]||!state.grants[3]))skipRemainingTutorial();
     if(['chooseSlot','branch','enhance','fleetTransit2','fleetTransit3'].includes(state.step))setTimeout(()=>window.openFleetManagement?.(),80);
   });

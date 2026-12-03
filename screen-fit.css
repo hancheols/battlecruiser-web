@@ -1,0 +1,6 @@
+/* 기기 화면 폭이 달라도 글자가 어색하게 끊기거나 커지지 않게 합니다. */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* 한글은 단어 단위로 줄바꿈하고, 한 단어가 칸보다 길 때만 나눕니다. */
+body{word-break:keep-all;overflow-wrap:break-word}
+/* 화면이 낮을 때 함교의 별 지도 글자가 아래 버튼(랭킹·미션) 뒤에 가려지지 않게 위로 올립니다. */
+#command-deck .bridge-map-label{top:min(60%,calc(100% - 150px - min(100vw,480px) * .46))!important}
