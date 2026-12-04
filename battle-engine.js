@@ -8,9 +8,16 @@
   let battleSpeed = 1;
   let battleClock = realPerformance.now();
   let battleClockRealAt = battleClock;
+  // 전투 스킵(빠른 계산) 중에는 예약 실행과 화면 갱신 예약을 목록에 모아 두고 전투 시계의 걸음에 맞춰 실행한다.
+  let battleSkipping = false;
+  let taskOrder = 0;
+  const pendingTasks = new Map();
+  const skipTasks = [];
+  const skipFrames = [];
+  const requestAnimationFrame = callback => battleSkipping ? (skipFrames.push(callback), 0) : window.requestAnimationFrame(callback);
   const battleNow = () => {
     const real = realPerformance.now();
-    battleClock += (real - battleClockRealAt) * battleSpeed;
+    if (!battleSkipping) battleClock += (real - battleClockRealAt) * battleSpeed;
     battleClockRealAt = real;
     return battleClock;
   };
@@ -496,7 +503,8 @@
     watchBossBarPhase(refs.battleBossBarSecondary);
     window.addEventListener('game-resources-updated', () => { if (state) syncBattleSpeed(); });
     refs.battleSkip.addEventListener('click', () => {
-      if (!state || state.status !== 'combat' || state.arenaMatch || state.bounty) return;
+      if (state?.arenaLive) { skipArenaBattle(); return; }
+      if (!state || state.status !== 'combat' || state.arenaMatch || state.bounty || state.operation?.mode) return;
       if ((Number(state.operation?.gate) || 0) % 5 === 0) {
       announce('중요한 전투는 스킵할 수 없습니다', 'danger');
         return;
@@ -529,7 +537,7 @@
   }
 
   function prepareBattle(operation) {
-    if (!operation?.arenaMatch && !operation?.bounty && window.beforeSortieHook?.(operation, () => prepareBattle(operation))) return;
+    if (!operation?.arenaMatch && !operation?.bounty && !operation?.mode && window.beforeSortieHook?.(operation, () => prepareBattle(operation))) return;
     if (operation?.arenaMatch) { prepareArenaBattle(operation.arenaMatch); return; }
     window.setBattleBossMusic?.(false);
     stopRuntime();
@@ -542,8 +550,10 @@
     refs.field?.querySelector('.arena-combat-log')?.remove();
     refs.effects.replaceChildren();
     refs.lattice.replaceChildren();
+    refs.field?.querySelectorAll('.arena-frigate').forEach(node => node.remove());
     refs.battleResult.hidden = true;
     refs.battleSkip.hidden = true;
+    paintSkipButton(false);
     refs.battleResult.classList.remove('victory', 'defeat');
     refs.forfeitConfirm.hidden = true;
     refs.battleBossHud.hidden = true;
@@ -568,8 +578,12 @@
       region: operation.region || 'mars',
       regionName: operation.regionName || '화성',
       regionEn: operation.regionEn || 'MARS',
-      gate: Number(operation.gate) || 1
+      gate: Number(operation.gate) || 1,
+      mode: operation.mode || null   // 우주지도 난이도(악몽 등): { id, name, en, hp, attack }
     };
+    refs.viewport?.classList.toggle('difficulty-battle', !!normalizedOperation.mode);
+    refs.viewport && (refs.viewport.dataset.difficulty = normalizedOperation.mode?.id || '');
+    if (normalizedOperation.mode && refs.battleOperationLabel) refs.battleOperationLabel.textContent = `CHAPTER 0${normalizedOperation.chapter} · ${normalizedOperation.mode.en}`;
     refs.viewport?.classList.toggle('oort-colony-gate', isOortColonyGate(normalizedOperation));
     refs.viewport?.classList.toggle('tapao-battle', isTapaoOperation(normalizedOperation) && normalizedOperation.chapter !== 5);
     // 수퍼 넵튠(챕터 5): 지역별 전투 배경. NEPTUNE_REGIONS[지역].background에 이미지를 넣으면 적용되고, 비어 있으면 화성과 같은 기본 배경을 쓴다.
@@ -658,6 +672,8 @@
       resultCommitted: false,
       lastFrame: 0
     };
+    // 시나리오 외 난이도에서는 이야기 연출(대화로 전투를 멈추는 장면)을 건너뛴다.
+    if (normalizedOperation.mode) Object.assign(state, { keplerBossIntroSent: true, keplerAtmosphereBossIntroSent: true, keplerAtmosphereAyraIntroSent: true, bossOmenSent: true });
     syncBattleSpeed();
 
     refs.battleOperationName.textContent = `${normalizedOperation.regionName} · ${normalizedOperation.gate}번 관문`;
@@ -705,18 +721,26 @@
     announce('함대 전개 완료', 'friendly');
   }
 
+  function paintSkipButton(arena) {
+    const label = arena ? '아레나 전투 스킵' : '일반 전투 건너뛰기';
+    refs.battleSkip.classList.toggle('arena-skip', arena);
+    refs.battleSkip.textContent = arena ? '전투 스킵 ≫' : '>>';
+    refs.battleSkip.setAttribute('aria-label', label);
+    refs.battleSkip.title = label;
+  }
   function prepareArenaBattle(match) {
     window.setBattleBossMusic?.(false);
     stopRuntime();generation+=1;
     refs.enemyLayer.replaceChildren();refs.allyLayer.replaceChildren();refs.effects.replaceChildren();refs.lattice.replaceChildren();
+    refs.field?.querySelectorAll('.arena-frigate').forEach(node=>node.remove());
     refs.battleResult.hidden=true;refs.battleResult.classList.remove('victory','defeat');refs.forfeitConfirm.hidden=true;
-    refs.battleSkip.hidden=true;
+    refs.battleSkip.hidden=true;paintSkipButton(true);
     refs.battleBossHud.hidden=true;refs.battleGateProgressHud.hidden=true;refs.battleStart.hidden=false;
     refs.battleForfeit.disabled=false;refs.battleForfeit.textContent='함대관리';refs.battleForfeit.classList.remove('combat-forfeit');
-    refs.battleMap.disabled=false;refs.battleMap.textContent='아레나로';refs.field.classList.remove('combat-active');
+    refs.battleMap.disabled=false;refs.battleMap.textContent=match.mineWar?'광산으로':'아레나로';refs.field.classList.remove('combat-active');
     refs.viewport?.classList.remove('oort-colony-gate','oort-camera-active');refs.viewport?.classList.add('arena-battle');
     refs.frigateSkill.hidden=true;refs.frigateSkill.disabled=true;refs.frigateAutoLabel.hidden=true;
-    refs.battleOperationLabel.textContent='ASYNC ARENA · OPPONENT';
+    refs.battleOperationLabel.textContent=match.mineWar?'THORIUM MINE · WAR':'ASYNC ARENA · OPPONENT';
     refs.battleOperationName.textContent=match.enemy.name;
     refs.battleClock.previousElementSibling.textContent='DUEL TIME';refs.battleClock.textContent='00:00';
     state={generation,status:'ready',paused:false,elapsed:0,arenaMatch:match,resultCommitted:false,allies:[],enemies:[],arenaEventIndex:0};syncBattleSpeed();
@@ -976,7 +1000,7 @@
 
   async function finishArenaBattle(forcedLoss=false) {
     if(!state||state.resultCommitted)return;
-    state.resultCommitted=true;state.status='ended';clearInterval(arenaPlaybackTimer);arenaPlaybackTimer=0;syncBattleSpeed();
+    state.resultCommitted=true;state.status='ended';refs.battleSkip.hidden=true;clearInterval(arenaPlaybackTimer);arenaPlaybackTimer=0;syncBattleSpeed();
     refs.forfeitConfirm.hidden=true;refs.battleForfeit.disabled=true;refs.battleMap.disabled=false;refs.battleStart.hidden=true;
     if(forcedLoss)state.arenaMatch.forfeited=true;
     let result;
@@ -1062,6 +1086,7 @@
   }
 
   function tutorialEnemyFactor(operation = state?.operation) {
+    if (operation?.mode) return 1;
     const marsChapter = Number(operation?.chapter) === 1 || !operation?.chapter;
     const marsRegion = String(operation?.region || '').toLowerCase() === 'mars';
     const gate = Number(operation?.gate);
@@ -1553,7 +1578,7 @@
   const TAPAO_GATE_FINAL_GAP = 15000;
   // ── 타파오 게이트 10관문 첫 클리어 연출(전투 중 대화) ───────────────────────────────────
   function isTapaoGateStory() {
-    return isTapaoGateFinal() && Boolean(window.isBattleGateFirstClear?.());
+    return !state?.operation?.mode && isTapaoGateFinal() && Boolean(window.isBattleGateFirstClear?.());
   }
   function startGateAct(act) {
     if (!state || state.status !== 'combat') return;
@@ -1771,7 +1796,7 @@
     const unionDev = side === 'friendly' && (!state?.arenaLive || state?.arenaMatch?.mineWar) && window.getUnionDevEffects?.(ship) || { hp: 0, reduction: 0, energy: 0 };
     // 함장 훈련: 계급 효과와 탑승 함장 효과(공격력·내구도, 특수기술). 아레나·광산 쟁탈전에는 적용하지 않는다.
     const command = side === 'friendly' && !state?.arenaLive && window.CaptainTraining?.battleEffects?.(ship) || null;
-    const maxHp = Math.floor(baseHp * combatStatFactor(ship) * ALLY_HP_BALANCE * (state?.arenaLive ? ARENA_DURABILITY_MULT : 1) * (side === 'friendly' ? 1 + (Number(state?.fleetBuff?.hp) || 0) : 1) * (1 + unionDev.hp) * (1 + (Number(command?.hp) || 0)));
+    const maxHp = Math.floor(baseHp * combatStatFactor(ship) * ALLY_HP_BALANCE * (state?.arenaLive ? ARENA_DURABILITY_MULT * arenaStretch() : 1) * (side === 'friendly' ? 1 + (Number(state?.fleetBuff?.hp) || 0) : 1) * (1 + unionDev.hp) * (1 + (Number(command?.hp) || 0)));
     // 보호막 사양은 추후 함선별로 정의한다. 현재 전투에서는 수치와 시각 효과를 모두 사용하지 않는다.
     const maxShield = isCarrier ? 3000 : 0;
     const ally = {
@@ -1784,7 +1809,7 @@
       hp: maxHp,
       maxHp,
       tacticalDefense: window.ArenaCore?.development(ship,state.tacticalResearch)||{shield:0,shieldDuration:0,reduction:0},
-      tacticalFighterGuard: ship.name==='우주항모'?0:Math.max(0,300*(isNimitz?5:isColossus?4:isBastion?3:isHammer?2:0)*(window.ArenaCore?.development(ship,state.tacticalResearch).carrierHull||0)),
+      tacticalFighterGuard: ship.name==='우주항모'?0:Math.max(0,(state?.arenaLive?arenaStretch():1)*300*(isNimitz?5:isColossus?4:isBastion?3:isHammer?2:0)*(window.ArenaCore?.development(ship,state.tacticalResearch).carrierHull||0)),
       shield: maxShield,
       maxShield,
       nextShot: 220 + index * 95,
@@ -2042,7 +2067,7 @@
   const ARENA_DEFAULT_CADENCE = { interval: 500, shots: 1, cycle: 500 };
   function createArenaEnemyShip(ship, index) {
     const slot = ARENA_ENEMY_SLOTS[index] || ARENA_ENEMY_SLOTS[0];
-    const hp = Math.max(1, Math.round((Number(ship.hp) || Number(ship.maxHp) || 1000) * ARENA_DURABILITY_MULT));
+    const hp = Math.max(1, Math.round((Number(ship.hp) || Number(ship.maxHp) || 1000) * ARENA_DURABILITY_MULT * arenaStretch()));
     const cadence = ARENA_ENEMY_CADENCE[`${ship.type}:${ship.name}`] || ARENA_DEFAULT_CADENCE;
     const enemy = {
       id: `arena-enemy-${index}`,
@@ -2180,6 +2205,12 @@
   const ARENA_ENEMY_SKILL_COOLDOWN = 10000;
   // 아레나 내구도 배율(양쪽 함선 모두 적용). 교전이 9~11초로 너무 빨리 끝나 기력 스킬이 거의 나오지 않아서 올린다.
   const ARENA_DURABILITY_MULT = 2;
+  // 아레나·광산 쟁탈전 장기전: 함선 내구도만 ARENA_STRETCH배로 늘린다.
+  // 최대 내구도에 비례하는 회복·방어막·지속 피해는 늘리기 전 내구도(durabilityBase)를 기준으로 해, 효과의 크기는 예전과 같다.
+  const ARENA_STRETCH = 10;
+  const ARENA_TIME_LIMIT = 480;
+  const arenaStretch = () => state?.arenaLive ? ARENA_STRETCH : 1;
+  const durabilityBase = unit => unit.maxHp / arenaStretch();
   function castArenaEnemySkill(enemy) {
     const skill = String(enemy.skill || '');
     const alive = state.enemies.filter(item => item.isArenaShip && !item.dead);
@@ -2430,6 +2461,11 @@
     const enemiesAlive = state.enemies.some(enemy => enemy.isArenaShip && !enemy.dead);
     if (!enemiesAlive) finishBattle(true);
     else if (!alliesAlive) finishBattle(false);
+    else if (state.elapsed >= ARENA_TIME_LIMIT) {
+      // 제한시간이 지나면 남은 함대 내구도 비율이 높은 쪽이 이긴다.
+      const ratio = units => units.reduce((sum, unit) => sum + Math.max(0, unit.dead ? 0 : unit.hp), 0) / Math.max(1, units.reduce((sum, unit) => sum + unit.maxHp, 0));
+      finishBattle(ratio(state.allies.slice(0, 3)) > ratio(state.enemies.filter(enemy => enemy.isArenaShip).slice(0, 3)));
+    }
   }
   function updateArenaLiveHud() {
     const hud = refs.field.querySelector('.arena-hud');
@@ -2452,11 +2488,11 @@
     refs.enemyLayer.replaceChildren();
     state.arenaLive = true;
     state.hudAccumulator = 0;
-    state.frigateCooldown = 0;
+    state.frigateCooldown = ARENA_FRIGATE_OPENING / 1000;
     state.damageBoost = 0;
     state.frigate = match.fleet[3]?.type === 'frigate' ? match.fleet[3] : null;
     state.frigateAuto = Boolean(state.frigate);
-    state.arenaEnemyFrigate = match.enemyDeck[3]?.type === 'frigate' ? { ship: match.enemyDeck[3], cooldown: ARENA_ENEMY_FRIGATE_COOLDOWN * .5 } : null;
+    state.arenaEnemyFrigate = match.enemyDeck[3]?.type === 'frigate' ? { ship: match.enemyDeck[3], cooldown: ARENA_FRIGATE_OPENING } : null;
     state.allies = [];
     state.enemies = [];
     state.kills = 0;
@@ -2468,8 +2504,9 @@
     state.elapsed = 0;
     state.lastFrame = performance.now();
     refs.battleStart.hidden = true;
-    refs.battleSkip.hidden = true;
+    refs.battleSkip.hidden = false;
     syncBattleSpeed();
+    mountArenaFrigates();
     refs.battleForfeit.textContent = '전투포기';
     refs.battleForfeit.classList.add('combat-forfeit');
     refs.battleMap.disabled = true;
@@ -2479,30 +2516,90 @@
     frameHandle = requestAnimationFrame(runFrame);
   }
 
-  // 상대 프리깃(간이 규칙): 12초마다 이름 계열에 따라 아군 전체 방어막, 상대 함선 회복, 아군 1척 지원 공격 중 하나를 쓴다.
-  const ARENA_ENEMY_FRIGATE_COOLDOWN = 12000;
+  // ── 아레나 프리깃: 양쪽 모두 AUTO. 아군은 평소 프리깃 기술(연구 효과 포함)을, 상대는 같은 이름의 기본 기술을 같은 주기로 쓴다. ──
+  const ARENA_FRIGATE_OPENING = 3000;
+  const ARENA_ENEMY_FRIGATE_COOLDOWN = 30000;
+  function mountArenaFrigates() {
+    refs.field.querySelectorAll('.arena-frigate').forEach(node => node.remove());
+    [['friendly', state.frigate], ['enemy', state.arenaEnemyFrigate?.ship]].forEach(([side, ship]) => {
+      if (!ship) return;
+      const unit = document.createElement('div');
+      unit.className = `arena-frigate ${side}`;
+      unit.style.setProperty('--rarity-color', RARITY_COLORS[ship.rarity] || RARITY_COLORS.R);
+      const image = FRIGATE_BATTLE_IMAGES[ship.name];
+      unit.innerHTML = `<div class="arena-frigate-model">${image ? `<img src="${image}" alt="" />` : topViewMarkup(ship)}</div><b>${escapeHtml(ship.name)}</b><span class="arena-frigate-state"><em>AUTO</em><small></small></span><i class="arena-frigate-gauge"><u></u></i>`;
+      unit.setAttribute('aria-label', `${side === 'enemy' ? '상대' : '아군'} 프리깃 ${ship.name} · 자동 운용`);
+      refs.field.append(unit);
+    });
+    updateArenaFrigates();
+  }
+  function updateArenaFrigates() {
+    const paint = (side, seconds, total) => {
+      const unit = refs.field.querySelector(`.arena-frigate.${side}`);
+      if (!unit) return;
+      const left = Math.max(0, seconds);
+      unit.querySelector('small').textContent = left > 0 ? `${Math.ceil(left)}초` : '준비';
+      unit.querySelector('u').style.width = `${Math.max(0, Math.min(100, (1 - left / Math.max(1, total)) * 100))}%`;
+    };
+    if (state.frigate) paint('friendly', state.frigateCooldown, state.frigateCooldownTotal || ARENA_FRIGATE_OPENING / 1000);
+    if (state.arenaEnemyFrigate) paint('enemy', state.arenaEnemyFrigate.cooldown / 1000, (state.arenaEnemyFrigate.total || ARENA_FRIGATE_OPENING) / 1000);
+  }
+  function flashArenaFrigate(side) {
+    const unit = refs.field.querySelector(`.arena-frigate.${side}`);
+    if (!unit) return;
+    unit.classList.remove('casting');
+    void unit.offsetWidth;
+    unit.classList.add('casting');
+    schedule(() => unit.classList.remove('casting'), 1400);
+  }
   function updateArenaEnemyFrigate(dt) {
     const frigate = state.arenaEnemyFrigate;
     if (!frigate) return;
     frigate.cooldown -= dt;
     if (frigate.cooldown > 0) return;
+    if (!state.enemies.some(enemy => enemy.isArenaShip && !enemy.dead) || !state.allies.some(ally => !ally.dead)) return;
     frigate.cooldown += ARENA_ENEMY_FRIGATE_COOLDOWN;
-    const ships = state.enemies.filter(enemy => enemy.isArenaShip && !enemy.dead);
-    if (!ships.length) return;
-    const name = frigate.ship.name || '';
-    if (/방패|보호/.test(name)) {
-      ships.forEach(enemy => setArenaEnemyShield(enemy, (Number(enemy.enemyShield) || 0) + enemy.maxHp * .2));
-      announce(`${name} · 방어막 전개`, 'danger');
-    } else if (/건설|과학|수리/.test(name)) {
-      ships.forEach(enemy => { enemy.hp = Math.min(enemy.maxHp, enemy.hp + enemy.maxHp * .1); });
-      announce(`${name} · 수리 지원`, 'danger');
+    frigate.total = ARENA_ENEMY_FRIGATE_COOLDOWN;
+    castArenaEnemyFrigate(frigate.ship);
+  }
+  function castArenaEnemyFrigate(ship) {
+    const base = frigateSkillFor(ship);
+    const science = base.kind === 'science-random';
+    const skill = science ? SCIENCE_DRONE_SKILLS[Math.floor(Math.random() * SCIENCE_DRONE_SKILLS.length)] : base;
+    const friends = () => state.enemies.filter(enemy => enemy.isArenaShip && !enemy.dead);
+    const foes = () => state.allies.filter(ally => !ally.dead);
+    const randomFoe = () => { const list = foes(); return list[Math.floor(Math.random() * list.length)]; };
+    const power = combatStatFactor(ship);
+    const hit = (target, amount) => { if (target && !target.dead && state.status === 'combat') dealAllyDamage(target, Math.max(1, Math.round(amount * power)), null); };
+    const later = (delay, action) => schedule(() => { if (state?.status === 'combat') action(); }, delay);
+    flashArenaFrigate('enemy');
+    announce(`상대 ${ship.name} · ${skill.name}`, 'danger');
+    if (skill.kind === 'celestial-shield') {
+      friends().forEach(enemy => setArenaEnemyShield(enemy, (Number(enemy.enemyShield) || 0) + 3000 * power));
+    } else if (skill.kind === 'repair') {
+      for (let pulse = 1; pulse <= 5; pulse += 1) later(pulse * 400, () => friends().forEach(enemy => {
+        enemy.hp = Math.min(enemy.maxHp, enemy.hp + durabilityBase(enemy) * (skill.repairRatio || .08) / 5);
+        enemy.healthBar.style.width = `${enemy.hp / enemy.maxHp * 100}%`;
+      }));
+    } else if (skill.kind === 'shield') {
+      const weakest = friends().sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp)[0];
+      if (weakest) setArenaEnemyShield(weakest, (Number(weakest.enemyShield) || 0) + skill.amount * power);
+    } else if (skill.kind === 'emp') {
+      later(skill.delay || 950, () => foes().forEach(ally => applyScienceDroneEmp(ally, skill.stun)));
+    } else if (skill.kind === 'radiation') {
+      for (let time = skill.tick; time <= skill.duration; time += skill.tick) later((skill.delay || 950) + time, () => foes().slice(0, skill.targets).forEach(ally => {
+        createExplosion(pointOf(ally), 'radiation');
+        hit(ally, durabilityBase(ally) * .02);
+      }));
+    } else if (skill.kind === 'lepanto-strike') {
+      for (let time = skill.cannonInterval; time <= skill.duration; time += skill.cannonInterval) later(skill.entry + time, () => { const target = randomFoe(); if (target) createExplosion(pointOf(target), ''); hit(target, skill.cannonDamage); });
+      for (let time = skill.missileInterval; time <= skill.duration; time += skill.missileInterval) later(skill.entry + time, () => { const target = randomFoe(); if (target) createExplosion(pointOf(target), ''); hit(target, skill.missileDamage); });
+    } else if (skill.kind === 'self-destruct') {
+      for (let index = 0; index < skill.explosions; index += 1) later(skill.entry + index * skill.interval, () => { playPojakseonExplosionSound(); createExplosion({ x: .5, y: .72 }, 'pojakseon'); foes().forEach(ally => hit(ally, skill.amount)); });
+    } else if (skill.kind === 'nuclear') {
+      later(skill.delay || 3000, () => { createExplosion({ x: .5, y: .74 }, 'pojakseon'); playPojakseonExplosionSound(); shakeBattlefield(); foes().forEach(ally => hit(ally, skill.amount)); });
     } else {
-      const targets = state.allies.filter(ally => !ally.dead);
-      if (targets.length) {
-        const target = targets[Math.floor(Math.random() * targets.length)];
-        dealAllyDamage(target, Math.max(1, (Number(frigate.ship.dps) || 0) * 2), { id: 'arena-frigate', isArenaShip: true, ship: frigate.ship });
-      }
-      announce(`${name} · 지원 공격`, 'danger');
+      later(950, () => hit(randomFoe(), skill.amount || 650));
     }
   }
 
@@ -2591,13 +2688,14 @@
     // 전투를 개시하는 순간의 선봉 함선 자리(이후 기술로 옮겨 다녀도 이 높이를 기준으로 연출한다).
     const startFront = state.allies.find(ally => ally.role === '선봉') || state.allies[0];
     state.vanguardLine = startFront ? { x: Number(startFront.x), y: Number(startFront.y) } : null;
-    window.dispatchEvent(new CustomEvent('tutorial-battle-started', {detail:{operation:state.operation}}));
+    if (!state.operation?.mode) window.dispatchEvent(new CustomEvent('tutorial-battle-started', {detail:{operation:state.operation}}));
+    else schedule(() => announce(`${state.operation.mode.name} · 적 내구도 ×${state.operation.mode.hp} · 공격력 ×${state.operation.mode.attack}`, 'danger'), 400);
     if (isAsmanHqOperation() && asmanHqRule()) schedule(() => announce(`작전 규칙 · ${window.describeNeptuneRule(asmanHqRule())}`, 'boss'), 1400);
     if (isAsmanHqYukihisaSupport()) schedule(yukihisaSupportArrival, YUKIHISA_SUPPORT.arrival);
     if (isGoldenSpireOperation() && goldenSpireRule()) schedule(() => announce(`첨탑 방어체계 · ${window.describeNeptuneRule(goldenSpireRule())}`, 'boss'), 1400);
     if (isGoldenSpireOperation()) scheduleSpireBeasts();
     refs.battleStart.hidden = true;
-    refs.battleSkip.hidden = Boolean(state.arenaMatch || state.bounty);
+    refs.battleSkip.hidden = Boolean(state.arenaMatch || state.bounty || state.operation?.mode);
     syncBattleSpeed();
     refs.battleForfeit.textContent = '전투포기';
     refs.battleForfeit.classList.add('combat-forfeit');
@@ -2824,7 +2922,7 @@
       if (state.arenaLive) updateArenaEnemyFrigate(dt);
       if (state.hudAccumulator >= 120) {
         state.hudAccumulator = 0;
-        if (state.arenaLive) updateArenaLiveHud();
+        if (state.arenaLive) { updateArenaLiveHud(); updateArenaFrigates(); }
         updateHud();
         updateFrigateButton();
       }
@@ -4774,7 +4872,7 @@
     ally.fireDustAura = sparks;
     const tick = () => schedule(() => {
       if (!state || state.status !== 'combat' || ally.dead || !ally.fireDustActive || ally.fireDustGeneration !== generation) return;
-      dealAllyDamage(ally, Math.max(1, Math.round(ally.maxHp * .05)));
+      dealAllyDamage(ally, Math.max(1, Math.round(durabilityBase(ally) * .05)));
       tick();
     }, 5000);
     tick();
@@ -7323,7 +7421,7 @@
   }
 
   function applyPlanetDestroyerDefense(ally) {
-    const amount = Math.round(ally.maxHp * .1);
+    const amount = Math.round(durabilityBase(ally) * .1);
     if (ally.shield >= amount) return;
     ally.shieldEl?.remove();
     ally.shield = amount;
@@ -7436,7 +7534,7 @@
     for (let tick = 1; tick <= KDDX_CHAIN.dotTicks; tick += 1) {
       schedule(() => {
         if (target.dead || target.kddxElectrocutionGeneration !== generation) return;
-        shooterDamage(target, Math.max(1, Math.round(target.maxHp * KDDX_CHAIN.dotRatio)));
+        shooterDamage(target, Math.max(1, Math.round(durabilityBase(target) * KDDX_CHAIN.dotRatio)));
       }, tick * KDDX_CHAIN.dotInterval);
     }
     schedule(() => {
@@ -7525,7 +7623,7 @@
       exposeBigeokWeakness(primary);
     }
     createExplosion(point, 'plasma');
-    hostileTargetsFor(ally)
+    hostileTargetsFor(grenade.owner)
       .filter(target => target !== primary && (target.kind === 'boss' || target.deployed))
       .sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y))
       .slice(0, 3)
@@ -7820,9 +7918,9 @@
     schedule(() => {
       if (!ally.dead) {
         const repairRatio = ally.bastionStars >= 3 ? .1 : BASTION_MAIN.repair;
-        ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * repairRatio);
+        ally.hp = Math.min(ally.maxHp, ally.hp + durabilityBase(ally) * repairRatio);
         ally.healthBar.style.width = `${ally.hp / ally.maxHp * 100}%`;
-        showUnitDamage(ally, `+${formatNumber(Math.ceil(ally.maxHp * repairRatio))}`);
+        showUnitDamage(ally, `+${formatNumber(Math.ceil(durabilityBase(ally) * repairRatio))}`);
       }
       ally.charging = false;
       ally.el?.classList.remove('bastion-main-firing');
@@ -8139,7 +8237,7 @@
       ally.el?.classList.add('nimitz-skill-immunity');
       schedule(() => ally.el?.classList.remove('nimitz-skill-immunity'), NIMITZ_MAIN.immunityDuration);
       schedule(() => {
-        if (!ally.dead && ally.nimitzOverload) applyNimitzShield(ally, ally.maxHp * NIMITZ_MAIN.shieldRatio, NIMITZ_MAIN.duration - NIMITZ_MAIN.immunityDuration);
+        if (!ally.dead && ally.nimitzOverload) applyNimitzShield(ally, durabilityBase(ally) * NIMITZ_MAIN.shieldRatio, NIMITZ_MAIN.duration - NIMITZ_MAIN.immunityDuration);
       }, NIMITZ_MAIN.immunityDuration);
     }
     hostileTargetsFor(ally).forEach(enemy => {
@@ -8188,7 +8286,7 @@
     }, COLOSSUS_MAIN.unfold);
     schedule(() => {
       shield.remove();
-      const shieldAmount = Math.round(ally.maxHp * .5 * (ally.colossusStars >= 3 ? COLOSSUS_MAIN.enhancedShieldRatio : 1));
+      const shieldAmount = Math.round(durabilityBase(ally) * .5 * (ally.colossusStars >= 3 ? COLOSSUS_MAIN.enhancedShieldRatio : 1));
       shieldTargets.forEach(target => { if (!target.dead) applyColossusShield(target, shieldAmount, ally.colossusStars >= 5 ? ally : null); });
       ally.el?.classList.remove('colossus-main-active');
       ally.charging = false;
@@ -8283,7 +8381,7 @@
       throwing.el.style.top = percent(toY / height);
       const segmentX = toX - fromX, segmentY = toY - fromY;
       const segmentLength = segmentX * segmentX + segmentY * segmentY;
-      const touched = hostileTargetsFor(ally).filter(target => {
+      const touched = hostileTargetsFor(throwing.source).filter(target => {
         if (throwing.hit.has(target)) return false;
         const enemyX = target.x * width, enemyY = target.y * height;
         const ratio = segmentLength ? Math.max(0, Math.min(1, ((enemyX - fromX) * segmentX + (enemyY - fromY) * segmentY) / segmentLength)) : 0;
@@ -8362,7 +8460,7 @@
         schedule(() => {
           if (target.dead) return;
           drone.classList.add('repairing');
-          const repairPerTick = target.maxHp * AEGIS_REPAIR.amount / AEGIS_REPAIR.ticks;
+          const repairPerTick = durabilityBase(target) * AEGIS_REPAIR.amount / AEGIS_REPAIR.ticks;
           for (let tick = 0; tick < AEGIS_REPAIR.ticks; tick += 1) {
             schedule(() => repairAlly(target, repairPerTick), tick * (AEGIS_REPAIR.duration / AEGIS_REPAIR.ticks));
           }
@@ -9106,7 +9204,7 @@
           schedule(() => {
             if (ally.dead || state.status !== 'combat' || !ally.el?.classList.contains('pegasus-incapacitated')) return;
             const previousHp = ally.hp;
-            ally.hp = Math.min(ally.maxHp, ally.hp + ally.maxHp * .05);
+            ally.hp = Math.min(ally.maxHp, ally.hp + durabilityBase(ally) * .05);
             ally.healthBar.style.width = `${Math.max(0, ally.hp / ally.maxHp * 100)}%`;
             if (ally.hp > previousHp) showUnitDamage(ally, `+${formatNumber(Math.round(ally.hp - previousHp))}`);
             ally.el?.classList.add('pegasus-healing');
@@ -9349,7 +9447,7 @@
   function applyIronFistProtection(ally) {
     const generation = Number(ally.ironFistProtectionGeneration || 0) + 1;
     ally.ironFistProtectionGeneration = generation;
-    const shieldAmount = Math.round(ally.maxHp * IRONFIST_MAIN.shieldRatio);
+    const shieldAmount = Math.round(durabilityBase(ally) * IRONFIST_MAIN.shieldRatio);
     clearFireDust(ally);
     ally.shieldEl?.remove();
     ally.maxShield = shieldAmount;
@@ -10256,10 +10354,10 @@
     positionProjectile(plasma, from, to);
     refs.effects.append(plasma);
     schedule(() => plasma.remove(), ATLAS_PLASMA.travel + 150);
-    schedule(() => dealAtlasPlasmaBlast(to, target, hits), ATLAS_PLASMA.travel);
+    schedule(() => dealAtlasPlasmaBlast(ally, to, target, hits), ATLAS_PLASMA.travel);
   }
 
-  function dealAtlasPlasmaBlast(point, primary, hits = ATLAS_PLASMA.hits) {
+  function dealAtlasPlasmaBlast(ally, point, primary, hits = ATLAS_PLASMA.hits) {
     const targets = hostileTargetsFor(ally)
       .filter(target => target.kind === 'boss' || target.deployed)
       .filter(target => Math.hypot(target.x - point.x, target.y - point.y) <= ATLAS_PLASMA.radius);
@@ -11086,7 +11184,14 @@
     const roundedPackets = Math.round(scaledPackets);
     if (source && (statFactor !== 1 || researchDamage || fleetDamage !== 1)) source.starDamageRemainder = scaledPackets - roundedPackets;
     const boostedPackets = Math.max(1, roundedPackets);
-    const absorbed = Math.min(Math.max(0, Number(target.enemyShield) || 0), boostedPackets);
+    const toughness = Number(state.operation?.mode?.hp) || 1;
+    let takenPackets = boostedPackets;
+    if (toughness > 1) {
+      const share = boostedPackets / toughness + (target.modeRemainder || 0);
+      takenPackets = Math.floor(share);
+      target.modeRemainder = share - takenPackets;
+    }
+    const absorbed = Math.min(Math.max(0, Number(target.enemyShield) || 0), takenPackets);
     if (absorbed > 0) {
       target.enemyShield = Math.max(0, target.enemyShield - absorbed);
       updateArenaEnemyShieldBar(target);
@@ -11096,7 +11201,7 @@
         target.el?.querySelector('.kepler-alien-shield')?.remove();
       }
     }
-    const hpPackets = boostedPackets - absorbed;
+    const hpPackets = takenPackets - absorbed;
     let dealt = 0;
     dealt = Math.max(0, Math.min(hpPackets, target.hp));
     target.hp -= dealt;
@@ -11170,7 +11275,9 @@
     // Mars tutorial gates 2–5 halve damage from bosses, including scripted attacks.
     const tutorialDamageFactor = source?.kind === 'boss' ? tutorialEnemyFactor(state.operation) : 1;
     const enemyAttackFactor = source && !source.isArenaShip && !String(source.id || "").startsWith("ally") ? ENEMY_ATTACK_BALANCE : 1;
-    packets = Math.max(0, Math.round(Number(packets) * tutorialDamageFactor * enemyAttackFactor));
+    const friendlySource = Boolean(source && (source.isArenaShip || String(source.id || '').startsWith('ally')));
+    const modeAttack = friendlySource ? 1 : Number(state.operation?.mode?.attack) || 1;
+    packets = Math.max(0, Math.round(Number(packets) * tutorialDamageFactor * enemyAttackFactor * modeAttack));
     const fireDustMultiplier = ally.fireDustActive && source?.kind === 'boss' && source.variant === 'flame-beast' ? 1.5 : 1;
     const tankReduction = Number(ally.tankReducedFrom || 0) <= now && Number(ally.tankReducedUntil || 0) > now ? Number(ally.tankReductionRatio || 1) : 1;
     const nemesisReduction = ally.nemesisNetActive ? (ally.nemesisStars >= 5 ? .8 : .9) : 1;
@@ -11564,6 +11671,7 @@
       if (!state.midBossPending && !state.midBossDefeated && !hasActiveMidMonster() && state.elapsed >= 15 && tasGateTenNormalsCleared) spawnBoss();
       if (isOortAncientBeastGate()) return;
       if (isMachineBeastGate()) {
+        const region = String(state.operation?.region || '').toLowerCase();
         const normalEnemiesCleared = state.magentaBaseKills >= state.normalTotal && state.enemies.every(enemy => enemy.dead);
         if (normalEnemiesCleared && state.midBossDefeated && !hasActiveMidMonster() && !state.machineBossSpawned) {
           state.machineBossSpawned = true;
@@ -12692,7 +12800,7 @@
   // 일제사격 한 번에 대상 내구도 약 18%를 깎는다. 지원 함선은 공격받지 않는다(연출 함선).
   const YUKIHISA_SUPPORT = { arrival: 12000, interval: 14000, shotRate: .06, xs: [.14, .32, .68, .86] };
   function isAsmanHqYukihisaSupport() {
-    return isAsmanHqOperation() && Number(state?.operation?.gate) === 1 && Boolean(window.isBattleGateFirstClear?.());
+    return !state?.operation?.mode && isAsmanHqOperation() && Number(state?.operation?.gate) === 1 && Boolean(window.isBattleGateFirstClear?.());
   }
   function yukihisaSupportArrival() {
     if (!state || state.status !== 'combat' || state.yukihisaSupport) return;
@@ -12750,7 +12858,7 @@
   // c: 유키히사·아이라 대화 → 적 함대 퇴각 / d: 마무리 대화 → 관문 클리어(별 3개). 재도전에서는 연출 없이 2웨이브를 모두 처치해야 한다.
   function isTapaoOrbit10Story() {
     const op = state?.operation;
-    return String(op?.region || '').toLowerCase() === 'tapao-orbit' && Number(op?.gate) === 10 && Boolean(window.isBattleGateFirstClear?.());
+    return !op?.mode && String(op?.region || '').toLowerCase() === 'tapao-orbit' && Number(op?.gate) === 10 && Boolean(window.isBattleGateFirstClear?.());
   }
   function startOrbit10Act(act) {
     if (!state || state.status !== 'combat') return;
@@ -12938,6 +13046,8 @@
       state.frigateCooldown=state.frigateCharges>0?FAT_MAN.gap:Math.max(0,30-research.cooldown);
     }else state.frigateCooldown = Math.max(0,30-research.cooldown);
     updateFrigateButton();
+    state.frigateCooldownTotal = state.frigateCooldown;
+    if (state.arenaLive) flashArenaFrigate('friendly');
     const scienceNames = [skill, ...extraScienceSkills].map(entry => entry.name).join(' + ');
     if (scienceDrone) refs.frigateSkillName.textContent = scienceNames;
     if (skill.kind === 'repair') {
@@ -13227,7 +13337,7 @@
             const distance = Math.hypot((target.x - origin.x) * width, (target.y - origin.y) * height);
             if (target !== source && distance > fieldPx(skill.radius)) return;
             const ratio = target.kind === 'boss' ? .02 : skill.ratio;
-            const damage = Math.ceil(Math.max(1, Number(target.maxHp) || Number(target.hp) || 1) * ratio);
+            const damage = Math.ceil(Math.max(1, (Number(target.maxHp) || Number(target.hp) || 1) / arenaStretch()) * ratio);
             target.el?.classList.add('science-radiation-marked');
             target.scienceRadiationUntil = Math.max(Number(target.scienceRadiationUntil) || 0, performance.now() + skill.tick + 60);
             schedule(() => {
@@ -13423,7 +13533,7 @@
         for (let pulse = 0; pulse < CONSTRUCTION_DRONE_REPAIR.pulses; pulse += 1) {
           schedule(() => {
             if (target.dead) return;
-            repairAlly(target, target.maxHp * (skill.repairRatio || 0) / CONSTRUCTION_DRONE_REPAIR.pulses);
+            repairAlly(target, durabilityBase(target) * (skill.repairRatio || 0) / CONSTRUCTION_DRONE_REPAIR.pulses);
             createConstructionRepairPulse(target, pulse);
           }, pulse * (repairDuration / CONSTRUCTION_DRONE_REPAIR.pulses));
         }
@@ -13653,15 +13763,18 @@
     if (victory) {
       const stars = battleStars();
       const firstClear = window.isBattleGateFirstClear?.() ?? true;
-      const rewards = calculateRewards(stars, firstClear);
+      const mode = state.operation?.mode;
+      const rewards = mode ? window.campaignDifficultyReward(state.operation, stars, firstClear) : calculateRewards(stars, firstClear);
       refs.battleResultStars.textContent = '★'.repeat(stars) + '☆'.repeat(3 - stars);
       refs.battleResultCopy.textContent = firstClear
         ? '적 지휘 개체를 격파하고 작전 구역을 확보했습니다.'
         : '재전투 완료 · 관문 클리어 보상은 최초 1회만 지급됩니다.';
-      refs.battleRewards.innerHTML = `<span>골드 <b>${formatNumber(rewards.gold)}</b></span><span>토륨 <b>${formatNumber(rewards.thorium)}</b></span>`;
+      if (mode) refs.battleResultCopy.textContent = firstClear ? `${mode.name} 난이도 관문을 돌파했습니다.` : `재전투 완료 · ${mode.name} 클리어 보상은 최초 1회만 지급됩니다.`;
+      refs.battleRewards.innerHTML = `<span>골드 <b>${formatNumber(rewards.gold)}</b></span><span>토륨 <b>${formatNumber(rewards.thorium)}</b></span>${(rewards.loot || []).map(item => `<span>${item.name} <b>${formatNumber(item.amount)}</b></span>`).join('')}`;
       if (!state.resultCommitted) {
         state.resultCommitted = true;
         grantRewards(rewards);
+        (rewards.loot || []).forEach(item => window.grantExplorationLoot?.(item.itemId, item.amount));
         window.completeBattleOperation?.({ victory: true, stars, ...rewards });
       }
       addResultButton('다음 관문', () => window.advanceBattleStage?.());
@@ -13670,7 +13783,7 @@
       refs.battleResultStars.textContent = '☆☆☆';
       refs.battleResultCopy.textContent = reason || '보스 격파 전에 아군 전력이 모두 이탈했습니다.';
       refs.battleRewards.innerHTML = '<span>획득 보상 <b>없음</b></span>';
-      window.dispatchEvent(new CustomEvent('battle-operation-defeat', { detail: { operation: state.operation } }));
+      if (!state.operation?.mode) window.dispatchEvent(new CustomEvent('battle-operation-defeat', { detail: { operation: state.operation } }));
       addResultButton('재도전', () => window.retryCurrentBattle?.());
       addResultButton('함교로 복귀', () => window.show?.('home'));
     }
@@ -14499,15 +14612,96 @@
   }
 
   function schedule(callback, delay) {
-    const token = generation;
     const damageSource = activeDamageSource;
+    const task = { due: battleNow() + (Number(delay) || 0), token: generation, order: ++taskOrder, run: () => withDamageSource(damageSource, callback) };
+    if (battleSkipping) { skipTasks.push(task); return 0; }
+    return startTaskTimer(task, Number(delay) || 0);
+  }
+  function startTaskTimer(task, delay) {
     const timer = setTimeout(() => {
       timers.delete(timer);
-      if (token !== generation) return;
-      withDamageSource(damageSource, callback);
-    }, (Number(delay) || 0) / battleSpeed);
+      pendingTasks.delete(timer);
+      if (task.token === generation) task.run();
+    }, Math.max(0, delay) / battleSpeed);
     timers.add(timer);
+    pendingTasks.set(timer, task);
     return timer;
+  }
+
+  // ── 전투 스킵: 남은 전투를 화면 연출 시간 없이 같은 규칙으로 끝까지 계산한다 ──────
+  const SKIP_STEP = 50;
+  function advanceSkippedBattle(step) {
+    battleClock += step;
+    for (let guard = 0; guard < 4000; guard += 1) {
+      let next = -1;
+      for (let index = 0; index < skipTasks.length; index += 1) {
+        const task = skipTasks[index];
+        if (task.due <= battleClock && (next < 0 || task.due < skipTasks[next].due || task.due === skipTasks[next].due && task.order < skipTasks[next].order)) next = index;
+      }
+      if (next < 0) break;
+      const [task] = skipTasks.splice(next, 1);
+      if (task.token !== generation) continue;
+      try { task.run(); } catch (error) { console.error(error); }
+    }
+    skipFrames.splice(0).forEach(callback => { try { callback(battleClock); } catch (error) { console.error(error); } });
+    if (state.status === 'combat' && !state.paused) stepBattle(step);
+    state.lastFrame = battleClock;
+  }
+  async function skipArenaBattle() {
+    if (!state?.arenaLive || state.status !== 'combat' || battleSkipping) return;
+    const token = generation;
+    battleNow();
+    battleSkipping = true;
+    refs.battleSkip.hidden = true;
+    refs.battleForfeit.disabled = true;
+    refs.forfeitConfirm.hidden = true;
+    if (frameHandle) cancelAnimationFrame(frameHandle);
+    frameHandle = 0;
+    skipTasks.length = 0;
+    skipFrames.length = 0;
+    pendingTasks.forEach((task, timer) => { clearTimeout(timer); skipTasks.push(task); });
+    pendingTasks.clear();
+    timers.clear();
+    state.paused = false;
+    const cover = document.createElement('div');
+    cover.className = 'arena-skip-cover';
+    cover.setAttribute('role', 'status');
+    cover.innerHTML = '<b>전투 결과 계산 중</b><span></span>';
+    refs.viewport?.append(cover);
+    refs.field?.classList.add('arena-skipping');
+    // 계산하는 동안에는 전투 효과음을 내지 않는다.
+    const mediaPlay = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = () => Promise.resolve();
+    const startedAt = battleClock;
+    try {
+      while (token === generation && state.status === 'combat' && battleClock - startedAt < (ARENA_TIME_LIMIT + 60) * 1000) {
+        const slice = realPerformance.now();
+        while (token === generation && state.status === 'combat' && realPerformance.now() - slice < 40) advanceSkippedBattle(SKIP_STEP);
+        cover.querySelector('span').textContent = '교전 ' + Math.floor(state.elapsed) + '초 지점';
+        if (!document.getElementById('battle')?.classList.contains('active')) break;
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    } finally {
+      HTMLMediaElement.prototype.play = mediaPlay;
+      battleSkipping = false;
+      battleClockRealAt = realPerformance.now();
+      cover.remove();
+      refs.field?.classList.remove('arena-skipping');
+      const rest = skipTasks.splice(0);
+      const frames = skipFrames.splice(0);
+      if (token === generation) {
+        rest.filter(task => task.token === generation).forEach(task => startTaskTimer(task, task.due - battleClock));
+        frames.forEach(callback => window.requestAnimationFrame(() => callback(battleNow())));
+        if (state.status === 'combat') {
+          if (document.getElementById('battle')?.classList.contains('active')) {
+            refs.battleForfeit.disabled = false;
+            refs.battleSkip.hidden = false;
+            state.lastFrame = battleNow();
+            frameHandle = requestAnimationFrame(runFrame);
+          } else stopRuntime();
+        }
+      }
+    }
   }
 
   function stopRuntime() {
@@ -14517,6 +14711,8 @@
     arenaPlaybackTimer = 0;
     timers.forEach(timer => clearTimeout(timer));
     timers.clear();
+    pendingTasks.clear();
+    skipTasks.length = 0;
     clearTimeout(announceTimer);
   }
 

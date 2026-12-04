@@ -9,7 +9,7 @@ import { award } from './contribution.js';
 
 export const FREE_PER_DAY = 5;
 export const MATCHES_PER_DAY = 200;   // 티켓은 게임 저장에 있어 서버가 셀 수 없으므로 하루 총 대전 수에 상한을 둔다
-export const FAST_WIN_MS = 8000;      // 대전 시작부터 이보다 빨리 온 승리 보고는 표시만 해 둔다
+export const FAST_WIN_MS = 3000;      // 대전 시작부터 이보다 빨리 온 승리 보고는 표시만 해 둔다(전투 스킵은 계산에 몇 초 걸린다)
 const POWER_MARGIN = .2;              // 전투력 차이가 이 안쪽인 실제 이용자와 붙인다. 없으면 유령함대
 const NAME = /^[\p{L}\p{N} '·-]{1,24}$/u;
 const SHIP_TYPES = ['dreadnought', 'battlecruiser', 'destroyer', 'frigate'];

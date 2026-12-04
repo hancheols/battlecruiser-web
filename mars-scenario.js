@@ -1947,6 +1947,8 @@
   const preparePreviousBattle=window.prepareBattle;
   window.prepareBattle=operation=>{
     const result=preparePreviousBattle?.(operation);
+    // 추가 난이도(악몽 등)는 이야기 장면 없이 바로 전투한다.
+    if(operation?.mode)return result;
     const n5Pre=operation?.arenaMatch?'':n5SceneFor('pre',operation?.chapter,operation?.region,operation?.gate);
     if(n5Pre)preloadScene(n5Pre);
     if(n5Pre&&!active())setTimeout(()=>{if(!active())setStage(n5Pre);},0);

@@ -37,7 +37,7 @@ export const SCORE_TOP = 20;           // 연합 점수는 점수 상위 20명�
 export const WIN_POINTS = 100, LOSS_POINTS = 20, MAX_GRADE_BONUS = 50, GRADE_BONUS_RATE = 2;
 export const HOLD_BONUS = .1, HOLD_BONUS_DECAY = .02;
 const INACTIVE_MS = 14 * 86400000;     // 점령 연합이 이 기간 아무도 접속하지 않으면 광산은 해적에게 돌아간다
-const FAST_WIN_MS = 8000;
+const FAST_WIN_MS = 3000;   // 이보다 빨리 온 보고는 표시만 해 둔다(전투 스킵은 계산에 몇 초 걸린다)
 
 export const mineById = id => MINES.find(mine => mine.id === id) || null;
 export const recordCap = mine => Math.floor(MINE_SIZES[mine.size].pirate.hp * RECORD_CAP_RATE);

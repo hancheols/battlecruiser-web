@@ -1,3 +1,10 @@
+// 화면 아래에 잠깐 뜨는 안내 문구. 여러 화면의 코드가 함께 사용한다.
+function notice(message){
+  document.getElementById('game-notice')?.remove();
+  const toast=document.createElement('div');toast.id='game-notice';toast.setAttribute('role','status');toast.textContent=String(message||'');
+  toast.style.cssText='position:fixed;left:50%;bottom:calc(96px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:100000;width:max-content;max-width:min(86vw,420px);padding:10px 14px;border:1px solid #5fd7ff;border-radius:10px;background:rgba(5,14,28,.94);color:#eaf8ff;font:700 13px/1.5 var(--font-body);text-align:center;word-break:keep-all;pointer-events:none';
+  document.body.append(toast);setTimeout(()=>toast.remove(),2600);
+}
 const explorationLootCatalog={
   ssrShipTicket:{name:'SSR 함선 선택 교환권',icon:'🎫',image:'icons/ssr-ship-ticket.svg?v=3',category:'resource',detail:'원하는 SSR 등급 함선 1척과 교환할 수 있는 교환권'},
   goldVault:{name:'금고',icon:'▣',image:'icons/vault.png',category:'resource',detail:'사용하면 확률에 따라 골드를 획득합니다'},
@@ -1797,14 +1804,76 @@ function initializePlanetCampaign() {
   } catch (_) {}
   try { neptuneRatings = JSON.parse(localStorage.getItem('neptune-campaign-stars-v1') || '{}') || {}; } catch (_) {}
   const roman = n => { let result=''; for(const [value,letter] of [[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']])while(n>=value){result+=letter;n-=value;}return result; };
+  // ── 우주지도 난이도 ─────────────────────────────────────────────
+  // 새 난이도는 DIFFICULTIES에 항목을 추가하면 선택 상자·진행 기록·전투 배율·보상에 함께 반영된다.
+  // 새 챕터는 chapterNumbers와 chapterRegions에 추가한다. 배율 표에 없는 챕터는 마지막 챕터 값을 쓴다.
+  const DIFFICULTIES=[
+    {id:'scenario',name:'시나리오',en:'SCENARIO',summary:'이야기를 따라가는 기본 난이도'},
+    {id:'nightmare',name:'악몽',en:'NIGHTMARE',summary:'강해진 적 · 최초 클리어 특별 보상',
+      requires:()=>chapterNumbers.every(scenarioChapterComplete),lockText:'시나리오(CHAP 1~5) 전체 완료 후 개방',
+      openText:'악몽 난이도가 개방되었습니다. 우주지도 제목 오른쪽 선택 상자에서 고를 수 있습니다.',
+      // 챕터별 적 배율 [내구도, 공격력]. 지역 안에서는 마지막 관문까지 ramp만큼 더 강해진다.
+      enemy:{1:[6,3.2],2:[4,2.6],3:[1.5,1.3],4:[1.45,1.2],5:[1.5,1.3]},ramp:.25,
+      // 최초 클리어 보상: 골드는 시나리오의 gold배, 토륨은 모든 관문 지급(지역마다 growth배), 5의 배수·지역 마지막 관문은 물자 추가.
+      reward:{gold:3,thorium:{gate:40,milestone:100,finale:300,growth:1.05},milestoneLoot:{researchStaff:5,scoutTron:10},finaleLoot:{precisionScout:5,frameTicket:1},starScale:3}}
+  ];
+  const LOOT_NAMES={researchStaff:'연구인력',scoutTron:'탐색드론',precisionScout:'정밀탐색드론',frameTicket:'함선골조 교환권'};
+  const chapterNumbers=[1,2,3,4,5];
+  const chapterRegions=chapter=>chapter===5?neptuneRegions:chapter===4?tapaoRegions:chapter===3?keplerRegions:chapter===2?magentaRegions:regions;
+  const scenarioProgress=chapter=>chapter===5?neptuneProgress:chapter===4?tapaoProgress:chapter===3?keplerProgress:chapter===2?magentaProgress:progress;
+  const scenarioRatings=chapter=>chapter===5?neptuneRatings:chapter===4?tapaoRatings:chapter===3?keplerRatings:chapter===2?magentaRatings:ratings;
+  const scenarioChapterComplete=chapter=>Object.entries(chapterRegions(chapter)).every(([key,r])=>(Number(scenarioProgress(chapter)[key])||0)>=r.count);
+  const difficultyStorageKey='starfleet-campaign-difficulty-v1';
+  let difficultyStore={selected:'scenario',records:{}};
+  try{const saved=JSON.parse(localStorage.getItem(difficultyStorageKey)||'null');if(saved&&typeof saved==='object')difficultyStore={selected:String(saved.selected||'scenario'),records:saved.records&&typeof saved.records==='object'?saved.records:{}};}catch(_){}
+  const saveDifficulty=()=>{try{localStorage.setItem(difficultyStorageKey,JSON.stringify(difficultyStore));}catch(_){}};
+  const difficultyOf=id=>DIFFICULTIES.find(entry=>entry.id===id)||DIFFICULTIES[0];
+  function recordOf(id){
+    const record=difficultyStore.records[id]||(difficultyStore.records[id]={});
+    record.progress=record.progress&&typeof record.progress==='object'?record.progress:{};
+    record.ratings=record.ratings&&typeof record.ratings==='object'?record.ratings:{};
+    return record;
+  }
+  // 한 번 열린 난이도는 새 챕터가 추가되어도 다시 잠기지 않는다.
+  function difficultyUnlocked(difficulty){
+    if(!difficulty.requires)return true;
+    if(recordOf(difficulty.id).unlocked)return true;
+    if(!difficulty.requires())return false;
+    recordOf(difficulty.id).unlocked=true;saveDifficulty();return true;
+  }
+  const currentDifficulty=()=>{const difficulty=difficultyOf(difficultyStore.selected);return difficultyUnlocked(difficulty)?difficulty:DIFFICULTIES[0];};
+  const isScenarioId=id=>id===DIFFICULTIES[0].id;
+  // 난이도별 진행도·별점. 시나리오는 기존 챕터 저장값, 그 밖의 난이도는 지역 이름을 열쇠로 한 별도 기록을 쓴다.
+  function viewOf(chapter,id=currentDifficulty().id){
+    if(isScenarioId(id))return {progress:scenarioProgress(chapter),ratings:scenarioRatings(chapter),scenario:true};
+    const record=recordOf(id);
+    for(const [key,r] of Object.entries(chapterRegions(chapter)))record.progress[key]=Math.max(0,Math.min(r.count,Number(record.progress[key])||0));
+    return {progress:record.progress,ratings:record.ratings,scenario:false};
+  }
+  function difficultyMode(id,chapter,key,number){
+    const difficulty=difficultyOf(id),table=difficulty.enemy[chapter]||difficulty.enemy[Math.max(...Object.keys(difficulty.enemy).map(Number))];
+    const count=chapterRegions(chapter)[key].count,ramp=1+difficulty.ramp*(number-1)/Math.max(1,count-1);
+    return {id:difficulty.id,name:difficulty.name,en:difficulty.en,hp:Math.round(table[0]*ramp*10)/10,attack:Math.round(table[1]*ramp*10)/10};
+  }
+  // 난이도 최초 클리어 보상(별 3개 100% · 2개 50% · 1개 20%, 물자는 별 수와 관계없이 지급).
+  function difficultyReward(id,chapter,key,number,stars=3){
+    const rule=difficultyOf(id).reward,order=chapterNumbers.flatMap(c=>Object.keys(chapterRegions(c))),regionIndex=Math.max(0,order.indexOf(key));
+    const count=chapterRegions(chapter)[key].count,finale=number>=count,milestone=!finale&&number%5===0;
+    const multiplier=stars>=3?1:stars===2?.5:.2,base=window.gateRewardTable?.(key,number)||{gold:0};
+    const gold=Math.round(base.gold*rule.gold/10)*10;
+    const thorium=Math.round((finale?rule.thorium.finale:milestone?rule.thorium.milestone:rule.thorium.gate)*rule.thorium.growth**regionIndex/10)*10;
+    const loot=Object.entries(finale?rule.finaleLoot:milestone?rule.milestoneLoot:{}).map(([itemId,amount])=>({itemId,name:LOOT_NAMES[itemId]||itemId,amount}));
+    return {gold:Math.round(gold*multiplier),thorium:Math.round(thorium*multiplier),loot};
+  }
+  window.campaignDifficultyReward=(operation,stars,firstClear)=>firstClear?difficultyReward(operation.mode.id,Number(operation.chapter)||1,operation.region,Number(operation.gate)||1,stars):{gold:0,thorium:0,loot:[]};
   const starRewardKey='starfleet-operation-star-rewards-v1';
   const regionStars=(ratingMap,key,count)=>Array.from({length:count},(_,index)=>Math.max(0,Math.min(3,Number(ratingMap[key+'-'+(index+1)])||0))).reduce((sum,value)=>sum+value,0);
   const starRewardButton=(stars,count)=>`<button type="button" class="magenta-star-progress region-star-claim" aria-label="작전지역 별점 ${stars}/${count*3} · 별점 보상 확인"><img class="operation-star-badge" src="operation-star-badge.png" alt="" aria-hidden="true"/><strong>${stars} <small>/ ${count*3}</small></strong></button>`;
   function openStarRewards(chapter,key){
-    const list=chapter===5?neptuneRegions:chapter===4?tapaoRegions:chapter===3?keplerRegions:chapter===2?magentaRegions:regions;
-    const ratingMap=chapter===5?neptuneRatings:chapter===4?tapaoRatings:chapter===3?keplerRatings:chapter===2?magentaRatings:ratings;
+    const difficulty=currentDifficulty(),view=viewOf(chapter,difficulty.id);
+    const list=chapterRegions(chapter),ratingMap=view.ratings,starScale=view.scenario?1:difficulty.reward.starScale;
     const area=list[key],stars=regionStars(ratingMap,key,area.count),maximum=area.count*3;
-    const claimId=`${chapter}:${key}`;
+    const claimId=view.scenario?`${chapter}:${key}`:`${difficulty.id}:${chapter}:${key}`;
     let claimed={};try{claimed=JSON.parse(localStorage.getItem(starRewardKey)||'{}')||{};}catch(_){}
     document.querySelector('.operation-star-reward-overlay')?.remove();
     const overlay=document.createElement('div');overlay.className='operation-star-reward-overlay';
@@ -1812,14 +1881,14 @@ function initializePlanetCampaign() {
     const close=()=>overlay.remove();overlay.onclick=event=>{if(event.target===overlay)close();};overlay.querySelector('.operation-star-reward-close').onclick=close;
     const renderRewards=()=>{
       overlay.querySelector('.operation-star-reward-list').innerHTML=[1,2,3].map(tier=>{
-        const needed=area.count*tier,scale=area.count/10,gold=[1000,2500,5000][tier-1]*scale,thorium=[20,50,200][tier-1]*scale;
+        const needed=area.count*tier,scale=area.count/10*starScale,gold=[1000,2500,5000][tier-1]*scale,thorium=[20,50,200][tier-1]*scale;
         const received=!!claimed[`${claimId}:${tier}`],available=stars>=needed;
         return `<div class="operation-star-reward-row"><span class="operation-star-reward-copy"><b>★ ${needed}</b><small><span class="operation-star-resource"><i class="mission-resource-icon gold" role="img" aria-label="골드"></i>${gold.toLocaleString('ko-KR')}</span><span class="operation-star-resource"><i class="mission-resource-icon thorium" role="img" aria-label="토륨"></i>${thorium.toLocaleString('ko-KR')}</span></small></span><button type="button" data-star-tier="${tier}" ${received||!available?'disabled':''}>${received?'수령 완료':available?'보상 수령':'별점 부족'}</button></div>`;
       }).join('');
       overlay.querySelectorAll('[data-star-tier]').forEach(button=>button.onclick=()=>{
         const tier=Number(button.dataset.starTier),needed=area.count*tier,id=`${claimId}:${tier}`;
         if(claimed[id]||stars<needed)return;
-        const scale=area.count/10,gold=[1000,2500,5000][tier-1]*scale,thorium=[20,50,200][tier-1]*scale;
+        const scale=area.count/10*starScale,gold=[1000,2500,5000][tier-1]*scale,thorium=[20,50,200][tier-1]*scale;
         const balances=window.gameResources||{};
         if(!window.__inventoryBalancesHydrated){try{Object.assign(balances,JSON.parse(localStorage.getItem(gameResourceStorageKey)||'{}')||{});}catch(_){}window.__inventoryBalancesHydrated=true;}
         const previous={gold:Number(balances.gold)||0,thorium:Number(balances.thorium)||0};
@@ -1872,13 +1941,14 @@ function initializePlanetCampaign() {
   const galaxyPanel=document.createElement('div');galaxyPanel.className='galaxy-preview';galaxyPanel.hidden=true;galaxyPanel.innerHTML='<h2>은하계</h2><p>새로운 성계의 항로를 탐색 중입니다.</p><small>은하계 작전은 준비 중입니다.</small>';art.after(galaxyPanel);
   const chapterHeading=map.querySelector('.campaign-heading');
   function renderMagenta(){
+    const {progress:magentaProgress,ratings:magentaRatings,scenario}=viewOf(2);
     const selected=magentaRegions[magentaRegion],cleared=magentaProgress[magentaRegion];
     const totalStars=regionStars(magentaRatings,magentaRegion,selected.count);
     const regionEntries=Object.entries(magentaRegions);
     galaxyPanel.innerHTML=`<div class="magenta-map">
       <div class="magenta-scene">
         <img src="magenta-planet.jpg" alt="마젠타 행성과 주변 우주"/><span class="magenta-map-grid" aria-hidden="true"></span><span class="magenta-orbit orbit-outer" aria-hidden="true"></span><span class="magenta-orbit orbit-inner" aria-hidden="true"></span><span class="magenta-starlight" aria-hidden="true"><i style="--star-start:12deg;--star-radius:213px;--star-delay:-1s"></i><i style="--star-start:96deg;--star-radius:186px;--star-delay:-5s"></i><i style="--star-start:184deg;--star-radius:226.5px;--star-delay:-9s"></i><i style="--star-start:274deg;--star-radius:198px;--star-delay:-13s"></i><i style="--star-start:42deg;--star-radius:162px;--star-delay:-17s"></i></span><span class="magenta-tas-moon" aria-hidden="true"></span>
-        <div class="magenta-sector-pins" aria-label="마젠타 작전지역">${regionEntries.map(([key,r],index)=>{const locked=index>0&&magentaProgress[regionEntries[index-1][0]]<magentaRegions[regionEntries[index-1][0]].count;return `<button type="button" class="magenta-pin pin-${index+1}${key===magentaRegion?' selected':''}${locked?' locked':''}" data-magenta-region="${key}" aria-pressed="${key===magentaRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
+        <div class="magenta-sector-pins" aria-label="마젠타 작전지역">${regionEntries.map(([key,r],index)=>{const locked=scenario&&index>0&&magentaProgress[regionEntries[index-1][0]]<magentaRegions[regionEntries[index-1][0]].count;return `<button type="button" class="magenta-pin pin-${index+1}${key===magentaRegion?' selected':''}${locked?' locked':''}" data-magenta-region="${key}" aria-pressed="${key===magentaRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
       </div>
       <div class="magenta-route-panel"><div class="magenta-route-heading"><span><small>선택 작전지역 · ${selected.en}</small><b>${selected.name}</b></span><strong>${cleared} <small>/ 10 완료</small></strong></div>
         <div class="magenta-route" aria-label="${selected.name} 관문 선택">${Array.from({length:10},(_,i)=>{const n=i+1,locked=n>cleared+1,stars=Math.max(0,Math.min(3,Number(magentaRatings[magentaRegion+'-'+n])||0));return `<button type="button" data-magenta-gate="${n}" class="magenta-gate${n===magentaGate&&!locked?' selected':''}${n<=cleared?' cleared':''}" ${locked?'disabled':''} aria-label="${selected.name} ${n}관문 ${locked?'잠김':n<=cleared?'완료':'도전 가능'}" aria-pressed="${n===magentaGate&&!locked}"><span>${String(n).padStart(2,'0')}</span><small>${locked?'잠김':n<=cleared?(stars?'★'.repeat(stars):'완료'):'도전'}</small></button>`;}).join('')}</div>
@@ -1889,17 +1959,19 @@ function initializePlanetCampaign() {
     galaxyPanel.querySelectorAll('[data-magenta-gate]').forEach(button=>button.onclick=()=>{magentaGate=Number(button.dataset.magentaGate);renderMagenta();});
     galaxyPanel.querySelector('.magenta-deploy').onclick=()=>launchOperation(2,magentaRegion,magentaGate);
     galaxyPanel.querySelector('.region-star-claim').onclick=()=>openStarRewards(2,magentaRegion);
+    paintDifficultyBrief(2,magentaRegion,magentaGate);
   }
   function renderSolar(){
+    const {progress,ratings,scenario}=viewOf(1),requirementOf=key=>scenario?regionRequirement(key):'';
     const selected=regions[region||'mars'],selectedKey=region||'mars',cleared=progress[selectedKey];
     const totalStars=regionStars(ratings,selectedKey,selected.count);
     const entries=Object.entries(regions);
     let pins=art.querySelector('.solar-region-pins');
     if(!pins){pins=document.createElement('div');pins.className='solar-region-pins';art.append(pins);}
-    pins.innerHTML=entries.map(([key,r],index)=>{const requirement=regionRequirement(key),locked=!!requirement;return `<button type="button" class="magenta-pin solar-pin pin-${index+1}${key===selectedKey?' selected':''}${locked?' locked':''}" data-solar-region="${key}" aria-pressed="${key===selectedKey}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('');
+    pins.innerHTML=entries.map(([key,r],index)=>{const requirement=requirementOf(key),locked=!!requirement;return `<button type="button" class="magenta-pin solar-pin pin-${index+1}${key===selectedKey?' selected':''}${locked?' locked':''}" data-solar-region="${key}" aria-pressed="${key===selectedKey}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('');
     galaxyPanel.innerHTML=`<div class="solar-operation-panel">
       <div class="magenta-route-panel solar-route-panel"><div class="magenta-route-heading"><span><small>선택 작전지역 · ${selected.en}</small><b>${selected.name}</b></span><strong>${cleared} <small>/ ${selected.count} 완료</small></strong></div>
-        <div class="magenta-route solar-route" aria-label="${selected.name} 관문 선택">${Array.from({length:selected.count},(_,i)=>{const n=i+1,requirement=regionRequirement(selectedKey),locked=!!requirement||n>cleared+1,stars=Math.max(0,Math.min(3,Number(ratings[selectedKey+'-'+n])||0));return `<button type="button" data-solar-gate="${n}" class="magenta-gate${n===gate&&!locked?' selected':''}${n<=cleared?' cleared':''}" ${locked?'disabled':''} aria-label="${selected.name} ${n}관문 ${locked?'잠김':n<=cleared?'완료':'도전 가능'}" aria-pressed="${n===gate&&!locked}"><span>${String(n).padStart(2,'0')}</span><small>${locked?'잠김':n<=cleared?(stars?'★'.repeat(stars):'완료'):'도전'}</small></button>`;}).join('')}</div>
+        <div class="magenta-route solar-route" aria-label="${selected.name} 관문 선택">${Array.from({length:selected.count},(_,i)=>{const n=i+1,requirement=requirementOf(selectedKey),locked=!!requirement||n>cleared+1,stars=Math.max(0,Math.min(3,Number(ratings[selectedKey+'-'+n])||0));return `<button type="button" data-solar-gate="${n}" class="magenta-gate${n===gate&&!locked?' selected':''}${n<=cleared?' cleared':''}" ${locked?'disabled':''} aria-label="${selected.name} ${n}관문 ${locked?'잠김':n<=cleared?'완료':'도전 가능'}" aria-pressed="${n===gate&&!locked}"><span>${String(n).padStart(2,'0')}</span><small>${locked?'잠김':n<=cleared?(stars?'★'.repeat(stars):'완료'):'도전'}</small></button>`;}).join('')}</div>
         <div class="magenta-route-footer">${starRewardButton(totalStars,selected.count)}<button type="button" class="magenta-deploy solar-deploy">전선 출격</button></div>
       </div>
     </div>`;
@@ -1907,15 +1979,17 @@ function initializePlanetCampaign() {
     galaxyPanel.querySelectorAll('[data-solar-gate]').forEach(button=>button.onclick=()=>{gate=Number(button.dataset.solarGate);renderSolar();});
     galaxyPanel.querySelector('.solar-deploy').onclick=()=>launchOperation(1,selectedKey,gate);
     galaxyPanel.querySelector('.region-star-claim').onclick=()=>openStarRewards(1,selectedKey);
+    paintDifficultyBrief(1,selectedKey,gate);
   }
   function renderKepler(){
+    const {progress:keplerProgress,ratings:keplerRatings,scenario}=viewOf(3);
     const selected=keplerRegions[keplerRegion],cleared=keplerProgress[keplerRegion],regionEntries=Object.entries(keplerRegions);
     const totalStars=regionStars(keplerRatings,keplerRegion,selected.count);
     galaxyPanel.innerHTML=`<div class="kepler-map">
       <div class="magenta-scene kepler-scene">
         <img src="${keplerRegion==='kepler-base'?'kepler-secret-base-background.png':'kepler-planet.jpg'}" alt="케플러 행성과 주변 우주"/><span class="magenta-map-grid" aria-hidden="true"></span><span class="magenta-orbit orbit-outer" aria-hidden="true"></span><span class="magenta-orbit orbit-inner" aria-hidden="true"></span><span class="magenta-starlight" aria-hidden="true"><i style="--star-start:18deg;--star-radius:205px;--star-delay:-2s"></i><i style="--star-start:104deg;--star-radius:180px;--star-delay:-7s"></i><i style="--star-start:196deg;--star-radius:220px;--star-delay:-12s"></i><i style="--star-start:288deg;--star-radius:194px;--star-delay:-18s"></i></span>
         <div class="magenta-map-heading"><small>CHAPTER 03 · KEPLER SECTOR</small><b>케플러 행성</b><em>KEPLER PLANET · FRONTIER OPERATION</em></div>
-        <div class="magenta-sector-pins kepler-sector-pins" aria-label="케플러 작전지역">${regionEntries.map(([key,r],index)=>{const locked=index>0&&keplerProgress[regionEntries[index-1][0]]<10;return `<button type="button" class="magenta-pin kepler-region-pin pin-${index+1}${key===keplerRegion?' selected':''}${locked?' locked':''}" data-kepler-region="${key}" aria-pressed="${key===keplerRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
+        <div class="magenta-sector-pins kepler-sector-pins" aria-label="케플러 작전지역">${regionEntries.map(([key,r],index)=>{const locked=scenario&&index>0&&keplerProgress[regionEntries[index-1][0]]<10;return `<button type="button" class="magenta-pin kepler-region-pin pin-${index+1}${key===keplerRegion?' selected':''}${locked?' locked':''}" data-kepler-region="${key}" aria-pressed="${key===keplerRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
       </div>
       <div class="magenta-route-panel kepler-route-panel"><div class="magenta-route-heading"><span><small>선택 작전지역 · ${selected.en}</small><b>${selected.name}</b></span><strong>${cleared} <small>/ 10 완료</small></strong></div>
         <div class="magenta-route kepler-route" aria-label="${selected.name} 관문 선택">${Array.from({length:10},(_,i)=>{const n=i+1,locked=n>cleared+1,stars=Math.max(0,Math.min(3,Number(keplerRatings[keplerRegion+'-'+n])||0));return `<button type="button" data-kepler-gate="${n}" class="magenta-gate${n===keplerGate&&!locked?' selected':''}${n<=cleared?' cleared':''}" ${locked?'disabled':''} aria-label="${selected.name} ${n}관문 ${locked?'잠김':n<=cleared?'완료':'도전 가능'}" aria-pressed="${n===keplerGate&&!locked}"><span>${String(n).padStart(2,'0')}</span><small>${locked?'잠김':n<=cleared?(stars?'★'.repeat(stars):'완료'):'도전'}</small></button>`;}).join('')}</div>
@@ -1927,15 +2001,17 @@ function initializePlanetCampaign() {
     galaxyPanel.querySelectorAll('[data-kepler-gate]').forEach(button=>button.onclick=()=>{keplerGate=Number(button.dataset.keplerGate);renderKepler();});
     galaxyPanel.querySelector('.kepler-deploy').onclick=()=>launchOperation(3,keplerRegion,keplerGate);
     galaxyPanel.querySelector('.region-star-claim').onclick=()=>openStarRewards(3,keplerRegion);
+    paintDifficultyBrief(3,keplerRegion,keplerGate);
   }
   function renderTapao(){
+    const {progress:tapaoProgress,ratings:tapaoRatings,scenario}=viewOf(4);
     const selected=tapaoRegions[tapaoRegion],cleared=tapaoProgress[tapaoRegion],regionEntries=Object.entries(tapaoRegions);
     const totalStars=regionStars(tapaoRatings,tapaoRegion,selected.count);
     galaxyPanel.innerHTML=`<div class="tapao-map">
       <div class="magenta-scene tapao-scene">
         <img src="tapao-thong-planet.jpg" alt="타파오 통 행성과 주변 우주"/><span class="magenta-map-grid" aria-hidden="true"></span><span class="magenta-orbit orbit-outer" aria-hidden="true"></span><span class="magenta-orbit orbit-inner" aria-hidden="true"></span><span class="magenta-starlight" aria-hidden="true"><i style="--star-start:18deg;--star-radius:205px;--star-delay:-2s"></i><i style="--star-start:104deg;--star-radius:180px;--star-delay:-7s"></i><i style="--star-start:196deg;--star-radius:220px;--star-delay:-12s"></i><i style="--star-start:288deg;--star-radius:194px;--star-delay:-18s"></i></span>
         <div class="magenta-map-heading"><small>CHAPTER 04 · TAPAO THONG SECTOR</small><b>타파오 통 행성</b><em>TAPAO THONG PLANET · DEEP FRONTIER</em></div>
-        <div class="magenta-sector-pins tapao-sector-pins" aria-label="타파오 통 작전지역">${regionEntries.map(([key,r],index)=>{const locked=index>0&&tapaoProgress[regionEntries[index-1][0]]<10;return `<button type="button" class="magenta-pin tapao-region-pin pin-${index+1}${key===tapaoRegion?' selected':''}${locked?' locked':''}" data-tapao-region="${key}" aria-pressed="${key===tapaoRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
+        <div class="magenta-sector-pins tapao-sector-pins" aria-label="타파오 통 작전지역">${regionEntries.map(([key,r],index)=>{const locked=scenario&&index>0&&tapaoProgress[regionEntries[index-1][0]]<10;return `<button type="button" class="magenta-pin tapao-region-pin pin-${index+1}${key===tapaoRegion?' selected':''}${locked?' locked':''}" data-tapao-region="${key}" aria-pressed="${key===tapaoRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
       </div>
       <div class="magenta-route-panel tapao-route-panel"><div class="magenta-route-heading"><span><small>선택 작전지역 · ${selected.en}</small><b>${selected.name}</b></span><strong>${cleared} <small>/ 10 완료</small></strong></div>
         <div class="magenta-route tapao-route" aria-label="${selected.name} 관문 선택">${Array.from({length:10},(_,i)=>{const n=i+1,locked=n>cleared+1,stars=Math.max(0,Math.min(3,Number(tapaoRatings[tapaoRegion+'-'+n])||0));return `<button type="button" data-tapao-gate="${n}" class="magenta-gate${n===tapaoGate&&!locked?' selected':''}${n<=cleared?' cleared':''}" ${locked?'disabled':''} aria-label="${selected.name} ${n}관문 ${locked?'잠김':n<=cleared?'완료':'도전 가능'}" aria-pressed="${n===tapaoGate&&!locked}"><span>${String(n).padStart(2,'0')}</span><small>${locked?'잠김':n<=cleared?(stars?'★'.repeat(stars):'완료'):'도전'}</small></button>`;}).join('')}</div>
@@ -1947,8 +2023,10 @@ function initializePlanetCampaign() {
     galaxyPanel.querySelectorAll('[data-tapao-gate]').forEach(button=>button.onclick=()=>{tapaoGate=Number(button.dataset.tapaoGate);renderTapao();});
     galaxyPanel.querySelector('.tapao-deploy').onclick=()=>launchOperation(4,tapaoRegion,tapaoGate);
     galaxyPanel.querySelector('.region-star-claim').onclick=()=>openStarRewards(4,tapaoRegion);
+    paintDifficultyBrief(4,tapaoRegion,tapaoGate);
   }
   function renderNeptune(){
+    const {progress:neptuneProgress,ratings:neptuneRatings,scenario}=viewOf(5);
     const selected=neptuneRegions[neptuneRegion],cleared=neptuneProgress[neptuneRegion],regionEntries=Object.entries(neptuneRegions),count=selected.count;
     const totalStars=regionStars(neptuneRatings,neptuneRegion,count);
     const columns=count>10?5:count;
@@ -1956,7 +2034,7 @@ function initializePlanetCampaign() {
       <div class="magenta-scene tapao-scene neptune-scene">
         <img src="super-neptune-planet-map.png" alt="수퍼 넵튠 행성과 주변 우주"/><span class="magenta-map-grid" aria-hidden="true"></span><span class="magenta-orbit orbit-outer" aria-hidden="true"></span><span class="magenta-orbit orbit-inner" aria-hidden="true"></span>
         <div class="magenta-map-heading"><small>CHAPTER 05 · SUPER NEPTUNE SECTOR</small><b>수퍼 넵튠 행성</b><em>SUPER NEPTUNE PLANET · ASMAN TERRITORY</em></div>
-        <div class="magenta-sector-pins tapao-sector-pins" aria-label="수퍼 넵튠 작전지역">${regionEntries.map(([key,r],index)=>{const locked=index>0&&neptuneProgress[regionEntries[index-1][0]]<regionEntries[index-1][1].count;return `<button type="button" class="magenta-pin tapao-region-pin pin-${index+1}${key===neptuneRegion?' selected':''}${locked?' locked':''}" data-neptune-region="${key}" aria-pressed="${key===neptuneRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
+        <div class="magenta-sector-pins tapao-sector-pins" aria-label="수퍼 넵튠 작전지역">${regionEntries.map(([key,r],index)=>{const locked=scenario&&index>0&&neptuneProgress[regionEntries[index-1][0]]<regionEntries[index-1][1].count;return `<button type="button" class="magenta-pin tapao-region-pin pin-${index+1}${key===neptuneRegion?' selected':''}${locked?' locked':''}" data-neptune-region="${key}" aria-pressed="${key===neptuneRegion}" ${locked?'disabled':''}><i aria-hidden="true">${locked?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 10V7a5 5 0 0 1 10 0v3"/><rect x="4" y="10" width="16" height="11" rx="2"/></svg>':''}</i><span><small>0${index+1} · ${r.en}</small><b>${r.name}</b></span></button>`;}).join('')}</div>
       </div>
       <div class="magenta-route-panel tapao-route-panel"><div class="magenta-route-heading"><span><small>선택 작전지역 · ${selected.en}</small><b>${selected.name}</b></span><strong>${cleared} <small>/ ${count} 완료</small></strong></div>
         <div class="magenta-route tapao-route neptune-route" style="grid-template-columns:repeat(${columns},minmax(0,1fr))" aria-label="${selected.name} 관문 선택">${Array.from({length:count},(_,i)=>{const n=i+1,locked=n>cleared+1,stars=Math.max(0,Math.min(3,Number(neptuneRatings[neptuneRegion+'-'+n])||0));return `<button type="button" data-neptune-gate="${n}" class="magenta-gate${n===neptuneGate&&!locked?' selected':''}${n<=cleared?' cleared':''}" ${locked?'disabled':''} aria-label="${selected.name} ${n}관문 ${locked?'잠김':n<=cleared?'완료':'도전 가능'}" aria-pressed="${n===neptuneGate&&!locked}"><span>${String(n).padStart(2,'0')}</span><small>${locked?'잠김':n<=cleared?(stars?'★'.repeat(stars):'완료'):'도전'}</small></button>`;}).join('')}</div>
@@ -1969,6 +2047,7 @@ function initializePlanetCampaign() {
     galaxyPanel.querySelectorAll('[data-neptune-gate]').forEach(button=>button.onclick=()=>{neptuneGate=Number(button.dataset.neptuneGate);renderNeptune();});
     galaxyPanel.querySelector('.neptune-deploy').onclick=()=>launchOperation(5,neptuneRegion,neptuneGate);
     galaxyPanel.querySelector('.region-star-claim').onclick=()=>openStarRewards(5,neptuneRegion);
+    paintDifficultyBrief(5,neptuneRegion,neptuneGate);
   }
   function operationFor(chapter,key,number){const r=chapter===5?neptuneRegions[key]:chapter===4?tapaoRegions[key]:chapter===3?keplerRegions[key]:chapter===2?magentaRegions[key]:regions[key];return {chapter,region:key,regionName:r.name,regionEn:r.en,gate:number};}
   const chapterOneComplete=()=>Object.keys(regions).every(key=>progress[key]>=regions[key].count);
@@ -1983,40 +2062,70 @@ function initializePlanetCampaign() {
   const chapterTwoUnlocked=()=>chapterOneComplete()||Object.values(magentaProgress).some(value=>value>0);
   // 함장 훈련(계급 진급·개방 조건)이 읽는 챕터 완료 상태.
   window.campaignChapterStatus=()=>({1:chapterOneComplete(),2:chapterTwoComplete(),3:chapterThreeComplete(),4:chapterFourComplete(),5:chapterFiveComplete(),hqGate:Number(neptuneProgress['asman-hq'])||0});
-  function launchOperation(chapter,key,number){
+  function launchOperation(chapter,key,number,difficultyId=currentDifficulty().id){
     if (window.tutorialAllowsGate && !window.tutorialAllowsGate(chapter,key,number)) {
       window.notice?.('파라의 안내에 따라 다음 관문으로 출격해 주세요.');
       return false;
     }
-    const list=chapter===5?neptuneRegions:chapter===4?tapaoRegions:chapter===3?keplerRegions:chapter===2?magentaRegions:regions,completed=chapter===5?neptuneProgress:chapter===4?tapaoProgress:chapter===3?keplerProgress:chapter===2?magentaProgress:progress;
+    const scenario=isScenarioId(difficultyId);
+    if(!difficultyUnlocked(difficultyOf(difficultyId)))return;
+    const list=chapterRegions(chapter),completed=viewOf(chapter,difficultyId).progress;
     if(!list[key]||number<1||number>list[key].count||number>completed[key]+1)return;
+    if(!scenario){
+      if(!scenarioChapterComplete(chapter)){window.notice?.('이 챕터의 시나리오를 먼저 완료해 주세요.');return;}
+    }else{
     if(chapter===1&&regionRequirement(key))return;
     if(chapter===3){const keys=Object.keys(keplerRegions),index=keys.indexOf(key);if(index>0&&keplerProgress[keys[index-1]]<10)return;}
     if(chapter===4){if(!chapterThreeComplete())return;const keys=Object.keys(tapaoRegions),index=keys.indexOf(key);if(index>0&&tapaoProgress[keys[index-1]]<10)return;}
     if(chapter===5){if(!chapterFourComplete())return;const keys=Object.keys(neptuneRegions),index=keys.indexOf(key);if(index>0&&neptuneProgress[keys[index-1]]<neptuneRegions[keys[index-1]].count)return;}
     // 넵튠 게이트 1관문 출격: 제독 대화와 게이트 진입 연출 뒤에 전투가 시작된다.
     if(chapter===5&&key==='neptune-gate'&&number===1&&!neptuneIntroPassed&&window.playNeptuneGateIntro){
-      window.playNeptuneGateIntro(()=>{neptuneIntroPassed=true;try{launchOperation(5,key,1);}finally{neptuneIntroPassed=false;}});
+      window.playNeptuneGateIntro(()=>{neptuneIntroPassed=true;try{launchOperation(5,key,1,difficultyId);}finally{neptuneIntroPassed=false;}});
       return true;
     }
+    }
     if(chapter===5){neptuneRegion=key;neptuneGate=number;}else if(chapter===2){magentaRegion=key;magentaGate=number;}else if(chapter===3){keplerRegion=key;keplerGate=number;}else if(chapter===4){tapaoRegion=key;tapaoGate=number;}else{region=key;gate=number;}
-    running={chapter,region:key,gate:number,complete:false};wave=1;placed=0;
-    const operation=operationFor(chapter,key,number);window.battleOperation=operation;window.show('battle');requestAnimationFrame(()=>window.prepareBattle?.(operation));return true;
+    running={chapter,region:key,gate:number,difficulty:difficultyId,complete:false};wave=1;placed=0;
+    const operation=operationFor(chapter,key,number);if(!scenario)operation.mode=difficultyMode(difficultyId,chapter,key,number);window.battleOperation=operation;window.show('battle');requestAnimationFrame(()=>window.prepareBattle?.(operation));return true;
   }
-  window.launchTutorialMarsGate=number=>launchOperation(1,'mars',Number(number));
+  window.launchTutorialMarsGate=number=>launchOperation(1,'mars',Number(number),'scenario');
+  let currentKind=null;
+  const kindChapter={solar:1,galaxy:2,kepler:3,tapao:4,neptune:5};
+  // 선택한 지역에 아직 깰 관문이 있으면 그대로, 없으면 첫 미완료 지역으로 옮기고 도전할 관문을 고른다.
+  function focusChapter(chapter){
+    const list=chapterRegions(chapter),done=viewOf(chapter).progress,keys=Object.keys(list);
+    const open=key=>list[key]&&(Number(done[key])||0)<list[key].count&&!(chapter===1&&isScenarioId(currentDifficulty().id)&&regionRequirement(key));
+    const current=chapter===5?neptuneRegion:chapter===4?tapaoRegion:chapter===3?keplerRegion:chapter===2?magentaRegion:region;
+    const key=open(current)?current:keys.find(open)||(list[current]?current:keys[0]),number=Math.min((Number(done[key])||0)+1,list[key].count);
+    if(chapter===5){neptuneRegion=key;neptuneGate=number;}else if(chapter===4){tapaoRegion=key;tapaoGate=number;}else if(chapter===3){keplerRegion=key;keplerGate=number;}else if(chapter===2){magentaRegion=key;magentaGate=number;}else{region=key;gate=number;}
+  }
+  function paintDifficultyBrief(chapter,key,number){
+    const difficulty=currentDifficulty();if(isScenarioId(difficulty.id))return;
+    const footer=galaxyPanel.querySelector('.magenta-route-footer');if(!footer)return;
+    const view=viewOf(chapter),cleared=Number(view.progress[key])||0,target=Math.max(1,Math.min(number,cleared+1,chapterRegions(chapter)[key].count));
+    const mode=difficultyMode(difficulty.id,chapter,key,target),reward=difficultyReward(difficulty.id,chapter,key,target,3),done=target<=cleared;
+    const items=[`골드 ${reward.gold.toLocaleString('ko-KR')}`,`토륨 ${reward.thorium.toLocaleString('ko-KR')}`,...reward.loot.map(item=>`${item.name} ${item.amount}`)];
+    const brief=document.createElement('div');brief.className='difficulty-brief';
+    brief.innerHTML=`<p class="difficulty-brief-enemy"><b>${difficulty.name} · ${target}관문</b><span>적 내구도 ×${mode.hp}</span><span>적 공격력 ×${mode.attack}</span></p><p class="difficulty-brief-reward"><b>${done?'최초 보상 수령 완료':'최초 클리어 보상'}</b>${items.map(text=>`<span>${text}</span>`).join('')}</p>`;
+    footer.before(brief);
+  }
   function chooseChapter(kind){
     if(kind==='galaxy'&&!chapterTwoUnlocked()){notice('챕터 1의 모든 관문을 완료하면 챕터 2가 개방됩니다.');return;}
     if(kind==='tapao'&&!chapterThreeComplete()){notice('챕터 3의 모든 관문을 완료하면 챕터 4가 개방됩니다.');return;}
     if(kind==='neptune'&&!chapterFourComplete()){notice('챕터 4의 모든 관문을 완료하면 챕터 5가 개방됩니다.');return;}
+    currentKind=kind;const difficulty=currentDifficulty();
+    if(kindChapter[kind]&&!isScenarioId(difficulty.id))focusChapter(kindChapter[kind]);
     chapterPicker.hidden=kind!==null;chapterBack.hidden=kind===null;art.hidden=kind!=='solar';galaxyPanel.hidden=!['solar','galaxy','kepler','tapao','neptune'].includes(kind);
     chapterHeading.querySelector('h1').textContent=kind==='solar'?'CHAP 1. 태양계':kind==='galaxy'?'CHAP 2. 마젠타 행성':kind==='kepler'?'CHAP 3. 케플러 행성':kind==='tapao'?'CHAP 4. 타파오 통 행성':kind==='neptune'?'CHAP 5. 수퍼 넵튠 행성':'우주지도';
     chapterHeading.querySelector('small').textContent=kind==='solar'?'SOLAR SYSTEM · EXPEDITION':kind==='galaxy'?'MAGENTA PLANET':kind==='kepler'?'KEPLER PLANET':kind==='tapao'?'TAPAO THONG PLANET':kind==='neptune'?'SUPER NEPTUNE PLANET':'CHAPTER SELECT';
     chapterHeading.querySelector('p').textContent=kind==='solar'?'지도 속 작전 지역을 선택하세요':kind==='galaxy'?'작전지역을 선택하고 항로의 관문에 출격하세요':kind==='kepler'?'케플러 항로를 선택하고 관문에 출격하세요':kind==='tapao'?'타파오 통 항로를 선택하고 관문에 출격하세요':kind==='neptune'?'수퍼 넵튠 항로를 선택하고 관문에 출격하세요':kind?'미탐사 영역':'탐사할 영역을 선택하세요';
+    if(!isScenarioId(difficulty.id)){const label=chapterHeading.querySelector('small');label.textContent+=` · ${difficulty.en}`;}
+    paintDifficulty();
     if(kind==='solar'){renderSolar();return;}
     if(kind==='galaxy'){renderMagenta();return;}
-    if(kind==='kepler'){const next=Object.keys(keplerRegions).find(key=>keplerProgress[key]<10);keplerRegion=next||'kepler-base';keplerGate=Math.min(keplerProgress[keplerRegion]+1,10);renderKepler();return;}
-    if(kind==='neptune'){const next=Object.keys(neptuneRegions).find(key=>neptuneProgress[key]<neptuneRegions[key].count);neptuneRegion=next||'golden-spire';neptuneGate=Math.min(neptuneProgress[neptuneRegion]+1,neptuneRegions[neptuneRegion].count);renderNeptune();return;}
-    if(kind==='tapao'){const next=Object.keys(tapaoRegions).find(key=>tapaoProgress[key]<10);tapaoRegion=next||'tapao-gate';tapaoGate=Math.min(tapaoProgress[tapaoRegion]+1,10);renderTapao();return;}
+    if(kind==='kepler'){if(isScenarioId(difficulty.id)){const next=Object.keys(keplerRegions).find(key=>keplerProgress[key]<10);keplerRegion=next||'kepler-base';keplerGate=Math.min(keplerProgress[keplerRegion]+1,10);}renderKepler();return;}
+    if(kind==='neptune'){if(isScenarioId(difficulty.id)){const next=Object.keys(neptuneRegions).find(key=>neptuneProgress[key]<neptuneRegions[key].count);neptuneRegion=next||'golden-spire';neptuneGate=Math.min(neptuneProgress[neptuneRegion]+1,neptuneRegions[neptuneRegion].count);}renderNeptune();return;}
+    if(kind==='tapao'){if(isScenarioId(difficulty.id)){const next=Object.keys(tapaoRegions).find(key=>tapaoProgress[key]<10);tapaoRegion=next||'tapao-gate';tapaoGate=Math.min(tapaoProgress[tapaoRegion]+1,10);}renderTapao();return;}
     if(['galaxy','kepler','tapao','neptune'].includes(kind)){
       const name=kind==='galaxy'?'마젠타 행성':kind==='kepler'?'케플러 행성':kind==='tapao'?'타파오 통 행성':'수퍼 넵튠 행성',image=kind==='galaxy'?'magenta-planet.jpg':kind==='kepler'?'kepler-planet.jpg':kind==='tapao'?'tapao-thong-planet.jpg':'super-neptune-planet.png';
       galaxyPanel.innerHTML=`<div class="galactic-map original-planet-image orbit-${kind}"><img src="${image}" alt="${name}"/></div><h2>${name}</h2>`;
@@ -2042,14 +2151,71 @@ function initializePlanetCampaign() {
   const syncChapterTwoCard=()=>{const unlocked=chapterTwoUnlocked();chapterTwoCard.classList.toggle('locked',!unlocked);chapterTwoCard.setAttribute('aria-disabled',String(!unlocked));chapterTwoCard.querySelector('.chapter-copy em').textContent=unlocked?'MAGENTA PLANET · 3개 작전지역 · 30개 관문':'CHAPTER 1 완료 후 개방';};
   syncChapterTwoCard();
   chapterBack.onclick=()=>chooseChapter(null);
+  // 난이도 선택 상자: 우주지도 제목 오른쪽. 누르면 아래로 목록이 펼쳐진다.
+  const titleRow=document.createElement('div');titleRow.className='campaign-title-row';
+  chapterHeading.querySelector('h1').before(titleRow);titleRow.append(chapterHeading.querySelector('h1'));
+  const difficultyBox=document.createElement('div');difficultyBox.className='difficulty-select';
+  difficultyBox.innerHTML='<button type="button" class="difficulty-toggle" aria-haspopup="listbox" aria-expanded="false"><b></b><i aria-hidden="true"></i></button><ul class="difficulty-list" role="listbox" aria-label="난이도 선택" hidden></ul>';
+  titleRow.append(difficultyBox);
+  const difficultyToggle=difficultyBox.querySelector('.difficulty-toggle'),difficultyList=difficultyBox.querySelector('.difficulty-list');
+  const openDifficultyList=open=>{difficultyList.hidden=!open;difficultyToggle.setAttribute('aria-expanded',String(open));};
+  const cardCopy=[['.chapter-solar',1],['.chapter-galaxy',2],['.chapter-kepler',3],['.chapter-tapao',4],['.chapter-neptune',5]];
+  const cardText={};
+  function paintChapterCards(){
+    const difficulty=currentDifficulty();
+    for(const [selector,chapter] of cardCopy){
+      const line=chapterPicker.querySelector(selector+' .chapter-copy em');if(!line)continue;
+      cardText[chapter]??=line.textContent;
+      if(isScenarioId(difficulty.id))continue;
+      const list=chapterRegions(chapter),done=viewOf(chapter).progress;
+      const total=Object.values(list).reduce((sum,r)=>sum+r.count,0),cleared=Object.keys(list).reduce((sum,key)=>sum+(Number(done[key])||0),0);
+      line.textContent=`${difficulty.en} · ${cleared} / ${total} 관문 완료`;
+    }
+  }
+  function restoreChapterCards(){
+    for(const [selector,chapter] of cardCopy){const line=chapterPicker.querySelector(selector+' .chapter-copy em');if(line&&cardText[chapter])line.textContent=cardText[chapter];}
+    syncChapterTwoCard?.();window.syncChapterFourCard?.();window.syncChapterFiveCard?.();
+  }
+  function paintDifficulty(){
+    const selected=currentDifficulty();
+    map.dataset.difficulty=selected.id;
+    difficultyToggle.querySelector('b').textContent=selected.name;
+    difficultyToggle.setAttribute('aria-label',`난이도 ${selected.name} · 눌러서 변경`);
+    difficultyList.innerHTML=DIFFICULTIES.map(difficulty=>{const unlocked=difficultyUnlocked(difficulty),active=difficulty.id===selected.id;return `<li><button type="button" role="option" data-difficulty="${difficulty.id}" aria-selected="${active}" aria-disabled="${!unlocked}" class="${active?'selected ':''}${unlocked?'':'locked'}"><b>${difficulty.name}</b><small>${unlocked?difficulty.summary:difficulty.lockText}</small></button></li>`;}).join('');
+    restoreChapterCards();paintChapterCards();
+    announceDifficulty();
+  }
+  function announceDifficulty(){
+    if(!document.getElementById('map')?.classList.contains('active'))return;
+    for(const difficulty of DIFFICULTIES){
+      if(!difficulty.requires||!difficultyUnlocked(difficulty)||recordOf(difficulty.id).announced)continue;
+      recordOf(difficulty.id).announced=true;saveDifficulty();window.notice?.(difficulty.openText);
+    }
+  }
+  window.addEventListener('game-screen-changed',event=>{if(event.detail?.screen==='map')setTimeout(()=>{paintDifficulty();},60);});
+  difficultyToggle.onclick=event=>{event.stopPropagation();openDifficultyList(difficultyList.hidden);};
+  difficultyList.onclick=event=>{
+    event.stopPropagation();
+    const button=event.target.closest('[data-difficulty]');if(!button)return;
+    const difficulty=difficultyOf(button.dataset.difficulty);
+    if(!difficultyUnlocked(difficulty)){window.notice?.(difficulty.lockText);return;}
+    openDifficultyList(false);
+    if(difficulty.id===currentDifficulty().id)return;
+    difficultyStore.selected=difficulty.id;saveDifficulty();
+    if(kindChapter[currentKind])focusChapter(kindChapter[currentKind]);
+    chooseChapter(currentKind);
+    window.updateOperationLocation?.();
+  };
+  document.addEventListener('click',event=>{if(!difficultyBox.contains(event.target))openDifficultyList(false);});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')openDifficultyList(false);});
   chapterPicker.append(tapaoCard);
   window.syncChapterFourCard();
   const neptuneCard=tapaoCard.cloneNode(true);neptuneCard.classList.replace('chapter-tapao','chapter-neptune');
-  neptuneCard.querySelector('img').src='super-neptune-planet.png';neptuneCard.querySelector('img').alt='수퍼 넵튠 행성';neptuneCard.querySelector('.chapter-copy small').textContent='CHAP 5.';neptuneCard.querySelector('.chapter-copy b').textContent='수퍼 넵튠 행성';const neptuneCardInfo='SUPER NEPTUNE PLANET · 4개 작전지역 · 40개 관문';
+  neptuneCard.querySelector('img').src='super-neptune-planet.png';neptuneCard.querySelector('img').alt='수퍼 넵튠 행성';neptuneCard.querySelector('.chapter-copy small').textContent='CHAP 5.';neptuneCard.querySelector('.chapter-copy b').textContent='수퍼 넵튠 행성';const neptuneCardInfo='SUPER NEPTUNE PLANET · 5개 작전지역 · 45개 관문';
   window.syncChapterFiveCard=()=>{const unlocked=chapterFourComplete();neptuneCard.classList.toggle('locked',!unlocked);neptuneCard.setAttribute('aria-disabled',String(!unlocked));neptuneCard.querySelector('.chapter-copy em').textContent=unlocked?neptuneCardInfo:'CHAPTER 4 완료 후 개방';};
   neptuneCard.onclick=()=>chooseChapter('neptune');chapterPicker.append(neptuneCard);window.syncChapterFiveCard();
   chapterPicker.tabIndex=0;chapterPicker.setAttribute('aria-label','탐사영역 목록 · 위아래로 스크롤');
-  window.openPlanetMenu=()=>{chooseChapter(null);window.show('map');};
+  window.openPlanetMenu=()=>{openDifficultyList(false);chooseChapter(null);window.show('map');};
   chooseChapter(null);
   function selectTarget(key){
     if(region===key&&!popup.hidden){expanded=true;}else{region=key;gate=Math.min(progress[key]+1,regions[key].count);expanded=false;}
@@ -2109,11 +2275,21 @@ function initializePlanetCampaign() {
   grid.onclick=e=>{const b=e.target.closest('[data-gate]');if(!b||b.disabled)return;gate=Number(b.dataset.gate);render();};
   launch.onclick=()=>{
     if(!region || regionRequirement(region) || gate>progress[region]+1)return;
-    launchOperation(1,region,gate);
+    launchOperation(1,region,gate,'scenario');
   };
   window.completeBattleOperation=result=>{
     if(!running||running.complete||!result?.victory)return false;
     running.complete=true;
+    if(!isScenarioId(running.difficulty)){
+      const chapter=running.chapter||1,view=viewOf(chapter,running.difficulty),ratingKey=`${running.region}-${running.gate}`;
+      const firstClear=running.gate>(Number(view.progress[running.region])||0),stars=Math.max(1,Math.min(3,Number(result.stars)||1));
+      view.ratings[ratingKey]=Math.max(Number(view.ratings[ratingKey])||0,stars);
+      view.progress[running.region]=Math.max(Number(view.progress[running.region])||0,running.gate);
+      saveDifficulty();
+      focusRunning();
+      window.dispatchEvent(new CustomEvent('difficulty-gate-cleared',{detail:{difficulty:running.difficulty,chapter,region:running.region,gate:running.gate,firstClear}}));
+      return true;
+    }
     const isNeptune=running.chapter===5,isMagenta=running.chapter===2,isKepler=running.chapter===3,isTapao=running.chapter===4,earned=isNeptune?neptuneRatings:isTapao?tapaoRatings:isKepler?keplerRatings:isMagenta?magentaRatings:ratings,completed=isNeptune?neptuneProgress:isTapao?tapaoProgress:isKepler?keplerProgress:isMagenta?magentaProgress:progress;
     const firstClear=running.gate>(Number((isNeptune?neptuneBest:completed)[running.region])||0);
     const stars=Math.max(1,Math.min(3,Number(result.stars)||1)),ratingKey=`${running.region}-${running.gate}`;
@@ -2133,9 +2309,14 @@ function initializePlanetCampaign() {
      window.dispatchEvent(new CustomEvent('campaign-gate-cleared',{detail:{chapter:running.chapter||1,region:running.region,gate:running.gate,firstClear}}));
     return true;
   };
+  function focusRunning(){
+    const chapter=running.chapter||1;
+    if(chapter===5){neptuneRegion=running.region;neptuneGate=running.gate;}else if(chapter===4){tapaoRegion=running.region;tapaoGate=running.gate;}else if(chapter===3){keplerRegion=running.region;keplerGate=running.gate;}else if(chapter===2){magentaRegion=running.region;magentaGate=running.gate;}else{region=running.region;gate=running.gate;}
+  }
   window.isBattleGateFirstClear=()=>{
     if(!running)return false;
     const chapter=running.chapter||1;
+    if(!isScenarioId(running.difficulty))return Number(running.gate)>Number(viewOf(chapter,running.difficulty).progress[running.region]||0);
     const completed=chapter===5?neptuneProgress:chapter===4?tapaoProgress:chapter===3?keplerProgress:chapter===2?magentaProgress:progress;
     return Number(running.gate)>Number((chapter===5?neptuneBest:completed)[running.region]||0);
   };
@@ -2149,25 +2330,26 @@ function initializePlanetCampaign() {
   window.retryCurrentBattle=()=>{
     if(!running)return;
     // 넵튠 게이트는 1관문부터 다시(시나리오 포함) 시작한다.
-    if(running.chapter===5&&running.region==='neptune-gate'&&neptuneProgress['neptune-gate']<neptuneRegions['neptune-gate'].count){launchOperation(5,'neptune-gate',1);return;}
-    launchOperation(running.chapter||1,running.region,running.gate);
+    if(isScenarioId(running.difficulty)&&running.chapter===5&&running.region==='neptune-gate'&&neptuneProgress['neptune-gate']<neptuneRegions['neptune-gate'].count){launchOperation(5,'neptune-gate',1,running.difficulty);return;}
+    launchOperation(running.chapter||1,running.region,running.gate,running.difficulty);
   };
    window.advanceBattleStage=()=>{
      if(!running)return window.show('map');
-     const chapter=running.chapter||1,key=running.region,list=chapter===5?neptuneRegions:chapter===4?tapaoRegions:chapter===3?keplerRegions:chapter===2?magentaRegions:regions,completed=chapter===5?neptuneProgress:chapter===4?tapaoProgress:chapter===3?keplerProgress:chapter===2?magentaProgress:progress;
+     const chapter=running.chapter||1,key=running.region,difficultyId=running.difficulty,list=chapterRegions(chapter),completed=viewOf(chapter,difficultyId).progress;
      if(running.gate<list[key].count){
-       launchOperation(chapter,key,Math.min(running.gate+1,completed[key]+1));
+       launchOperation(chapter,key,Math.min(running.gate+1,completed[key]+1),difficultyId);
        return;
      }
      const regionKeys=Object.keys(list),nextRegion=regionKeys[regionKeys.indexOf(key)+1];
      if(nextRegion){
        // 작전지역의 마지막 관문을 끝내면 다음 지역의 1번 관문으로 직행한다.
-       launchOperation(chapter,nextRegion,1);
+       launchOperation(chapter,nextRegion,isScenarioId(difficultyId)?1:Math.min((Number(completed[nextRegion])||0)+1,list[nextRegion].count),difficultyId);
        return;
      }
      window.returnToBattleMap();
    };
    window.returnToBattleMap=()=>{
+     if(running){difficultyStore.selected=running.difficulty;saveDifficulty();}
      if(running?.chapter===5){
         neptuneRegion=running.region;neptuneGate=running.gate;chooseChapter('neptune');
      }else if(running?.chapter===4){
@@ -2207,7 +2389,12 @@ function initializePlanetCampaign() {
         platform.innerHTML=`<img class="chapter-platform-image" src="${chapterImage}" alt="${chapterTitle} 챕터 이미지"/><div class="fleet-tag"><b>${operationName}</b><span>${nextKey?chapterCode+' · 현재 작전 지역':chapterDone?chapterCode+' · 작전 준비 중':chapterCode+' · 모든 관문 클리어'}</span></div>`;
       }
       if(button){button.disabled=!nextKey;button.querySelector('small').textContent=nextKey?`${chapterCode} · ${operationName} · GATE ${roman(progressOf[nextKey]+1)}`:chapterDone?'CHAPTER 5 · 준비 중':'ALL CHAPTER OPERATIONS COMPLETE';}
-      syncChapterTwoCard();
+      const extra=chapterDone?DIFFICULTIES.find(difficulty=>difficulty.requires&&difficultyUnlocked(difficulty)):null;
+      if(extra){
+        if(caption)caption.querySelector('b').textContent=`${extra.name} 난이도 작전 가능`;
+        if(button){button.disabled=false;button.querySelector('small').textContent=`${extra.en} · 우주지도 전 관문 재도전`;}
+      }
+      if(!isScenarioId(currentDifficulty().id))paintChapterCards();else syncChapterTwoCard();
       return;
     }
     const key=firstUncleared(),caption=document.querySelector('.deck-caption');
@@ -2228,22 +2415,25 @@ function initializePlanetCampaign() {
   window.deployFirstUncleared=()=>{
     if(chapterOneComplete()){
       if(!chapterTwoComplete()){
-        const key=firstUnclearedMagenta();launchOperation(2,key,magentaProgress[key]+1);return;
+        const key=firstUnclearedMagenta();launchOperation(2,key,magentaProgress[key]+1,'scenario');return;
       }
       if(!chapterThreeComplete()){
-        const key=firstUnclearedKepler();launchOperation(3,key,keplerProgress[key]+1);return;
+        const key=firstUnclearedKepler();launchOperation(3,key,keplerProgress[key]+1,'scenario');return;
       }
       if(!chapterFourComplete()){
-        const key=firstUnclearedTapao();launchOperation(4,key,tapaoProgress[key]+1);return;
+        const key=firstUnclearedTapao();launchOperation(4,key,tapaoProgress[key]+1,'scenario');return;
       }
       if(!chapterFiveComplete()){
-        const key=firstUnclearedNeptune();launchOperation(5,key,neptuneProgress[key]+1);return;
+        const key=firstUnclearedNeptune();launchOperation(5,key,neptuneProgress[key]+1,'scenario');return;
       }
+      const extra=DIFFICULTIES.find(difficulty=>difficulty.requires&&difficultyUnlocked(difficulty));
+      if(extra){difficultyStore.selected=extra.id;saveDifficulty();window.openPlanetMenu();return;}
       notice('수퍼 넵튠 챕터를 모두 완료했습니다. 다음 챕터는 준비 중입니다.');
       return;
     }
     const key=firstUncleared();
     if(!key){notice('태양계의 모든 관문을 클리어했습니다.');return;}
+    difficultyStore.selected='scenario';saveDifficulty();
     region=key;gate=progress[key]+1;chooseChapter('solar');selectTarget(key);
     // selectTarget may preserve an existing selection; always launch the first uncleared gate.
     gate=progress[key]+1;expanded=true;details.hidden=false;popup.classList.add('expanded');render();

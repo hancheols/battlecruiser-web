@@ -412,10 +412,10 @@
     window.addMissionProgress('weekly', 'scan-50', Math.max(1, Number(event.detail?.count) || 1));
   });
   // 전선 전투(관문 클리어): 일일 '전선 순찰' 3회, 주간 '전선 장악' 20회
-  window.addEventListener('campaign-gate-cleared', () => {
+  ['campaign-gate-cleared', 'difficulty-gate-cleared'].forEach(name => window.addEventListener(name, () => {
     window.addMissionProgress('daily', 'patrol', 1);
     window.addMissionProgress('weekly', 'front-20', 1);
-  });
+  }));
   // 접속 출석: 하루에 한 번, 주간 '주간 출석' 진행도 +1
   const markLoginDay = () => {
     const category = categoryFor('weekly');

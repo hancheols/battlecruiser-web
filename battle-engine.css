@@ -1055,3 +1055,39 @@
 /* 폭발 범위 그림: 판정 범위(fieldPx)와 같은 배율. 애니메이션의 transform 과 겹치지 않도록 scale 속성을 쓴다 */
 .fx-explosion,.fx-varyag-splash,.fx-kddx-splash,.fx-pandora-electric-field,.hyperion-emp-field{scale:var(--battle-fx-scale,1)}
 .fx-pegasus-silver-lance,.fx-angela-sword{scale:var(--battle-fx-scale-x,1)}
+/* 아레나: 함선을 30% 줄여 양 함대 사이를 넓힌다(이름표는 읽히도록 크게). */
+.battle-viewport.arena-battle .ally-unit,.battle-viewport.arena-battle .arena-enemy-ship{scale:.7}
+.battle-viewport.arena-battle .arena-enemy-ship b{font-size:13px;bottom:-22px}
+/* 양측 프리깃(AUTO) */
+.arena-frigate{position:absolute;z-index:7;display:grid;justify-items:center;gap:2px;width:74px;pointer-events:none;font-family:var(--font-body)}
+.arena-frigate.friendly{right:4px;top:60%}
+.arena-frigate.enemy{left:4px;top:31%}
+.arena-frigate-model{display:grid;place-items:center;width:56px;height:56px;filter:drop-shadow(0 0 7px #4bcfffaa);animation:arena-frigate-drift 2.6s ease-in-out infinite alternate}
+.arena-frigate-model img,.arena-frigate-model .ship-topview{max-width:56px;max-height:56px;object-fit:contain}
+.arena-frigate.enemy .arena-frigate-model{filter:drop-shadow(0 0 7px #ff6c5faa)}
+.arena-frigate.enemy .arena-frigate-model img{rotate:180deg}
+.arena-frigate b{max-width:74px;overflow:hidden;color:#dcfff9;font-size:10px;line-height:1.1;white-space:nowrap;text-overflow:ellipsis;text-shadow:0 1px 3px #000}
+.arena-frigate.enemy b{color:#ffd5d3}
+.arena-frigate-state{display:flex;align-items:center;gap:4px}
+.arena-frigate-state em{padding:2px 5px;border:1px solid var(--rarity-color);border-radius:4px;background:#04101ae6;color:#fff;font:700 8.5px/1 var(--font-body);letter-spacing:.06em}
+.arena-frigate-state small{min-width:22px;color:#d1e8ed;font:700 9px/1 var(--font-num);text-shadow:0 1px 3px #000}
+.arena-frigate-gauge{display:block;width:56px;height:3px;border-radius:3px;background:#0b2230cc;overflow:hidden}
+.arena-frigate-gauge u{display:block;height:100%;width:0;background:linear-gradient(90deg,#2fd1ff,#8af3ff)}
+.arena-frigate.enemy .arena-frigate-gauge u{background:linear-gradient(90deg,#ff5d5d,#ffab8a)}
+.arena-frigate.casting .arena-frigate-model{animation:arena-frigate-cast 1.4s ease-out}
+@keyframes arena-frigate-drift{from{translate:0 -3px}to{translate:0 3px}}
+@keyframes arena-frigate-cast{0%{scale:1}18%{scale:1.45;filter:brightness(2.4) drop-shadow(0 0 16px #fff)}100%{scale:1}}
+/* 아레나 전투 스킵 */
+.battle-skip.arena-skip{z-index:62;width:auto;height:38px;padding:0 13px;border:1px solid #ffd46acc;border-radius:9px;background:linear-gradient(180deg,#4a3410f2,#221705f2);color:#ffeaa8;font:700 13px/1 var(--font-body);box-shadow:0 0 11px #ffb72c55}
+.battle-skip.arena-skip:hover,.battle-skip.arena-skip:focus-visible{border-color:#ffe08a;background:#4a3410}
+.arena-skip-cover{position:absolute;z-index:80;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;background:#020711d9;color:#eaf9ff;font-family:var(--font-body)}
+.arena-skip-cover b{font-size:19px;font-weight:700}
+.arena-skip-cover span{color:#9fd4e6;font:700 13px/1 var(--font-num)}
+.arena-skip-cover::before{content:"";width:46px;height:46px;border:3px solid #4fd6ff33;border-top-color:#8ae9ff;border-radius:50%;animation:arena-skip-spin .8s linear infinite}
+@keyframes arena-skip-spin{to{rotate:360deg}}
+.space-battlefield.arena-skipping .battle-effects{visibility:hidden}
+/* 옛 공통 .enemy 규칙(절대 위치·큰 글자·그림자)이 상대 함대 막대와 상대 프리깃에 번지지 않게 되돌린다. */
+.arena-hud-side.enemy{position:static;right:auto;filter:none;font-size:11px}
+.arena-frigate.enemy{right:auto;filter:none;font-size:inherit}
+/* 상단 함대 표시를 얇게 해서 상대 함선을 덜 가린다. */
+.arena-hud{top:2px;gap:1px;padding:3px 8px;background:#04101aa6}.arena-hud-side{font-size:10px;line-height:1.35}.arena-hud-side.enemy{font-size:10px}.arena-hud-bar{height:5px}
