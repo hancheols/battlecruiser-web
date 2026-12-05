@@ -5926,8 +5926,9 @@
     return true;
   }
 
+  // 야마토 주포: 두 포신이 번갈아 뱃머리 끝(그림 가운데에서 약 58px, 좌우 7px)에서 불을 뿜는다.
   function yamatoCannonMuzzle(ally, turret = 0) {
-    return orientedAllyPoint(ally, turret ? .029 : -.029, -.112);
+    return shipModelPoint(ally, 'yamato', turret ? 7 : -7, YAMATO_BOW_Y);
   }
 
   function fireYamatoCannon(ally, turret = 0, randomTarget = false) {
