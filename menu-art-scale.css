@@ -1,7 +1,8 @@
+/* 게임 칸은 480에서 멈추므로 가로 위치의 vw 는 480 폭까지만 늘립니다(넓은 화면에서 칸 밖으로 밀려남 방지). */
 /* Shrink the five bridge menu graphics while keeping their hit areas in place. */
 #command-deck .deck-shortcut.warehouse>img{transform:scale(.9);transform-origin:center}
 #command-deck .deck-shortcut.store>.deck-shop-sign,
-#command-deck .deck-shortcut.events>i{transform:translateX(2vw) scale(.9);transform-origin:center}
+#command-deck .deck-shortcut.events>i{transform:translateX(calc(2 * min(1vw,4.8px))) scale(.9);transform-origin:center}
 #command-deck .deck-shortcut.research{width:min(25vw,112px)!important;height:85px!important;padding:0!important;display:flex!important;flex-direction:column;align-items:center;justify-content:flex-start;gap:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;overflow:visible}
 #command-deck .deck-shortcut.research::before,#command-deck .deck-shortcut.research::after{content:none!important;display:none!important}
 /* 연구실은 이제 격납고·물자창고와 같은 서비스 버튼이므로, 마우스오버·포커스·클릭 반응은
@@ -16,12 +17,12 @@
 #command-deck .deck-shortcut.store:hover,
 #command-deck .deck-shortcut.store:focus,
 #command-deck .deck-shortcut.store:focus-visible,
-#command-deck .deck-shortcut.store:active{left:calc(-1vw - 3vw)!important}
+#command-deck .deck-shortcut.store:active{left:calc(-4 * min(1vw,4.8px))!important}
 #command-deck .deck-shortcut.events,
 #command-deck .deck-shortcut.events:hover,
 #command-deck .deck-shortcut.events:focus,
 #command-deck .deck-shortcut.events:focus-visible,
-#command-deck .deck-shortcut.events:active{left:calc(15px - 3vw)!important;right:auto!important}
+#command-deck .deck-shortcut.events:active{left:calc(15px - 3 * min(1vw,4.8px))!important;right:auto!important}
 
 /* Raise every bridge shortcut by 5% of the viewport height. */
 #command-deck .deck-shortcut.store,
@@ -48,4 +49,4 @@
 #command-deck .deck-shortcut.warehouse:hover,
 #command-deck .deck-shortcut.warehouse:focus,
 #command-deck .deck-shortcut.warehouse:focus-visible,
-#command-deck .deck-shortcut.warehouse:active{top:calc(415px - 8vh)!important;right:calc(15px - 1vw)!important;left:auto!important}
+#command-deck .deck-shortcut.warehouse:active{top:calc(415px - 8vh)!important;right:calc(15px - min(1vw,4.8px))!important;left:auto!important}

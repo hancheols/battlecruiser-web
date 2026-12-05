@@ -63,7 +63,8 @@
     fx.innerHTML=html;
     fx.querySelectorAll('.mdx-shard,.mdx-ember').forEach(el=>{if(el.style.animationDelay)el.style.opacity='0';});
     layer.append(fx);
-    setTimeout(()=>fx.remove(),duration);
+    // 마지막 타격 슬로우 중에는 느리게 재생되는 효과가 끊기지 않도록 끝날 때까지 남겨 둡니다.
+    setTimeout(function drop(){if(window.battleFinalSlow)setTimeout(drop,200);else fx.remove();},duration);
     return duration;
   };
 })();

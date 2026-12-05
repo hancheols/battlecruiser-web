@@ -1,6 +1,7 @@
+/* 게임 칸은 480에서 멈추므로 가로 위치의 vw 는 480 폭까지만 늘립니다(넓은 화면에서 칸 밖으로 밀려남 방지). */
 /* Keep the illustrated EVENT badge, while making its label and menu boundary legible. */
 #command-deck button.deck-shortcut.events>i{
-  transform:translate(3vw,-1vh) scale(.9)!important;
+  transform:translate(calc(3 * min(1vw,4.8px)),-1vh) scale(.9)!important;
 }
 #command-deck button.deck-shortcut.events>span{
   box-sizing:border-box!important;
@@ -13,7 +14,7 @@
   border-radius:5px!important;
   background:linear-gradient(180deg,#352238df,#091827ed)!important;
   box-shadow:inset 0 1px #fff3,0 0 8px #f9b95d55!important;
-  transform:translate(3vw,-1vh)!important;
+  transform:translate(calc(3 * min(1vw,4.8px)),-1vh)!important;
 }
 #deck-event-list{
   box-sizing:border-box!important;

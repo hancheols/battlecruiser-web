@@ -1091,3 +1091,12 @@
 .arena-frigate.enemy{right:auto;filter:none;font-size:inherit}
 /* 상단 함대 표시를 얇게 해서 상대 함선을 덜 가린다. */
 .arena-hud{top:2px;gap:1px;padding:3px 8px;background:#04101aa6}.arena-hud-side{font-size:10px;line-height:1.35}.arena-hud-side.enemy{font-size:10px}.arena-hud-bar{height:5px}
+
+/* 관문 마지막 타격: 타격 지점만 남기고 어둡게, 짧은 섬광 뒤 결과 창 */
+.battle-final-blow{position:absolute;inset:0;z-index:70;overflow:hidden;cursor:pointer;background:radial-gradient(circle at var(--x) var(--y),transparent 0 16%,#02040b3d 44%,#02040bb8 100%);animation:final-blow-in .35s ease-out both}
+.battle-final-blow::before{content:"";position:absolute;inset:0;background:radial-gradient(circle at var(--x) var(--y),#fff 0 3%,#ffe7a8b8 11%,#ff9a3c42 24%,transparent 46%),#ffffff2e;animation:final-blow-flash .55s ease-out both}
+@keyframes final-blow-in{from{opacity:0}to{opacity:1}}
+@keyframes final-blow-flash{0%{opacity:0}14%{opacity:1}100%{opacity:0}}
+.battle-result.victory article{animation:battle-result-pop .38s cubic-bezier(.2,1.35,.4,1) both}
+@keyframes battle-result-pop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@media (prefers-reduced-motion:reduce){.battle-final-blow::before{display:none}.battle-result.victory article{animation:none}}

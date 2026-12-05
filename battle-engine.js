@@ -842,6 +842,7 @@
   }
   // 멤버십 여부와 저장된 선택에 맞춰 실제 배속과 버튼 모양을 맞춥니다. 멤버십이 없으면 항상 1배속입니다.
   function syncBattleSpeed() {
+    if (state?.status === 'finishing') return;
     const member = hasBattleMembership();
     const speed = member ? preferredBattleSpeed() : 1;
     if (speed !== battleSpeed) {
@@ -3034,6 +3035,8 @@
     enemy.el?.classList.remove('arming', 'attacking');
     enemy.el?.classList.add('destroyed');
     const point = pointOf(enemy);
+    state.lastHitPoint = point;
+    state.lastHitAt = battleNow();
     createExplosion(point, 'suicide');
     if (target && !target.dead) {
       dealAllyDamage(target, enemy.attackPower);
@@ -5979,19 +5982,23 @@
     else ally.facingShell?.style.setProperty('--ally-facing-angle', `${ally.facingAngle}rad`);
   }
 
-  function yamatoBeamMuzzle(ally) {
+  // 함선 그림의 가운데를 기준으로, 그림 위의 한 점(회전 전 px)을 전장 비율 좌표로 바꾼다.
+  // 함선 요소의 좌표(ally.x·y)와 그림 가운데가 다른 함선이 있어 실제 그림 위치를 읽는다. 아레나 상대 함선도 같은 식이다.
+  function shipModelPoint(ally, kind, localX, localY) {
     const field = refs.field?.getBoundingClientRect();
-    const topview = ally.facingShell?.querySelector('.yamato-topview');
-    const width = field?.width || 480;
-    const height = field?.height || 720;
-    // 함선 요소가 화면에서 축소·확대된 배율을 반영해, 실제 뱃머리 끝(함선 세로 길이의 절반)에서 광선이 나오게 한다.
-    const shipScale = ally.el ? (ally.el.getBoundingClientRect().width / (ally.el.offsetWidth || 1)) || 1 : 1;
-    const bowDistance = Math.max(0, (topview?.offsetHeight || 156) * .5 * shipScale);
-    const angle = Number(ally?.facingAngle) || 0;
-    return {
-      x: ally.x + Math.sin(angle) * bowDistance / width,
-      y: ally.y - Math.cos(angle) * bowDistance / height
-    };
+    const rect = ally.el?.querySelector(`.${kind}-topview`)?.getBoundingClientRect();
+    if (!field?.width || !rect?.width) return orientedAllyPoint(ally, localX / (field?.width || 480), localY / (field?.height || 720));
+    const scale = (ally.el.getBoundingClientRect().width / (ally.el.offsetWidth || 1) || 1) * (ally.isArenaShip ? .86 : 1);
+    const angle = Number(ally.facingAngle ?? (ally.isArenaShip ? Math.PI : 0)) || 0;
+    const x = rect.left + rect.width / 2 - field.left + (localX * Math.cos(angle) - localY * Math.sin(angle)) * scale;
+    const y = rect.top + rect.height / 2 - field.top + (localX * Math.sin(angle) + localY * Math.cos(angle)) * scale;
+    return { x: x / field.width, y: y / field.height };
+  }
+
+  // 야마토 광선: 그림의 뱃머리 끝(가운데에서 약 62px)보다 살짝 안쪽에서 나간다.
+  const YAMATO_BOW_Y = -58;
+  function yamatoBeamMuzzle(ally) {
+    return shipModelPoint(ally, 'yamato', 0, YAMATO_BOW_Y);
   }
 
   function launchYamatoMissile(ally, from, target) {
@@ -6877,8 +6884,10 @@
     return true;
   }
 
-  function omegaMuzzlePoint(ally, localX = 0, localY = -66) {
-    return pegasusMuzzlePoint(ally, localX, localY);
+  // 오메가 레이저: 뱃머리의 포신 밑동(그림 가운데에서 약 45px)에서 나간다.
+  const OMEGA_BOW_Y = -45;
+  function omegaMuzzlePoint(ally, localX = 0, localY = OMEGA_BOW_Y) {
+    return shipModelPoint(ally, 'omega', localX, localY);
   }
 
   function omegaDenseTarget(ally) {
@@ -7355,7 +7364,7 @@
     const targetPoint = pointOf(target);
     const spread = [-8, -4, 0, 4, 8];
     spread.slice(0, OMEGA_FOCUS.beams).forEach(offset => {
-      const from = omegaMuzzlePoint(ally, offset, -66);
+      const from = omegaMuzzlePoint(ally, offset * .7);
       drawOmegaBeam(from, targetPoint, 'omega-focus-laser', OMEGA_FOCUS.duration);
     });
     schedule(() => {
@@ -11134,6 +11143,8 @@
 
   function dealEnemyDamage(target, packets, source = null, attackType = 'normal') {
     if (!state || state.status !== 'combat' || !target || target.dead) return;
+    state.lastHitPoint = pointOf(target);
+    state.lastHitAt = battleNow();
     // 아레나 상대 함선의 면역·회피(탱크·앙헬라·니미츠·야마토의 면역, 도저의 회피 기동)
     if (target.isArenaShip) {
       packets = packets * (1 - shipDamageReduction(target)) * (1 - (target.unionDevReduction || 0));
@@ -13719,8 +13730,89 @@
     }
   }
 
+  // ── 관문 마지막 타격 연출: 승리가 정해지는 순간을 잠깐 느리게 보여 준 뒤 결과 창을 띄운다 ──────
+  // 전투 판정은 그 순간에 멈추므로(status 'finishing') 느려지는 동안 아군이 더 맞거나 별점이 바뀌지 않는다.
+  const FINAL_SLOW = { rate: .22, ms: 1800, recent: 2600, zoom: 1.12, tapAfter: 500 };
+  function retimeTasks() {
+    [...pendingTasks].forEach(([timer, task]) => {
+      clearTimeout(timer);
+      timers.delete(timer);
+      pendingTasks.delete(timer);
+      startTaskTimer(task, task.due - battleNow());
+    });
+  }
+  function setBattleAnimationRate(rate, except) {
+    for (const animation of refs.viewport?.getAnimations?.({ subtree: true }) || []) {
+      if (animation.id === 'final-slow' || except?.contains(animation.effect?.target)) continue;
+      if (animation.playbackRate !== rate) animation.playbackRate = rate;
+    }
+  }
+  function startFinalSlowMotion() {
+    const battle = state, point = battle.lastHitPoint;
+    if (battle.finalSlowDone || battle.arenaMatch || battle.bounty || battleSkipping || !refs.viewport || !refs.field) return false;
+    // 방금 쓰러뜨린 적이 없는 승리(지도 끝 도달 등)는 바로 결과로 넘어간다.
+    if (!point || battleNow() - battle.lastHitAt > FINAL_SLOW.recent) return false;
+    if (document.hidden || !document.getElementById('battle')?.classList.contains('active')) return false;
+    const token = generation, calm = Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+    battle.finalSlowDone = true;
+    updateHud(true);
+    battle.status = 'finishing';
+    battle.paused = false;
+    if (frameHandle) cancelAnimationFrame(frameHandle);
+    frameHandle = 0;
+    setBattleClockSpeed(FINAL_SLOW.rate);
+    retimeTasks();
+    window.battleFinalSlow = true;
+    refs.forfeitConfirm.hidden = true;
+    refs.battleForfeit.disabled = true;
+    refs.battleSkip.hidden = true;
+    refs.frigateSkill.disabled = true;
+    const x = Math.min(.85, Math.max(.15, point.x)), y = Math.min(.8, Math.max(.12, point.y));
+    const layer = document.createElement('div');
+    layer.className = 'battle-final-blow';
+    layer.setAttribute('aria-hidden', 'true');
+    const fieldRect = refs.field.getBoundingClientRect(), viewRect = refs.viewport.getBoundingClientRect();
+    layer.style.setProperty('--x', `${fieldRect.left - viewRect.left + fieldRect.width * x}px`);
+    layer.style.setProperty('--y', `${fieldRect.top - viewRect.top + fieldRect.height * y}px`);
+    refs.viewport.append(layer);
+    let zoom = null;
+    if (!calm) {
+      refs.field.style.transformOrigin = `${x * 100}% ${y * 100}%`;
+      zoom = refs.field.animate?.([{ scale: 1 }, { scale: FINAL_SLOW.zoom }], { duration: FINAL_SLOW.ms, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' });
+      if (zoom) zoom.id = 'final-slow';
+      window.playMonsterDeath?.({ layer: refs.effects, x: percent(point.x), y: percent(point.y), size: 120, tier: 'large', color: '#ffb347' });
+    }
+    const startedAt = realPerformance.now();
+    let watcher = 0, timer = 0;
+    const slow = () => {
+      setBattleAnimationRate(FINAL_SLOW.rate, layer);
+      watcher = window.requestAnimationFrame(slow);
+    };
+    const done = () => {
+      if (!timer) return;
+      clearTimeout(timer);
+      timer = 0;
+      window.cancelAnimationFrame(watcher);
+      window.battleFinalSlow = false;
+      zoom?.cancel();
+      refs.field.style.transformOrigin = '';
+      layer.remove();
+      if (state !== battle || generation !== token) { setBattleClockSpeed(1); return; }
+      battle.status = 'combat';
+      syncBattleSpeed();
+      retimeTasks();
+      setBattleAnimationRate(battleSpeed);
+      finishBattle(true);
+    };
+    layer.addEventListener('click', () => { if (realPerformance.now() - startedAt > FINAL_SLOW.tapAfter) done(); });
+    timer = setTimeout(done, FINAL_SLOW.ms);
+    slow();
+    return true;
+  }
+
   function finishBattle(victory, reason = '') {
-    if (!state || state.status === 'ended') return;
+    if (!state || state.status === 'ended' || state.status === 'finishing') return;
+    if (victory && !reason && startFinalSlowMotion()) return;
     if (victory && !state.arenaMatch && !state.bounty) {
       // 다함급 전술: 중전함·전투순양함·구축함·프리깃을 모두 출격시킨 전투를 완료하면 +1
       const types = new Set((state.allies || []).map(ally => ally.ship?.type).filter(Boolean));
