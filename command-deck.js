@@ -2075,7 +2075,7 @@ function initializePlanetCampaign() {
       if(!scenarioChapterComplete(chapter)){window.notice?.('이 챕터의 시나리오를 먼저 완료해 주세요.');return;}
     }else{
     if(chapter===1&&regionRequirement(key))return;
-    if(chapter===3){const keys=Object.keys(keplerRegions),index=keys.indexOf(key);if(index>0&&keplerProgress[keys[index-1]]<10)return;}
+    if(chapter===3){if(!chapterTwoComplete())return;const keys=Object.keys(keplerRegions),index=keys.indexOf(key);if(index>0&&keplerProgress[keys[index-1]]<10)return;}
     if(chapter===4){if(!chapterThreeComplete())return;const keys=Object.keys(tapaoRegions),index=keys.indexOf(key);if(index>0&&tapaoProgress[keys[index-1]]<10)return;}
     if(chapter===5){if(!chapterFourComplete())return;const keys=Object.keys(neptuneRegions),index=keys.indexOf(key);if(index>0&&neptuneProgress[keys[index-1]]<neptuneRegions[keys[index-1]].count)return;}
     // 넵튠 게이트 1관문 출격: 제독 대화와 게이트 진입 연출 뒤에 전투가 시작된다.
@@ -2111,6 +2111,7 @@ function initializePlanetCampaign() {
   }
   function chooseChapter(kind){
     if(kind==='galaxy'&&!chapterTwoUnlocked()){notice('챕터 1의 모든 관문을 완료하면 챕터 2가 개방됩니다.');return;}
+    if(kind==='kepler'&&!chapterTwoComplete()){notice('챕터 2의 모든 관문을 완료하면 챕터 3가 개방됩니다.');return;}
     if(kind==='tapao'&&!chapterThreeComplete()){notice('챕터 3의 모든 관문을 완료하면 챕터 4가 개방됩니다.');return;}
     if(kind==='neptune'&&!chapterFourComplete()){notice('챕터 4의 모든 관문을 완료하면 챕터 5가 개방됩니다.');return;}
     currentKind=kind;const difficulty=currentDifficulty();
@@ -2144,6 +2145,9 @@ function initializePlanetCampaign() {
   // 챕터 3를 모두 완료해야 챕터 4가 열린다.
   window.syncChapterFourCard=()=>{const unlocked=chapterThreeComplete();tapaoCard.classList.toggle('locked',!unlocked);tapaoCard.setAttribute('aria-disabled',String(!unlocked));tapaoCard.querySelector('.chapter-copy em').textContent=unlocked?'TAPAO THONG PLANET · 4개 작전지역 · 40개 관문':'CHAPTER 3 완료 후 개방';};
   keplerCard.querySelector('img').src='kepler-planet.jpg';keplerCard.querySelector('img').alt='케플러 행성';keplerCard.querySelector('.chapter-copy small').textContent='CHAP 3.';keplerCard.querySelector('.chapter-copy b').textContent='케플러 행성';keplerCard.querySelector('.chapter-copy em').textContent='KEPLER PLANET · 30개 관문';chapterPicker.append(keplerCard);keplerCard.onclick=()=>chooseChapter('kepler');
+  // 챕터 2를 모두 완료해야 챕터 3가 열린다.
+  window.syncChapterThreeCard=()=>{const unlocked=chapterTwoComplete();keplerCard.classList.toggle('locked',!unlocked);keplerCard.setAttribute('aria-disabled',String(!unlocked));keplerCard.querySelector('.chapter-copy em').textContent=unlocked?'KEPLER PLANET · 30개 관문':'CHAPTER 2 완료 후 개방';};
+  window.syncChapterThreeCard();
   galaxyPanel.innerHTML='<div class="galactic-map"><img src="milky-way-map.svg" alt="우리 은하 작전 지도"/><button type="button" class="galactic-solar" aria-label="태양계 지도로 이동"><i></i><b>태양계</b></button><span class="galactic-core">은하 중심</span></div><h2>우리 은하</h2><p>태양계 표식을 누르면 태양계 작전 지도로 이동합니다.</p><small>그 외 은하계 작전 지역은 준비 중입니다. · 위치와 크기는 개념도입니다.</small>';
   galaxyPanel.querySelector('.galactic-solar').onclick=()=>chooseChapter('solar');
   const chapterTwoCard=chapterPicker.querySelector('.chapter-galaxy');
@@ -2174,7 +2178,7 @@ function initializePlanetCampaign() {
   }
   function restoreChapterCards(){
     for(const [selector,chapter] of cardCopy){const line=chapterPicker.querySelector(selector+' .chapter-copy em');if(line&&cardText[chapter])line.textContent=cardText[chapter];}
-    syncChapterTwoCard?.();window.syncChapterFourCard?.();window.syncChapterFiveCard?.();
+    syncChapterTwoCard?.();window.syncChapterThreeCard?.();window.syncChapterFourCard?.();window.syncChapterFiveCard?.();
   }
   function paintDifficulty(){
     const selected=currentDifficulty();
@@ -2394,7 +2398,7 @@ function initializePlanetCampaign() {
         if(caption)caption.querySelector('b').textContent=`${extra.name} 난이도 작전 가능`;
         if(button){button.disabled=false;button.querySelector('small').textContent=`${extra.en} · 우주지도 전 관문 재도전`;}
       }
-      if(!isScenarioId(currentDifficulty().id))paintChapterCards();else syncChapterTwoCard();
+      if(!isScenarioId(currentDifficulty().id))paintChapterCards();else{syncChapterTwoCard();window.syncChapterThreeCard?.();}
       return;
     }
     const key=firstUncleared(),caption=document.querySelector('.deck-caption');
