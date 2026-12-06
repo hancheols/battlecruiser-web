@@ -6,11 +6,11 @@ function notice(message){
   document.body.append(toast);setTimeout(()=>toast.remove(),2600);
 }
 const explorationLootCatalog={
-  ssrShipTicket:{name:'SSR 함선 선택 교환권',icon:'🎫',image:'icons/ssr-ship-ticket.svg?v=3',category:'resource',detail:'원하는 SSR 등급 함선 1척과 교환할 수 있는 교환권'},
-  lShipTicket:{name:'L급 함선 선택 교환권',icon:'🎫',image:'icons/l-ship-ticket.svg?v=1',category:'resource',detail:'원하는 L급 함선 1척과 교환할 수 있는 교환권'},
-  goldFrame:{name:'황금골조',icon:'🟨',image:'icons/gold-frame.png?v=1',category:'resource',detail:'함선골조의 상위 재료. 무기 종류와 상관없이 SSR급 이상 모든 함선의 강화 재료로 쓸 수 있습니다'},
+  ssrShipTicket:{name:'SSR 함선 선택 교환권',icon:'🎫',image:'icons/ssr-ship-ticket.svg?v=3',category:'special',detail:'원하는 SSR 등급 함선 1척과 교환할 수 있는 교환권'},
+  lShipTicket:{name:'L급 함선 선택 교환권',icon:'🎫',image:'icons/l-ship-ticket.svg?v=1',category:'special',detail:'원하는 L급 함선 1척과 교환할 수 있는 교환권'},
+  goldFrame:{name:'황금골조',weapon:'전체',icon:'🟨',image:'icons/gold-frame.png?v=2',category:'frame',detail:'함선골조의 상위 재료. 무기 종류와 상관없이 SSR급 이상 모든 함선의 강화 재료로 쓸 수 있습니다'},
   goldVault:{name:'금고',icon:'▣',image:'icons/vault.png',category:'resource',detail:'사용하면 확률에 따라 골드를 획득합니다'},
-  frameTicket:{name:'함선골조 교환권',icon:'🎟',image:'icons/frame-ticket.svg',category:'resource',detail:'함선 골조 6종 중 하나를 골라 획득하는 보급권'},
+  frameTicket:{name:'함선골조 교환권',icon:'🎟',image:'icons/frame-ticket.svg',category:'special',detail:'함선 골조 6종 중 하나를 골라 획득하는 보급권'},
   thoriumBox:{name:'토륨 상자',icon:'🔷',image:'icons/thorium-box.png',category:'resource',detail:'사용하면 확률에 따라 토륨을 획득합니다'},
   researchBag:{name:'연구자료 가방',icon:'▤',image:'icons/research-data-bag.png',category:'resource',detail:'사용하면 연구일지 1~5개와 10% 확률로 분야가 지정된 전용 연구코어 1개를 획득합니다. 연구일지는 수량이 많을수록 확률이 낮습니다'},
   scoutTron:{name:'탐색드론',icon:'◉',image:'icons/scout-drone.png?v=20260929-2',category:'resource',detail:'탐색 보조 장비'},
