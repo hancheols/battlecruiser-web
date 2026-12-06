@@ -7,6 +7,8 @@ function notice(message){
 }
 const explorationLootCatalog={
   ssrShipTicket:{name:'SSR 함선 선택 교환권',icon:'🎫',image:'icons/ssr-ship-ticket.svg?v=3',category:'resource',detail:'원하는 SSR 등급 함선 1척과 교환할 수 있는 교환권'},
+  lShipTicket:{name:'L급 함선 선택 교환권',icon:'🎫',image:'icons/l-ship-ticket.svg?v=1',category:'resource',detail:'원하는 L급 함선 1척과 교환할 수 있는 교환권'},
+  goldFrame:{name:'황금골조',icon:'🟨',image:'icons/gold-frame.png?v=1',category:'resource',detail:'함선골조의 상위 재료. 무기 종류와 상관없이 SSR급 이상 모든 함선의 강화 재료로 쓸 수 있습니다'},
   goldVault:{name:'금고',icon:'▣',image:'icons/vault.png',category:'resource',detail:'사용하면 확률에 따라 골드를 획득합니다'},
   frameTicket:{name:'함선골조 교환권',icon:'🎟',image:'icons/frame-ticket.svg',category:'resource',detail:'함선 골조 6종 중 하나를 골라 획득하는 보급권'},
   thoriumBox:{name:'토륨 상자',icon:'🔷',image:'icons/thorium-box.png',category:'resource',detail:'사용하면 확률에 따라 토륨을 획득합니다'},
@@ -273,13 +275,14 @@ window.addEventListener('DOMContentLoaded', () => {
       };
     };
     const openShipTicketPicker=item=>{
-      const ships=window.getSsrTicketShips?.()||[];
+      const isL=item.id==='lShipTicket',rar=isL?'L':'SSR',rarLabel=isL?'L급':'SSR';
+      const ships=(isL?window.getLTicketShips:window.getSsrTicketShips)?.()||[];
       const types=[['all','ALL','전체'],['dreadnought','DreadNought','중전함'],['battlecruiser','Battlecruiser','전투순양함'],['destroyer','Destroyer','구축함'],['frigate','Frigate','프리깃']].filter(([id])=>id==='all'||ships.some(ship=>ship.type===id));
       const popup=document.createElement('div');popup.className='inventory-item-modal-overlay inventory-ticket-overlay';
-      popup.innerHTML=`<section class="inventory-ticket-codex" role="dialog" aria-modal="true" aria-label="SSR 함선 선택 교환권">
-        <header class="inventory-ticket-head"><img src="${item.image}" alt=""/><div><small>SSR SHIP SELECT · 보유 ${item.count.toLocaleString('ko-KR')}장</small><h3>${item.name}</h3></div><button type="button" class="inventory-ticket-close" aria-label="닫기">×</button></header>
+      popup.innerHTML=`<section class="inventory-ticket-codex" role="dialog" aria-modal="true" aria-label="${rarLabel} 함선 선택 교환권">
+        <header class="inventory-ticket-head"><img src="${item.image}" alt=""/><div><small>${rar} SHIP SELECT · 보유 ${item.count.toLocaleString('ko-KR')}장</small><h3>${item.name}</h3></div><button type="button" class="inventory-ticket-close" aria-label="닫기">×</button></header>
         <div class="codex-categories inventory-ticket-tabs">${types.map(([id,label,ko])=>`<button type="button" data-ticket-type="${id}"><b>${label}</b><small>${ko}</small></button>`).join('')}</div>
-        <div class="codex-list inventory-ticket-list"><div class="codex-list-title">SSR 함선 목록 <small>교환할 함선을 고르세요</small></div><div class="codex-card-grid"></div></div>
+        <div class="codex-list inventory-ticket-list"><div class="codex-list-title">${rarLabel} 함선 목록 <small>교환할 함선을 고르세요</small></div><div class="codex-card-grid"></div></div>
         <footer class="inventory-ticket-foot"><p class="inventory-ticket-picked">선택한 함선 없음</p><button type="button" class="inventory-ticket-select" disabled>선택</button></footer>
       </section>`;
       overlay.append(popup);
@@ -290,7 +293,7 @@ window.addEventListener('DOMContentLoaded', () => {
       const renderType=type=>{
         popup.querySelectorAll('[data-ticket-type]').forEach(tab=>tab.classList.toggle('selected',tab.dataset.ticketType===type));
         const shown=ships.filter(ship=>type==='all'||ship.type===type);
-        grid.innerHTML=shown.map(ship=>`<button type="button" class="codex-ship-card rarity-card-SSR inventory-ticket-card${selected&&selected.type===ship.type&&selected.name===ship.name?' picked':''}" data-ticket-ship="${ships.indexOf(ship)}" aria-pressed="${selected===ship}"><span class="ship-portrait"><img src="${ship.image}" alt="${ship.name}"/></span><span class="rarity-badge rarity-SSR">SSR</span><b>${ship.name}</b><span class="ship-type-attack">${ship.typeName} · ${ship.profile?.[1]||'장착 무기'}</span></button>`).join('');
+        grid.innerHTML=shown.map(ship=>`<button type="button" class="codex-ship-card rarity-card-${rar} inventory-ticket-card${selected&&selected.type===ship.type&&selected.name===ship.name?' picked':''}" data-ticket-ship="${ships.indexOf(ship)}" aria-pressed="${selected===ship}"><span class="ship-portrait"><img src="${ship.image}" alt="${ship.name}"/></span><span class="rarity-badge rarity-${rar}">${rar}</span><b>${ship.name}</b><span class="ship-type-attack">${ship.typeName} · ${ship.profile?.[1]||'장착 무기'}</span></button>`).join('');
         grid.querySelectorAll('[data-ticket-ship]').forEach(card=>card.onclick=()=>{
           selected=ships[Number(card.dataset.ticketShip)];
           grid.querySelectorAll('[data-ticket-ship]').forEach(other=>{const on=other===card;other.classList.toggle('picked',on);other.setAttribute('aria-pressed',String(on));});
@@ -309,11 +312,11 @@ window.addEventListener('DOMContentLoaded', () => {
         confirmBox.querySelector('.inventory-item-use-cancel').onclick=()=>confirmBox.remove();
         confirmBox.querySelector('.inventory-item-use-open').onclick=()=>{
           if(!window.consumeExplorationLootBatch?.([{itemId:item.id,amount:1}])){confirmBox.remove();return;}
-          const ship=window.redeemSsrShipTicket?.(selected);
+          const ship=(isL?window.redeemLShipTicket:window.redeemSsrShipTicket)?.(selected);
           if(!ship){window.grantExplorationLoot?.(item.id,1);confirmBox.remove();return;}
           items=inventoryResources();renderInventory(currentCategory);
           const section=popup.querySelector('section');section.className='inventory-item-use-dialog inventory-ticket-dialog is-result';
-          section.innerHTML=`<small>SSR SHIP EXCHANGE</small><h3>교환 완료</h3><span class="inventory-ticket-result"><img src="${ship.image}" alt=""/></span><b class="inventory-ticket-result-name">${ship.name}</b><p>${selected.typeName||''} · SSR 함선을 획득했습니다.</p><div class="inventory-item-use-actions"><button type="button" class="inventory-item-use-open">확인</button></div>`;
+          section.innerHTML=`<small>${rar} SHIP EXCHANGE</small><h3>교환 완료</h3><span class="inventory-ticket-result"><img src="${ship.image}" alt=""/></span><b class="inventory-ticket-result-name">${ship.name}</b><p>${selected.typeName||''} · ${rarLabel} 함선을 획득했습니다.</p><div class="inventory-item-use-actions"><button type="button" class="inventory-item-use-open">확인</button></div>`;
           section.querySelector('.inventory-item-use-open').onclick=close;
           try{const audio=window.createGameAudio?.('sound/SSR_get.mp3');if(audio){audio.volume=.6;audio.play().catch(()=>{});}}catch{}
         };
@@ -323,9 +326,9 @@ window.addEventListener('DOMContentLoaded', () => {
       currentCategory=category;
       const shown=items.filter(item=>category==='all'||item.category===category);
       const slotCount=Math.max(16,Math.ceil(shown.length/4)*4);
-      grid.innerHTML=Array.from({length:slotCount},(_,index)=>{const item=shown[index];if(!item)return '<div class="inventory-item empty" aria-label="빈 슬롯"></div>';const usable=['goldVault','thoriumBox','researchBag','ssrShipTicket','frameTicket'].includes(item.id),contents=usable?' · 눌러서 수량 선택':'',label=item.category==='frame'?`무기종류: ${item.weapon}`:item.name;return `<button type="button" class="inventory-item ${usable?'inventory-item-usable':''}" data-inventory-item="${item.id||''}" title="${item.detail||item.name}${contents}" ${usable?'aria-label="'+item.name+' 사용 수량 선택"':''}><span class="inventory-item-icon">${item.image?`<img src="${item.image}" alt=""/>`:item.icon}</span><b>${item.count.toLocaleString('ko-KR')}</b><small>${label}</small></button>`;}).join('');
+      grid.innerHTML=Array.from({length:slotCount},(_,index)=>{const item=shown[index];if(!item)return '<div class="inventory-item empty" aria-label="빈 슬롯"></div>';const usable=['goldVault','thoriumBox','researchBag','ssrShipTicket','lShipTicket','frameTicket'].includes(item.id),contents=usable?' · 눌러서 수량 선택':'',label=item.category==='frame'?`무기종류: ${item.weapon}`:item.name;return `<button type="button" class="inventory-item ${usable?'inventory-item-usable':''}" data-inventory-item="${item.id||''}" title="${item.detail||item.name}${contents}" ${usable?'aria-label="'+item.name+' 사용 수량 선택"':''}><span class="inventory-item-icon">${item.image?`<img src="${item.image}" alt=""/>`:item.icon}</span><b>${item.count.toLocaleString('ko-KR')}</b><small>${label}</small></button>`;}).join('');
       overlay.querySelectorAll('[data-inventory-tab]').forEach(tab=>{const active=tab.dataset.inventoryTab===category;tab.classList.toggle('active',active);tab.setAttribute('aria-selected',String(active));});
-      grid.querySelectorAll('.inventory-item-usable').forEach(button=>button.onclick=()=>{const item=items.find(entry=>entry.id===button.dataset.inventoryItem);if(!item)return;if(item.id==='ssrShipTicket')openShipTicketPicker(item);else if(item.id==='frameTicket')openFrameTicketPicker(item,()=>{items=inventoryResources();renderInventory(currentCategory);refreshResourceBadges();});else openItemUseConfirm(item);});
+      grid.querySelectorAll('.inventory-item-usable').forEach(button=>button.onclick=()=>{const item=items.find(entry=>entry.id===button.dataset.inventoryItem);if(!item)return;if(item.id==='ssrShipTicket'||item.id==='lShipTicket')openShipTicketPicker(item);else if(item.id==='frameTicket')openFrameTicketPicker(item,()=>{items=inventoryResources();renderInventory(currentCategory);refreshResourceBadges();});else openItemUseConfirm(item);});
     };
     overlay.querySelectorAll('[data-inventory-tab]').forEach(tab=>tab.onclick=()=>renderInventory(tab.dataset.inventoryTab));
     const onResourcesUpdated=()=>refreshResourceBadges();window.addEventListener('game-resources-updated',onResourcesUpdated);
@@ -905,6 +908,9 @@ function initializeFleetFormation(){
       if(!item||item.category!=='frame'||!amount||!weapons.includes(String(item.weapon||'').replace(/\s/g,'')))return [];
       return [{ship:{name:item.name,frameLabel:`무기종류: ${item.weapon} · 함선골조`,type:target.type,frameId:itemId,isFrame:true,rarity:targetRarity,image:item.image,profile:[null,item.weapon]},stars:requiredStars,copies:amount,rarity:targetRarity,inventoryItemId:itemId}];
     }):[];
+    // 황금골조: 함선골조의 상위 재료. 무기 종류와 상관없이 SSR급 이상 함선의 강화 재료가 된다(1성 강화는 동일 함선만).
+    const goldFrames=Math.max(0,Math.floor(Number(window.getExplorationLootInventory?.()?.goldFrame)||0));
+    const goldFrameOptions=!identicalOnly&&['SSR','L'].includes(targetRarity)&&goldFrames&&explorationLootCatalog.goldFrame?[{ship:{name:explorationLootCatalog.goldFrame.name,frameLabel:'무기 종류 무관 · 황금골조',type:target.type,frameId:'goldFrame',isFrame:true,rarity:targetRarity,image:explorationLootCatalog.goldFrame.image,profile:[null,'전체']},stars:requiredStars,copies:goldFrames,rarity:targetRarity,inventoryItemId:'goldFrame'}]:[];
     return [...ownedCatalogShips.flatMap(candidate=>{
       const frameCandidate=candidate.isFrame&&compatibleFrame(target,candidate);
       const pandoraPair=(target.name==='판도라'||candidate.name==='판도라')&&!candidate.isFrame&&candidate.name!==target.name&&sharesWeaponType(target,candidate);
@@ -914,7 +920,7 @@ function initializeFleetFormation(){
       const isCurrentVariant=shipKey(candidate)===shipKey(target)&&requiredStars===currentStars;
       const available=Math.max(0,entry.copies-(isCurrentVariant?1:0));
       return available?[{ship:candidate,stars:requiredStars,copies:available,rarity:entry.rarity}]:[];
-    }),...frameOptions];
+    }),...frameOptions,...goldFrameOptions];
   };
   const breakthroughOptions=(target,currentStars,currentRarity)=>ownedCatalogShips.flatMap(candidate=>{const allowed=sameShip(target,candidate)&&candidate.rarity===target.rarity;if(!allowed)return [];const entry=shipVariants(candidate).find(item=>item.stars===currentStars&&item.rarity===currentRarity);if(!entry)return [];const available=Math.max(0,entry.copies-(shipKey(candidate)===shipKey(target)?1:0));return available?[{ship:candidate,stars:currentStars,copies:available,rarity:entry.rarity}]:[];});
   const performBreakthrough=(target,currentStars,currentRarity,material)=>{const promotedRarity=nextRarity(currentRarity);if(!material||promotedRarity===currentRarity||currentRarity==='L')return false;adjustVariantCopies(material.ship,material.stars,-1,material.rarity);adjustVariantCopies(target,currentStars,-1,currentRarity);adjustVariantCopies(target,0,1,promotedRarity);if(target.name==='가루다')syncGarudaFleetVariant(currentStars,0,currentRarity,promotedRarity);saveShipProgress();window.notice?.(`${target.name} ${promotedRarity}급 돌파 완료`);return true;};
@@ -1234,6 +1240,15 @@ function initializeFleetFormation(){
     return {ok:true,ships};
   };
   window.getSsrTicketShips=()=>availableFleetShips.filter(ship=>ship.rarity==='SSR'&&!ship.isFrame&&!ownsFrigate(ship)).map(ship=>({...ship,typeName:fleetTypeNames[ship.type]||ship.type}));
+  window.getLTicketShips=()=>availableFleetShips.filter(ship=>ship.rarity==='L'&&!ship.isFrame&&!ownsFrigate(ship)).map(ship=>({...ship,typeName:fleetTypeNames[ship.type]||ship.type}));
+  window.redeemLShipTicket=ship=>{
+    const resolved=availableFleetShips.find(candidate=>candidate.rarity==='L'&&!candidate.isFrame&&fleetShipKey(candidate)===fleetShipKey(ship));
+    if(!resolved||ownsFrigate(resolved))return false;
+    discoveredShips[shipKey(resolved)]=true;saveDiscoveredShips();
+    window.acquireFleetShip(resolved);
+    window.refreshFleetSlotStars?.();
+    return resolved;
+  };
   window.redeemSsrShipTicket=ship=>{
     const resolved=availableFleetShips.find(candidate=>candidate.rarity==='SSR'&&fleetShipKey(candidate)===fleetShipKey(ship));
     if(!resolved||ownsFrigate(resolved))return false;
