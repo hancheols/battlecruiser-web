@@ -1198,6 +1198,9 @@ function initializeFleetFormation(){
   window.getFreeSearchRemaining=()=>(['1','"1"'].includes(localStorage.getItem('starfleet-luca-drone-v1'))&&localStorage.getItem(freeSearchKey)!==todayFreeKey()?1:0);
   const markFreeSearchUsed=()=>{try{localStorage.setItem(freeSearchKey,todayFreeKey());}catch{}};
   const searchCostFor=count=>freeSearchAvailable(count)?0:shipSearchCost(count);
+  // 탐색드론이 10회 탐색 비용(10개)에 못 미치면 true — 이때 10회 버튼은 보급품 상점 이동 버튼이 된다.
+  const droneCount=()=>Math.max(0,Math.floor(Number(window.getExplorationLootInventory?.()?.scoutTron)||0));
+  const needShopFor=count=>count===10&&droneCount()<shipSearchCost(10);
   const explorationUnavailableShips=new Set(['우주항모','히페리온']);
   const explorationShips=availableFleetShips.filter(ship=>!explorationUnavailableShips.has(ship.name));
   // SSR 함선 교환권: 교환 가능한 SSR 함선 목록과 교환 처리(함선 탐색과 같은 방식으로 보유·도감 등록)
@@ -1414,7 +1417,9 @@ function initializeFleetFormation(){
     explorationPool.querySelector(':scope > small')?.remove();
     explorationPool.querySelectorAll('.ship-exploration-coming-soon,.research-coming-soon').forEach(message=>message.remove());
     // 탐색 버튼의 비용 표시: 오늘 무료 1회를 쓰기 전에만 '무료', 쓴 뒤에는 탐색드론 1개로 바꾼다(탐색 직후·화면을 다시 열 때·날짜가 바뀔 때 다시 맞춘다).
-    window.syncExplorationCostLabels=()=>explorationPool.querySelectorAll('.summon-actions .summon-action:not(.precision-search)').forEach((button)=>{const amount=button.classList.contains('ten')?10:1;const cost=button.querySelector('em');if(cost){cost.classList.add('scout-drone-cost');cost.innerHTML=`<img src="icons/scout-drone.png?v=20260929-2" alt="탐색드론"/>${button.classList.contains('ten')||!freeSearchAvailable(1)?amount:'무료'}`;}});
+    // 10회 탐색: 탐색드론이 10개 미만이면 '10회 탐색' 대신 보급품 상점으로 이동하는 버튼으로 바꾼다.
+    window.syncExplorationCostLabels=()=>explorationPool.querySelectorAll('.summon-actions .summon-action:not(.precision-search)').forEach((button)=>{const isTen=button.classList.contains('ten'),amount=isTen?10:1;const cost=button.querySelector('em'),label=button.querySelector(':scope > span');if(isTen&&label){if(!label.dataset.label)label.dataset.label=label.textContent;const shop=needShopFor(10);button.classList.toggle('need-shop',shop);label.textContent=shop?'상점으로 이동':label.dataset.label;}if(cost){cost.classList.add('scout-drone-cost');cost.innerHTML=`<img src="icons/scout-drone.png?v=20260929-2" alt="탐색드론"/>${isTen&&button.classList.contains('need-shop')?`${droneCount()}/10`:isTen||!freeSearchAvailable(1)?amount:'무료'}`;}});
+    window.addEventListener('game-resources-updated',()=>window.syncExplorationCostLabels());
     window.syncExplorationCostLabels();
     window.addEventListener('game-screen-changed',event=>{if(event.detail?.screen==='summon')window.syncExplorationCostLabels();});
     ssrGuaranteePanel=document.createElement('section');ssrGuaranteePanel.className='ssr-guarantee-panel';
@@ -1451,14 +1456,16 @@ function initializeFleetFormation(){
     audio.volume=acquisitionDropSound.volume;
     audio.play().catch(()=>{});
   };
-  const openShipExploreConfirmation=count=>{
+  const openShipExploreConfirmation=(count,shopOnShort=false)=>{
     removeShipExploreOverlay();
     const cost=searchCostFor(count),overlay=document.createElement('section');
     overlay.id='ship-exploration-overlay';overlay.className='ship-exploration-overlay exploration-confirm-overlay';
     overlay.innerHTML=`<div class="ship-exploration-confirm" role="dialog" aria-modal="true" aria-label="함선 탐색 확인"><small>FLEET SIGNAL EXPLORATION</small><h2>${count}회 탐색 하시겠습니까?</h2><p>함선 신호와 보급 물자를 탐색합니다.</p><div><button type="button" class="ship-explore-cancel">아니오</button><button type="button" class="ship-explore-confirm">예 <em><img src="icons/scout-drone.png?v=20260929-2" alt="탐색드론"/>${cost}</em></button></div></div>`;
     document.body.append(overlay);
     overlay.querySelector('.ship-explore-cancel').onclick=()=>overlay.remove();
-    overlay.querySelector('.ship-explore-confirm').onclick=()=>startShipExploration(count);
+    const confirmButton=overlay.querySelector('.ship-explore-confirm');
+    if(shopOnShort&&needShopFor(count)){confirmButton.classList.add('need-shop');confirmButton.textContent='상점으로 이동';confirmButton.onclick=()=>{removeShipExploreOverlay();window.openAlienShop?.('supply');};}
+    else confirmButton.onclick=()=>startShipExploration(count);
   };
   const startShipExploration=(count,skipSignal=false)=>{
     const cost=searchCostFor(count),freeUsed=cost===0;
@@ -1646,7 +1653,10 @@ function initializeFleetFormation(){
         wrap.addEventListener('pointerdown',dismiss,{once:true});
       }
     }
-    overlay.querySelector('.ship-explore-again').onclick=()=>startShipExploration(count,true);
+    const againButton=overlay.querySelector('.ship-explore-again');
+    // 탐색드론이 모자라면 '10회 탐색' 대신 보급품 상점으로 보내는 버튼이 된다(정밀탐색은 다른 드론을 쓰므로 제외).
+    if(!precisionSearch.type&&needShopFor(count)){againButton.classList.add('need-shop');againButton.textContent='상점으로 이동';againButton.onclick=()=>{removeShipExploreOverlay();window.openAlienShop?.('supply');};}
+    else againButton.onclick=()=>startShipExploration(count,true);
     overlay.querySelector('.ship-explore-return').onclick=removeShipExploreOverlay;
     const beginReveal=()=>{if(!overlay.isConnected)return;signal.remove();const revealMain=()=>{wrap.hidden=false;counter.hidden=false;if(count===10){stack.hidden=false;stack.classList.add('stack-active');}reveal(0);};revealMain();};
     // 첫 카드가 SSR·L이면 자체 예고 연출이 있으므로 일반 신호 단계를 짧게 줄인다.
@@ -1656,7 +1666,8 @@ function initializeFleetFormation(){
   window.summonCard=kind=>{
     if(!String(kind).includes('전함'))return legacySummonCard?.(kind);
     precisionSearch.type=null;precisionSearch.itemId='scoutTron';
-    openShipExploreConfirmation(String(kind).includes('10회')?10:1);
+    if(String(kind).includes('10회')&&needShopFor(10)){window.openAlienShop?.('supply');return;}
+    openShipExploreConfirmation(String(kind).includes('10회')?10:1,true);
   };
   let draggedSlot=null;
   stage.addEventListener('dragstart',event=>{const slot=event.target.closest('.formation-slot');if(!slot?.classList.contains('occupied'))return;draggedSlot=Number(slot.dataset.fleetSlot);event.dataTransfer.effectAllowed='move';event.dataTransfer.setData('text/plain',String(draggedSlot));slot.classList.add('dragging');});

@@ -754,3 +754,8 @@
 .probability-pity{margin:8px 0 0;padding:8px 10px 8px 24px;border-radius:8px;background:#06101dcc;border:1px solid #ffd76a44;font-size:11px;line-height:1.55;color:#d6e2ef}
 .probability-pity b{color:#ffd76a}
 #probability-popup article{max-height:calc(100dvh - 16px);overflow:auto}
+
+/* 탐색드론이 10개 미만일 때: 10회 탐색 버튼이 보급품 상점 이동 버튼으로 바뀐다. */
+#summon #ship-pool .summon-actions .summon-action.ten.need-shop{background:linear-gradient(100deg,#0f4b45,#1f3d5c);border-color:#5fd6c2;box-shadow:inset 0 1px #b4fff022,0 0 10px #2fe0c033}
+#summon #ship-pool .summon-actions .summon-action.ten.need-shop>em{color:#ffb4a6}
+.ship-exploration-actions .ship-explore-again.need-shop,.ship-exploration-confirm .ship-explore-confirm.need-shop{border-color:#5fd6c2!important;background:linear-gradient(100deg,#0f4b45,#1f3d5c)!important;color:#eafffb!important;box-shadow:inset 0 1px #b4fff022,0 0 12px #2fe0c055!important}
