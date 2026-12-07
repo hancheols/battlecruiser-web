@@ -2,6 +2,7 @@
 #map .campaign-title-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:7px 0;max-width:calc(100% - 46px)}
 #map .campaign-title-row h1{margin:0;min-width:0;font-size:clamp(19px,5.8vw,25px);word-break:keep-all}
 #map .difficulty-select{position:relative;z-index:4;flex:none}
+#map .difficulty-select[hidden]{display:none!important}
 #map .difficulty-toggle{display:flex;align-items:center;gap:8px;min-height:34px;min-width:92px;padding:6px 11px 6px 12px;border:1px solid #6fd6ff99;border-radius:9px;background:linear-gradient(180deg,#143555f2,#081a2df2);color:#eafaff;font:700 13px/1 var(--font-body);letter-spacing:0;box-shadow:0 0 10px #2bb4ff33,inset 0 0 10px #4fc8ff22;cursor:pointer}
 #map .difficulty-toggle b{flex:1;text-align:left;white-space:nowrap;font-weight:700}
 #map .difficulty-toggle i{width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .18s}

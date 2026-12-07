@@ -2184,7 +2184,7 @@ function initializePlanetCampaign() {
   // 난이도 선택 상자: 우주지도 제목 오른쪽. 누르면 아래로 목록이 펼쳐진다.
   const titleRow=document.createElement('div');titleRow.className='campaign-title-row';
   chapterHeading.querySelector('h1').before(titleRow);titleRow.append(chapterHeading.querySelector('h1'));
-  const difficultyBox=document.createElement('div');difficultyBox.className='difficulty-select';
+  const difficultyBox=document.createElement('div');difficultyBox.className='difficulty-select';difficultyBox.hidden=true;
   difficultyBox.innerHTML='<button type="button" class="difficulty-toggle" aria-haspopup="listbox" aria-expanded="false"><b></b><i aria-hidden="true"></i></button><ul class="difficulty-list" role="listbox" aria-label="난이도 선택" hidden></ul>';
   titleRow.append(difficultyBox);
   const difficultyToggle=difficultyBox.querySelector('.difficulty-toggle'),difficultyList=difficultyBox.querySelector('.difficulty-list');
@@ -2209,6 +2209,9 @@ function initializePlanetCampaign() {
   function paintDifficulty(){
     const selected=currentDifficulty();
     map.dataset.difficulty=selected.id;
+    // 추가 난이도(악몽)는 시나리오를 모두 클리어하기 전에는 선택 상자 자체를 보여주지 않는다(콘텐츠 미리 노출 방지).
+    difficultyBox.hidden=!DIFFICULTIES.some(difficulty=>difficulty.requires&&difficultyUnlocked(difficulty));
+    if(difficultyBox.hidden)openDifficultyList(false);
     difficultyToggle.querySelector('b').textContent=selected.name;
     difficultyToggle.setAttribute('aria-label',`난이도 ${selected.name} · 눌러서 변경`);
     difficultyList.innerHTML=DIFFICULTIES.map(difficulty=>{const unlocked=difficultyUnlocked(difficulty),active=difficulty.id===selected.id;return `<li><button type="button" role="option" data-difficulty="${difficulty.id}" aria-selected="${active}" aria-disabled="${!unlocked}" class="${active?'selected ':''}${unlocked?'':'locked'}"><b>${difficulty.name}</b><small>${unlocked?difficulty.summary:difficulty.lockText}</small></button></li>`;}).join('');

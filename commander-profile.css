@@ -125,6 +125,6 @@
 .captain-ship-line>.captain-best[data-grade="elite"]{color:#d2a7ff}
 .captain-ship-line>.captain-best[hidden]{display:none}
 /* 메일 줄의 새 메일·미수령 표시는 붉은 점 */
-.captain-mail-row .captain-mail-new{scale:.25;display:block;width:11px;height:11px;flex:none;position:relative;animation:claim-dot-pulse 1.3s ease-in-out infinite;border:1px solid #fff;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px #ff2a2ab3}
-.captain-mail-row .captain-mail-new::after{content:"";position:absolute;inset:-1px;box-sizing:border-box;border:4px solid #ff4b40;border-radius:50%;pointer-events:none;opacity:0;animation:claim-dot-ring 1.3s ease-out infinite}
+.captain-mail-row .captain-mail-new{scale:.25;display:block;width:11px;height:11px;flex:none;position:relative;animation:claim-dot-pulse 2.4s ease-in-out infinite;border:1px solid #fff;border-radius:50%;background:#ff2a2a;box-shadow:0 0 8px #ff2a2ab3}
+.captain-mail-row .captain-mail-new::after{content:"";position:absolute;inset:-1px;box-sizing:border-box;border:4px solid #ff4b40;border-radius:50%;pointer-events:none;opacity:0;animation:claim-dot-ring 2.4s ease-out infinite}
 @media (prefers-reduced-motion:reduce){.captain-mail-row .captain-mail-new,.captain-mail-row .captain-mail-new::after{animation:none}}
