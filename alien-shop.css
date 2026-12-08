@@ -195,3 +195,5 @@
 .alien-shop-refresh svg{width:16px;height:16px;flex:none}
 .alien-shop-refresh small{font-size:10px;opacity:.7}
 .alien-shop-refresh:disabled{opacity:.45;cursor:default}
+/* 사자증표 50·100·200개: 선반 그림 한 장(배경 투명) */
+.alien-shop-good .alien-shop-good-art img.alien-shop-token-pile-art{width:auto;height:auto;max-width:132px;max-height:64px;object-fit:contain;filter:drop-shadow(0 3px 4px #000b) drop-shadow(0 0 4px #ffcb6044)}

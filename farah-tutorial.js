@@ -108,13 +108,27 @@
     window.notice?.('강화 연습 보급 · 스타 크루저 3대와 레이저포 골조 2개를 받았습니다.');
     return true;
   };
+  // 플레이어가 스스로 5성 스타 크루저를 만들었을 때만 돌파 연습용 5성을 한 대 더 준다(재료를 계속 나눠 주지 않는다).
+  const grantFiveStarShip=()=>{
+    if(state.grants.fiveShip)return true;
+    if(!window.grantFleetShipAtStars?.(STAR_CRUISER,5,'SR')){window.notice?.('돌파 연습 보급을 저장하지 못했습니다.');return false;}
+    state.grants.fiveShip=true;save();
+    window.notice?.('돌파 연습 보급 · 5성 스타 크루저 1대를 받았습니다. 5성 2대로 [돌파]할 수 있어요.');
+    return true;
+  };
+  const nextAfterEnhance=()=>{
+    if((window.getFleetAssignments?.()||[]).some(Boolean))return 'home5';
+    state.resumeGate=5;return 'chooseSlot';
+  };
+  const closeShipDetail=()=>setTimeout(()=>{const modal=document.querySelector('#ship-detail-modal');if(modal)modal.hidden=true;},0);
+  // 3성 달성: 결과 카드를 먼저 보여 주고, 계속할지(5성·돌파) 정한다.
   const finishEnhance=()=>{
     if(state.step!=='enhance')return;
     state.enhancedThree=true;
     window.promoteFleetAssignment?.(STAR_CRUISER);
-    if((window.getFleetAssignments?.()||[]).some(Boolean))setStep('home5');
-    else{state.resumeGate=5;setStep('chooseSlot');}
-    setTimeout(()=>{const modal=document.querySelector('#ship-detail-modal');if(modal)modal.hidden=true;},0);
+    state.afterResult=nextAfterEnhance();
+    setStep('starResult');
+    closeShipDetail();
   };
   const tickEnhance=()=>{
     if(!panel||state.step!=='enhance'){shownStage='';return;}
@@ -191,13 +205,53 @@
   window.tutorialAllowsScreen=id=>{
     if(!active())return true;
     if(/^prep[1-5]$|^combat[1-5]$|^gate[1-4]Won$|^gate3(Frigate|Bridge)$/.test(state.step))return id==='battle';
-    if(['chooseSlot','chooseShip','branch','enhance','fleetTransit2','fleetTransit3'].includes(state.step))return id==='collection';
+    if(['chooseSlot','chooseShip','branch','enhance','starGuide','starResult','fleetTransit2','fleetTransit3'].includes(state.step))return id==='collection';
     if(/^home[1-5]$/.test(state.step))return id==='home';
     if(/^sortie[1-5]$/.test(state.step))return id==='home'||id==='map'||id==='battle';
     if(state.step==='fleetNav')return id==='collection';
     return id==='home';
   };
   window.tutorialAllowsGate=(chapter,region,gate)=>!active()||Number(chapter)===1&&region==='mars'&&['sortie','prep','combat'].some(prefix=>state.step===`${prefix}${gate}`);
+  // ── 성장 안내 카드: 스타 크루저 카드를 예시로 별에 따른 수치 증가·기술 개방, 5성 돌파를 보여 준다 ──
+  let starCard=null,starCardShown='';
+  const fmt=value=>value===null||value===undefined?'-':Number(value).toLocaleString('ko-KR');
+  const starRow=(label,cells,cls='')=>`<div class="sg-row ${cls}"><b>${label}</b>${cells.map(cell=>`<span>${cell}</span>`).join('')}</div>`;
+  const starCardData=step=>{
+    const at=(stars,rarity)=>window.getShipStatPreview?.(STAR_CRUISER,stars,rarity)||{};
+    const gain=(from,to)=>from?`+${Math.round((to/from-1)*100)}%`:'';
+    if(step==='starGuide'){
+      const rows=[0,1,2,3,4,5].map(stars=>{const stat=at(stars,'SR'),open=stars===3?'<em>보조기술</em>':stars===5?'<em>최종기술</em>':'';return starRow(stars+'성',[fmt(stat.durability),fmt(stat.dps),open],stars===3||stars===5?'hot':'');}).join('');
+      return {kicker:'FLEET GROWTH GUIDE',title:'별이 오르면 이렇게 강해져요',rarity:'SR',stars:0,
+        head:starRow('별',['내구도','DPS','개방'],'head'),rows,
+        notes:['별이 하나 오를 때마다 <strong>내구도와 DPS가 20%씩</strong> 올라요.','<strong>3성</strong> 보조기술 · 중광자포: 광자포가 범위 공격으로 바뀌어요.','<strong>5성</strong> 최종기술 · 3연광자포: 주포를 3발 연속 발사해요.','5성이 되면 같은 5성 함선 1대를 재료로 <strong>돌파</strong>해 한 단계 위 등급이 될 수 있어요.'],
+        primary:'강화 시작'};
+    }
+    if(step==='starResult'){
+      const a=at(0,'SR'),b=at(3,'SR');
+      return {kicker:'STAR UP COMPLETE',title:'3성 달성!',rarity:'SR',stars:3,
+        head:starRow('',['0성','3성','변화'],'head'),
+        rows:starRow('내구도',[fmt(a.durability),fmt(b.durability),gain(a.durability,b.durability)])+starRow('DPS',[fmt(a.dps),fmt(b.dps),gain(a.dps,b.dps)])+starRow('보조기술',['잠김','<em>중광자포</em>','개방'],'hot'),
+        notes:['5성까지 올리면 <strong>최종기술 3연광자포</strong>가 열려요.','5성 함선이 <strong>2대</strong> 있으면 <strong>돌파</strong>로 SSR이 될 수 있어요.','직접 5성을 만들면 돌파 연습용 <strong>5성 스타 크루저를 한 대 더</strong> 드려요.'],
+        primary:'확인'};
+    }
+    return {};
+  };
+  const paintStarCard=()=>{
+    if(!starCard)return;
+    const step=state.step,show=['starGuide','starResult'].includes(step)&&!pick('.ascend-overlay');
+    if(!show){if(!starCard.hidden)starCard.hidden=true;starCardShown='';return;}
+    if(starCardShown===step&&!starCard.hidden)return;
+    starCardShown=step;
+    const data=starCardData(step),image=window.getFleetCatalog?.().find(ship=>ship.name===STAR_CRUISER)?.image||'';
+    starCard.innerHTML=`<div class="farah-star-card" role="dialog" aria-modal="true" aria-label="${data.title}"><small>${data.kicker}</small><h2>${data.title}</h2><div class="sg-ship"><img src="${image}" alt=""/><div><b>${STAR_CRUISER}</b><span class="sg-rar rar-${data.rarity}">${data.rarity}</span><i>${'★'.repeat(data.stars)+'☆'.repeat(5-data.stars)}</i></div></div><div class="sg-table">${data.head}${data.rows}</div><ul class="sg-notes">${data.notes.map(note=>`<li>${note}</li>`).join('')}</ul><div class="sg-actions"><button type="button" data-sg-primary>${data.primary}</button>${data.secondary?`<button type="button" class="ghost" data-sg-secondary>${data.secondary}</button>`:''}</div></div>`;
+    starCard.hidden=false;
+    const primary=starCard.querySelector('[data-sg-primary]');
+    primary.onclick=()=>{
+      if(step==='starGuide'){state.starGuideSeen=true;setStep('enhance');}
+      else setStep(state.afterResult||'home5');
+    };
+  };
+  setInterval(paintStarCard,250);
   const paint=()=>{
     if(!panel||!reveal)return;
     document.body.classList.toggle('farah-profile-active',state.step==='profile');
@@ -251,11 +305,11 @@
     else if(state.step==='gate3Won')setStep('gate3Frigate');
     else if(state.step==='gate3Frigate')setStep('gate3Bridge');
     else if(state.step==='gate3Bridge'){setStep('home4');window.show?.('home');}
-    else if(state.step==='gate4Won')openFleet('enhance');
+    else if(state.step==='gate4Won')openFleet(state.starGuideSeen?'enhance':'starGuide');
     else if(state.step==='final')finish();
   };
   const allowClick=target=>{
-    if(target.closest('.farah-tutorial,.farah-tutorial-chip,.farah-ship-reveal'))return true;
+    if(target.closest('.farah-tutorial,.farah-tutorial-chip,.farah-ship-reveal,.farah-star-guide'))return true;
     // 성급 강화 연출은 어떤 단계에서 끝나도 눌러서 닫을 수 있어야 합니다. (강화가 끝나면 단계가 먼저 바뀌기 때문)
     if(target.closest('.ascend-overlay'))return true;
     // 함선 상세 화면은 뒷배경이나 × 버튼으로 닫을 수 있어야 합니다.
@@ -295,7 +349,11 @@
     setTimeout(()=>setStep(gate===5?'final':`gate${gate}Won`),500);
   });
   window.addEventListener('fleet-enhancement-completed',event=>{
-    if(state.step==='enhance'&&event.detail?.ship===STAR_CRUISER&&Number(event.detail.stars)>=3)finishEnhance();
+    if(event.detail?.ship!==STAR_CRUISER)return;
+    const stars=Number(event.detail.stars);
+    if(state.step==='enhance'&&stars>=3)finishEnhance();
+    // 튜토리얼 중이든 이후든, 직접 5성을 만들면 한 번만 돌파 연습용 5성을 지급한다.
+    if(stars>=5&&!state.grants.fiveShip&&variants().some(item=>item.rarity==='SR'&&item.stars>=5))grantFiveStarShip();
   });
   window.addEventListener('captain-profile-created',()=>{window.closeCaptainProfile?.();setStep('reveal');});
   window.addEventListener('DOMContentLoaded',()=>{
@@ -304,7 +362,8 @@
     chip=document.createElement('button');chip.type='button';chip.className='farah-tutorial-chip';chip.textContent='튜토리얼 보기';chip.hidden=true;chip.setAttribute('aria-label','파라 튜토리얼 보기');
     reveal=document.createElement('div');reveal.className='farah-ship-reveal';reveal.hidden=true;
     reveal.innerHTML='<div class="farah-ship-reveal-card" role="dialog" aria-modal="true" aria-labelledby="farah-ship-title"><small>FIRST FLEET ACQUIRED</small><div class="farah-reveal-art"><img src="star-cruiser-codex-20261007.png" alt="스타 크루저"/></div><h2 id="farah-ship-title">스타 크루저 획득</h2><p>첫 함선 · 0성</p><button type="button" data-farah-reveal-continue>함선 확인</button></div>';
-    document.body.append(panel,chip,reveal);
+    starCard=document.createElement('div');starCard.className='farah-star-guide';starCard.hidden=true;
+    document.body.append(panel,chip,reveal,starCard);
     panel.querySelector('[data-farah-action]').onclick=doAction;
     panel.querySelector('[data-farah-secondary]').onclick=skipRemainingTutorial;
     panel.querySelector('[data-farah-portrait-toggle]').onclick=()=>{dialogueCollapsed=true;try{localStorage.setItem(COLLAPSED_KEY,'true');}catch{}paint();};
@@ -316,13 +375,14 @@
     if(state.step==='gate1Won')state.step='branch';
     if(state.step==='gate2Won')state.step='fleetTransit2';
     if(state.step==='gate3Won')state.step='fleetTransit3';
-    if(state.step==='gate4Won')state.step='enhance';
+    if(state.step==='gate4Won')state.step=state.starGuideSeen?'enhance':'starGuide';
+    if(state.step==='enhance'&&!state.starGuideSeen&&!state.enhancedThree)state.step='starGuide';
     if(/^home[1-5]$/.test(state.step))state.step=state.step.replace('home','sortie');
     if(/^sortie[1-5]$/.test(state.step)&&!(window.getFleetAssignments?.()||[]).some(Boolean)){state.resumeGate=Number(state.step.match(/[1-5]/)?.[0])||1;state.step='chooseSlot';}
     if(state.step==='chooseShip'&&document.querySelector('#collection .formation-panel')?.hidden)state.step='chooseSlot';
     if(state.step==='profile'&&profileReady())state.step='reveal';
     save();if(state.step==='enhance')grantEnhanceKit();paint();
     if(state.step==='complete'&&state.grants[1]&&(!state.grants[2]||!state.grants[3]))skipRemainingTutorial();
-    if(['chooseSlot','branch','enhance','fleetTransit2','fleetTransit3'].includes(state.step))setTimeout(()=>window.openFleetManagement?.(),80);
+    if(['chooseSlot','branch','enhance','starGuide','starResult','fleetTransit2','fleetTransit3'].includes(state.step))setTimeout(()=>window.openFleetManagement?.(),80);
   });
 })();

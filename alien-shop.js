@@ -110,6 +110,10 @@
       ).join('');
       return `<div class="alien-shop-loose-coins ${amount === 10 ? 'scattered' : ''}" role="img" aria-label="사자증표 ${amount}개">${coins}</div>`;
     }
+    // 50·100·200·450개는 선반에 쌓인 증표 그림 한 장으로 보여 준다(50개 = 선반 1단, 100개 = 2단, 200개 = 4단, 450개 = 200개 탑 + 250개 탑).
+    if ([50, 100, 200, 450].includes(amount)) {
+      return `<img class="alien-shop-token-pile-art" src="icons/lion-token-pile-${amount}.webp?v=20261208-1" alt="사자증표 ${amount}개" />`;
+    }
     if (amount === 25) {
       return `<div class="alien-shop-twenty-five" role="img" aria-label="사자증표 20개 더미와 낱개 5개">
         <span class="alien-shop-tray-fragment" style="width:60px;height:60px"><img src="icons/lion-token-pile.png?v=20261203-1" alt="" style="width:120px" /></span>
