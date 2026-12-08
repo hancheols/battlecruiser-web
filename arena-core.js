@@ -145,7 +145,7 @@
             if(/수리|수복/.test(skill)){const friend=alive(u.side).sort((a,b)=>a.hp/a.maxHp-b.hp/b.maxHp)[0];if(friend)friend.hp=Math.min(friend.maxHp,friend.hp+friend.maxHp*.18*u.factor);}
             else if(/보호|방패|석화/.test(skill))alive(u.side).forEach(friend=>{friend.shield=friend.maxHp*.15*(1+u.dev.shield);friend.shieldUntil=time+5*(1+u.dev.shieldDuration);});
             else if(/그물/.test(skill)){if(!(enemy.statusImmuneUntil>time))enemy.stun=time+3;hurt(enemy,u.dps*2*edgeScale(u,enemy),u);}
-            else {const multi=/광역|난사|초신성|번개|포화|다련장/.test(skill);(multi?alive(1-u.side):[enemy]).forEach(v=>hurt(v,u.dps*(multi?1.8:4)*(u.skillStars>=5?1.2:1)*edgeScale(u,v),u));if(/기절/.test(skill)&&!(enemy.statusImmuneUntil>time))enemy.stun=time+1.5;}
+            else {const multi=/광역|난사|폭격|초신성|번개|포화|다련장/.test(skill);(multi?alive(1-u.side):[enemy]).forEach(v=>hurt(v,u.dps*(multi?1.8:4)*(u.skillStars>=5?1.2:1)*edgeScale(u,v),u));if(/기절/.test(skill)&&!(enemy.statusImmuneUntil>time))enemy.stun=time+1.5;}
             events.push({time,side:u.side,slot:u.slot,to:enemy.slot,type:'core',text:skill.split(' · ')[0]});
           });
         }

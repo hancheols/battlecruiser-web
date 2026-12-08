@@ -994,7 +994,7 @@
         for(let index=0;index<3;index++)createArenaPulse(refs.field.querySelector(`[data-arena-piece="${side}-${index}"]`),/수리|수복/.test(skill)?'repair':'shield');
         continue;
       }
-      const targets=event.type==='core'&&/광역|난사|초신성|번개|포화|다련장/.test(skill)?[0,1,2]:[event.to];
+      const targets=event.type==='core'&&/광역|난사|폭격|초신성|번개|포화|다련장/.test(skill)?[0,1,2]:[event.to];
       targets.forEach(target=>drawArenaShot(side,event.slot,1-event.side,target,event.type,weapon));
     }
   }
@@ -2223,7 +2223,7 @@
       if (low) low.hp = Math.min(low.maxHp, low.hp + low.maxHp * .18);
     } else if (/보호|방패|석화/.test(skill)) {
       alive.forEach(item => setArenaEnemyShield(item, (Number(item.enemyShield) || 0) + item.maxHp * .15));
-    } else if (/광역|난사|초신성|번개|포화|다련장/.test(skill)) {
+    } else if (/광역|난사|폭격|초신성|번개|포화|다련장/.test(skill)) {
       const source = { id: 'arena-skill', isArenaShip: true, shipName: enemy.shipName };
       allies.forEach(target => dealAllyDamage(target, enemy.dps * 1.8, source));
     } else {
@@ -10115,7 +10115,8 @@
     const turnDuration = TURTLE_SHIP_BOMBARDMENT.turnDuration / (ally.turtleShipStars >= 5 ? 2 : 1);
     ally.el?.style.setProperty('--turtle-turn-duration', `${turnDuration}ms`);
     ally.el?.classList.add('turtle-ship-bombarding', turnClass);
-    announce(`${ally.ship.name} · ${turnRight ? '우현' : '좌현'} 미사일 폭격`, 'friendly');
+    // 배가 오른쪽(시계 방향)으로 돌면 뱃머리가 오른쪽을 향하고 적을 보는 면은 좌현이다. 우현을 적에게 보이려면 왼쪽(반시계)으로 돈다.
+    announce(`${ally.ship.name} · ${turnRight ? '좌현' : '우현'} 미사일 폭격`, 'friendly');
     schedule(() => launchTurtleShipBombardment(ally), turnDuration);
     const barrageDuration = (TURTLE_SHIP_BOMBARDMENT.salvos - 1) * TURTLE_SHIP_BOMBARDMENT.interval;
     schedule(() => {
