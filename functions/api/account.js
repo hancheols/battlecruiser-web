@@ -64,6 +64,7 @@ export async function onRequestDelete({ request, env }) {
     'DELETE FROM season_rewards WHERE user_id = ?1',
     'DELETE FROM coupon_redemptions WHERE user_id = ?1',
     'DELETE FROM reports WHERE reporter_id = ?1',
+    "DELETE FROM chat_messages WHERE channel = 'w:' || (SELECT public_id FROM players WHERE user_id = ?1)",
     'DELETE FROM chat_messages WHERE user_id = ?1',
     'DELETE FROM chat_bans WHERE user_id = ?1',
     'DELETE FROM players WHERE user_id = ?1',

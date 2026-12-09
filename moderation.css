@@ -17,6 +17,7 @@
 .mod-also{display:flex;align-items:center;gap:7px;margin:10px 0 2px;font-size:12.5px;color:#cfe3f7}
 .mod-actions{display:flex;gap:8px;margin-top:12px}
 .mod-btn{flex:1;min-height:40px;padding:0 12px;border:1px solid #3d6a9a;border-radius:10px;background:#12263f;color:#e9f4ff;font-family:var(--font-body);font-size:14px;font-weight:600;cursor:pointer}
+.mod-btn.primary{border-color:#4f9ad6;background:linear-gradient(180deg,#2a6ea8,#174d7c);color:#fff}
 .mod-btn.danger{border-color:#c4554a;background:linear-gradient(180deg,#7a2620,#55160f);color:#ffe9e5}
 .mod-btn:disabled{opacity:.6;cursor:default}
 .mod-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}

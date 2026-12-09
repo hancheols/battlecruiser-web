@@ -41,6 +41,12 @@ export async function allow(env, bucket, limit, windowMs) {
   } catch (_) { return true; }
 }
 
+// 횟수 제한 확인도 D1 쓰기 1회다. 읽기처럼 자주 오는 요청은 every 번에 한 번만 세어(한도도 그만큼 줄여) 쓰기를 줄인다.
+export async function allowSampled(env, bucket, limit, windowMs, every) {
+  if (every > 1 && Math.random() >= 1 / every) return true;
+  return allow(env, bucket, Math.max(1, Math.ceil(limit / Math.max(1, every))), windowMs);
+}
+
 export const tooMany = () => json({ error: 'rate-limited' }, 429);
 
 // 접속자 식별(IP)을 해시로 바꿔 제한 칸의 이름으로 쓴다. 원문 IP 는 저장하지 않는다.

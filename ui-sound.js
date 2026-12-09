@@ -19,8 +19,13 @@
   const engageSound = window.createGameAudio('sound/engage.wav');
   engageSound.preload = 'auto';
   engageSound.volume = 0.38;
-  // 상점에 들어갈 때 외계 상인의 인사(웹 오디오로 직접 합성한 목소리, alien-voice.js). 두 가지 중 무작위.
-  const arkaGreetingSounds = ['greet', 'yes'].map(kind => window.createAlienVoice ? window.createAlienVoice(kind, 0.9) : { play() {}, set currentTime(_) {} });
+  // 상점에 들어갈 때 외계 상인(아르카)의 인사. 두 가지 중 무작위.
+  const arkaGreetingSounds = ['sound/arka_greet.ogg', 'sound/arka_yes.ogg'].map(src => {
+    const audio = window.createGameAudio(src);
+    audio.preload = 'auto';
+    audio.volume = 0.48;
+    return audio;
+  });
 
   const interactiveSelector = [
     'button',

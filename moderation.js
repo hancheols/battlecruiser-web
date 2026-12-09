@@ -78,14 +78,15 @@
   }
 
   // 채팅 메시지 메뉴: 메시지 신고, 보낸 함장 차단·풀기
-  function openMessage({ id, playerId, name, body }) {
+  function openMessage({ id, playerId, name, body, onWhisper }) {
     if (!canModerate('message', id)) return;
     const canBlock = canModerate('player', playerId), blocked = canBlock && isBlocked('player', playerId);
     sheet(`<header><small>CHAT · SAFETY</small><h3>${esc(blocked ? LABEL.player : name)}</h3><button type="button" class="mod-x" data-mod-close aria-label="닫기">×</button></header>
       ${blocked ? '' : `<p class="mod-target"><q>${esc(body)}</q></p>`}
-      <div class="mod-actions"><button type="button" class="mod-btn danger" data-mod-report>메시지 신고</button>${canBlock ? `<button type="button" class="mod-btn" data-mod-toggle>${blocked ? '차단 풀기' : '함장 차단'}</button>` : ''}</div>`,
+      <div class="mod-actions">${onWhisper && !blocked && playerId ? '<button type="button" class="mod-btn primary" data-mod-whisper>귀속말 보내기</button>' : ''}<button type="button" class="mod-btn danger" data-mod-report>메시지 신고</button>${canBlock ? `<button type="button" class="mod-btn" data-mod-toggle>${blocked ? '차단 풀기' : '함장 차단'}</button>` : ''}</div>`,
     (event, close) => {
-      if (event.target.closest('[data-mod-report]')) { close(); openReport({ type: 'message', id, name, text: body, blockAs: canBlock ? { type: 'player', id: playerId, name } : null }); }
+      if (event.target.closest('[data-mod-whisper]')) { close(); onWhisper?.(); }
+      else if (event.target.closest('[data-mod-report]')) { close(); openReport({ type: 'message', id, name, text: body, blockAs: canBlock ? { type: 'player', id: playerId, name } : null }); }
       else if (event.target.closest('[data-mod-toggle]')) { close(); if (blocked) unblock('player', playerId); else block('player', playerId, name); }
     });
   }
