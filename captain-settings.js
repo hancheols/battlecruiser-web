@@ -81,7 +81,7 @@
       }else if(view==='language'){
         content=`<div class="cs-langs" role="radiogroup" aria-label="${titles.language}">${[['ko','한국어','KOREAN','KO'],['en','English','ENGLISH','EN']].map(([code,label,subtitle,mark])=>`<label class="cs-lang"><input type="radio" name="captain-language" value="${code}" ${state.language===code?'checked':''}/><span class="cs-lang-mark">${mark}</span><span class="cs-lang-copy"><b>${label}</b><small>${subtitle}</small></span><span class="cs-check" aria-hidden="true"></span></label>`).join('')}</div><p class="captain-setting-note">${t('설정 메뉴 언어가 즉시 변경됩니다. 현재 게임 본문은 한국어로 제공됩니다.','The settings menu language changes immediately. Game content is currently available in Korean.')}</p>`;
       }else if(view==='coupon'){
-        content=`<div class="cs-ticket"><div class="cs-ticket-top"><i class="cs-row-icon">${icon('coupon')}</i><span><small>REWARD CODE</small><b>${t('보상 쿠폰','Reward coupon')}</b></span></div><p>${t('이벤트나 운영팀에서 받은 코드를 입력하세요.','Enter a code from an event or the operations team.')}</p><div class="cs-ticket-cut" aria-hidden="true"></div><label class="cs-field-label" for="captain-coupon-code">${t('쿠폰 코드','Coupon code')}</label><input id="captain-coupon-code" class="cs-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="${t('코드 입력','Enter code')}"/><button type="button" class="captain-save cs-redeem" data-coupon-redeem>${t('보상 받기','Redeem')}</button></div><ul class="cs-hints"><li>${t('코드마다 한 기기에서 한 번만 사용할 수 있습니다.','Each code can be used once per device.')}</li><li>${t('대소문자와 띄어쓰기는 구분하지 않습니다.','Letter case and spaces are ignored.')}</li><li>${t('받은 함선은 보유 함선 목록에 바로 들어갑니다.','Ships are added to your fleet roster right away.')}</li></ul>`;
+        content=`<div class="cs-ticket"><div class="cs-ticket-top"><i class="cs-row-icon">${icon('coupon')}</i><span><small>REWARD CODE</small><b>${t('보상 쿠폰','Reward coupon')}</b></span></div><p>${t('이벤트나 운영팀에서 받은 코드를 입력하세요.','Enter a code from an event or the operations team.')}</p><div class="cs-ticket-cut" aria-hidden="true"></div><label class="cs-field-label" for="captain-coupon-code">${t('쿠폰 코드','Coupon code')}</label><input id="captain-coupon-code" class="cs-code-input" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="32" placeholder="${t('코드 입력','Enter code')}"/><button type="button" class="captain-save cs-redeem" data-coupon-redeem>${t('보상 받기','Redeem')}</button></div><ul class="cs-hints"><li>${t('코드마다 한 계정에서 한 번만 사용할 수 있습니다.','Each code can be used once per account.')}</li><li>${t('대소문자와 띄어쓰기는 구분하지 않습니다.','Letter case and spaces are ignored.')}</li><li>${t('보상은 우편함으로 도착합니다. 우편함에서 수령하세요.','Rewards arrive in your mailbox. Collect them there.')}</li></ul>`;
       }else if(view==='blocked'){
         content=`<p class="captain-setting-note">${t('차단한 함장과 연합의 이름·공지는 내 화면에서 가려집니다. 차단을 풀면 다시 보입니다.','Names and notices of blocked captains and unions are hidden on your screen.')}</p>${window.Moderation?window.Moderation.listMarkup():''}`;
       }else if(view==='info'){
@@ -128,16 +128,26 @@
         const persisted=save({language:input.value});mount('language');host.querySelector('[name="captain-language"]:checked')?.focus();
         if(!persisted)status(t('이번 실행에만 적용되었습니다.','Applied for this session only.'));
       }));
-      host.querySelector('[data-coupon-redeem]')?.addEventListener('click',()=>{
-        const input=host.querySelector('#captain-coupon-code');
-        const result=window.redeemCoupon?.(input?.value);
-        if(!result){status(t('지금은 쿠폰을 사용할 수 없습니다.','Coupons are unavailable right now.'));return;}
-        if(result.ok){
-          if(input)input.value='';
-          const received=result.ships?t(' 함선 '+result.ships+'척을 받았습니다.',' Received '+result.ships+' ships.'):'';
-          status(t('쿠폰이 적용되었습니다.','Coupon redeemed.')+received);
-          window.notice?.(t('쿠폰 보상을 받았습니다.','Coupon reward received.'));
-        }else status({empty:t('코드를 입력해 주세요.','Please enter a code.'),invalid:t('올바르지 않은 코드입니다.','Invalid code.'),used:t('이미 사용한 코드입니다.','This code has already been used.')}[result.reason]||t('사용할 수 없는 코드입니다.','This code cannot be used.'));
+      // 쿠폰은 서버가 코드·기한·한도·계정당 1회를 확인한다. 보상은 우편함으로 도착한다.
+      host.querySelector('[data-coupon-redeem]')?.addEventListener('click',async event=>{
+        const button=event.currentTarget,input=host.querySelector('#captain-coupon-code'),code=String(input?.value||'').trim();
+        if(!code){status(t('코드를 입력해 주세요.','Please enter a code.'));return;}
+        if(!window.cloudSync?.api){status(t('서버에 연결할 수 없어 지금은 쿠폰을 사용할 수 없습니다.','Cannot reach the server, so coupons are unavailable right now.'));return;}
+        button.disabled=true;status(t('확인하는 중...','Checking...'));
+        try{
+          const response=await window.cloudSync.api('/coupon',{method:'POST',body:JSON.stringify({code})});
+          const data=await response.json().catch(()=>({}));
+          if(response.ok&&data.status==='ok'){
+            if(input)input.value='';
+            status(t('쿠폰이 적용되었습니다. 우편함에서 보급품을 받으세요.','Coupon redeemed. Collect the supplies from your mailbox.'));
+            window.notice?.(t('쿠폰 보상이 우편함에 도착했습니다.','Coupon reward sent to your mailbox.'));
+            window.cloudSync.checkGrants?.();
+          }else{
+            const known={invalid:t('올바르지 않은 코드입니다.','Invalid code.'),used:t('이미 사용한 코드입니다.','This code has already been used.'),expired:t('사용 기간이 지난 코드입니다.','This code has expired.'),'not-started':t('아직 사용할 수 없는 코드입니다.','This code is not active yet.'),exhausted:t('준비된 수량이 모두 소진된 코드입니다.','This code has run out.'),'google-required':t('구글 계정을 연동한 뒤 사용할 수 있는 코드입니다.','Link a Google account to use this code.'),'rate-limited':t('시도가 너무 많습니다. 잠시 뒤 다시 입력해 주세요.','Too many attempts. Please try again later.'),unavailable:t('지금은 쿠폰을 사용할 수 없습니다. 잠시 뒤 다시 시도해 주세요.','Coupons are unavailable right now. Please try again later.')};
+            status(known[data.error]||t('사용할 수 없는 코드입니다.','This code cannot be used.'));
+          }
+        }catch{status(t('서버에 연결하지 못했습니다. 잠시 뒤 다시 시도해 주세요.','Could not reach the server. Please try again later.'));}
+        finally{button.disabled=false;}
       });
       host.querySelector('[data-copy-account]')?.addEventListener('click',async()=>{
         const input=host.querySelector('#captain-account-id');
