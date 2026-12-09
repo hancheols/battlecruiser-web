@@ -84,7 +84,7 @@
   }
 
   // 서버의 저장 리비전이 이 기기가 알던 것과 다르면(다른 기기에서 저장했다는 뜻) 덮어쓰지 않고 멈춘 뒤 알린다.
-  // 지금은 게스트 한 기기뿐이라 거의 없는 경우이며, 구글 연동 단계에서 선택 창을 붙인다.
+  // 멈춘 동안에는 자동 저장도, 운영팀 우편 수령도 되지 않는다. cloud-conflict.js 가 이 알림을 받아 선택 창을 띄운다.
   function markConflict(server) {
     conflict = true;
     window.dispatchEvent(new CustomEvent('cloud-sync-conflict', { detail: { serverRevision: server?.revision ?? null, localRevision: meta.revision } }));
@@ -147,12 +147,86 @@
     } catch (error) {
       lastError = String(error?.message || error);
     }
+    startTimers();
+  }
+  let timersStarted = false;
+  function startTimers() {
+    if (timersStarted) return;
+    timersStarted = true;
     timer = setInterval(() => { push().then(() => checkGrants()); }, CHECK_EVERY);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') push(true);
       else checkGrants(GRANT_MIN_GAP);
     });
     window.addEventListener('pagehide', () => { push(true); });
+  }
+
+  // ── 저장 충돌 해결 ──────────────────────────────────────────────────────────
+  // 어느 쪽을 쓸지 고르면, 고르지 않은 쪽은 이 기기에 백업(starfleet-cloud-backup-*)으로 남긴다. 이 이름은 클라우드 백업 대상이 아니다.
+  const BACKUP_DEVICE = 'starfleet-cloud-backup-device-v1';
+  const BACKUP_SERVER = 'starfleet-cloud-backup-server-v1';
+  const parseValue = value => { try { return JSON.parse(value); } catch (_) { return null; } };
+  const numberOf = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  // 저장 데이터({키: 문자열})에서 사람이 알아볼 값만 뽑는다. 없는 값은 null.
+  function summarize(data) {
+    if (!data || typeof data !== 'object') return null;
+    const profile = parseValue(data['starfleet-commander-profile-v1']) || {};
+    const name = profile.lastName ? `${profile.character || ''} ${profile.lastName}`.trim() : null;
+    let gates = 0, hasGates = false;
+    for (const key of ['planet-campaign-v1', 'neptune-campaign-v1', 'magenta-campaign-v1', 'kepler-campaign-v1', 'tapao-campaign-v1']) {
+      const value = parseValue(data[key]);
+      if (value === null || value === undefined) continue;
+      hasGates = true;
+      gates += Array.isArray(value) ? value.length : typeof value === 'object' ? Object.values(value).reduce((sum, item) => sum + (Array.isArray(item) ? item.length : numberOf(item)), 0) : numberOf(value);
+    }
+    const tokens = parseValue(data['starfleet-lion-token-total-v1']);
+    const resources = parseValue(data['starfleet-game-resources-v1']) || {};
+    return {
+      name,
+      gates: hasGates ? gates : null,
+      tokens: tokens && tokens.earned !== undefined ? numberOf(tokens.earned) : null,
+      gold: resources.gold !== undefined ? numberOf(resources.gold) : null
+    };
+  }
+  async function conflictDetails() {
+    const device = summarize(snapshot());
+    try {
+      const response = await request('/save', { headers: authHeaders() });
+      if (!response.ok) return { status: 'error', httpStatus: response.status, device };
+      const server = await response.json();
+      return { status: 'ok', conflict, device, server: server.empty ? { empty: true } : { revision: server.revision, updatedAt: server.updatedAt || null, summary: summarize(server.data) } };
+    } catch (error) { return { status: 'error', error: String(error?.message || error), device }; }
+  }
+  const saveBackup = (key, data, revision) => { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), revision, data })); return true; } catch (_) { return false; } };
+  // choice: 'server' = 클라우드 저장을 이 기기로 불러온다(끝나면 화면을 새로 불러온다) / 'device' = 이 기기 저장으로 클라우드를 덮어쓴다.
+  async function resolveConflict(choice) {
+    if (!conflict) return { status: 'none' };
+    if (busy || (choice !== 'server' && choice !== 'device')) return { status: 'busy' };
+    busy = true;
+    let server;
+    try {
+      const response = await request('/save', { headers: authHeaders() });
+      if (!response.ok) throw new Error(`load ${response.status}`);
+      server = await response.json();
+      if (choice === 'server') {
+        if (server.empty) return { status: 'error', error: 'empty' };
+        if (!saveBackup(BACKUP_DEVICE, snapshot(), meta.revision)) return { status: 'error', error: 'backup-failed' };
+        const stale = [];
+        for (let index = 0; index < localStorage.length; index += 1) { const key = localStorage.key(index); if (key && BACKUP_KEY.test(key) && !SKIP_KEY.test(key)) stale.push(key); }
+        stale.forEach(key => localStorage.removeItem(key));
+        Object.entries(server.data || {}).forEach(([key, value]) => { if (BACKUP_KEY.test(key) && !SKIP_KEY.test(key)) localStorage.setItem(key, value); });
+      } else if (!server.empty && !saveBackup(BACKUP_SERVER, server.data, server.revision)) return { status: 'error', error: 'backup-failed' };
+      meta.revision = server.revision || 0;
+      writeMeta();
+      conflict = false;
+      lastPushed = choice === 'server' ? JSON.stringify(snapshot()) : null;
+    } catch (error) {
+      return { status: 'error', error: String(error?.message || error) };
+    } finally { busy = false; }
+    startTimers();
+    if (choice === 'device' && !(await push())) return { status: 'error', error: lastError || 'save-failed' };
+    checkGrants(0);
+    return choice === 'server' ? { status: 'loaded', reload: true } : { status: 'overwritten' };
   }
 
   // ── 구글 연동 ───────────────────────────────────────────────────────────────
@@ -247,6 +321,8 @@
     status: () => ({ guestId: meta.id || null, revision: meta.revision || 0, conflict, disabled, busy, lastError }),
     pushNow: () => push(),
     checkGrants: () => checkGrants(0),
+    conflictDetails,
+    resolveConflict,
     api: (path, options = {}) => request(path, { ...options, headers: authHeaders() }),   // 랭킹·아레나·연합(online.js)이 쓰는 인증 요청
     stop: () => { disabled = true; clearInterval(timer); }
   };
