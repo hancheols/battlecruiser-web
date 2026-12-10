@@ -3,6 +3,8 @@ html,body{overscroll-behavior:none}
 
 /* 게임 화면을 길게 눌러도 글자 선택이나 그림 끌기가 시작되지 않게 한다. 글자를 입력하는 칸은 그대로 둔다. */
 html,body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* 빠르게 두 번 누르면 화면이 확대되는 동작을 막는다. 스크롤과 두 손가락 확대는 그대로 둔다. 별도 touch-action 을 둔 요소는 그 값을 따른다. */
+html,body,*{touch-action:manipulation}
 img{-webkit-user-drag:none;-webkit-touch-callout:none}
 input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 
