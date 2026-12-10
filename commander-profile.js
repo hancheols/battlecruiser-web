@@ -131,7 +131,30 @@
 전문: game.timeswitch.co.kr/privacy.html , game.timeswitch.co.kr/terms.html
 문의·신고: hansryan19@gmail.com`});
   }
+  // 2026-12-10 추가 공고: 귀속말·채팅 보관 기간 7일(시행 2026-12-17). 시행일(2026년 12월 17일 0시 KST) 전까지 접속한 모든 이용자에게 한 번 보낸다.
+  const WHISPER_NOTICE_UNTIL=Date.UTC(2026,11,16,15);
+  function ensureWhisperNotice(){
+    if(Date.now()>=WHISPER_NOTICE_UNTIL)return;
+    const sent=window.deliverCaptainMail({id:'notice-whisper-20261217',title:'개인정보 처리방침·이용약관 추가 안내(귀속말·채팅 보관 기간)',sender:'TimesWitch 운영팀',body:`지휘관님, 다음 내용을 더하거나 바꿉니다. 시행일은 2026년 12월 17일입니다.
+
+■ 귀속말 시작
+12월 17일부터 다른 함장에게 1:1로 귀속말을 보낼 수 있습니다. 귀속말의 내용·보낸 시각·보낸 함장과 받는 함장의 이름은 보낸 사람과 받는 사람에게만 보이며, 보내려면 구글 계정 연동이 필요합니다. 채팅과 같은 금지 사항이 적용됩니다.
+
+■ 운영자의 열람
+운영자는 평소에 귀속말을 열람하지 않습니다. 이용자가 신고한 경우에 한해 신고된 귀속말을 확인하고, 위반하면 채팅 이용을 제한할 수 있습니다.
+
+■ 보관 기간 단축
+전체·연합 채팅과 귀속말은 보낸 날부터 7일이 지나면 자동으로 삭제됩니다(기존 30일). 신고한 메시지는 신고 기록에 남아 처리가 끝난 날부터 1년 동안 보관한 뒤 파기합니다.
+
+■ 동의하지 않으시면
+시행일 전에 설정에서 계정을 삭제하실 수 있습니다. 시행일 이후에도 계속 이용하시면 변경에 동의한 것으로 봅니다.
+
+전문: game.timeswitch.co.kr/privacy.html , game.timeswitch.co.kr/terms.html
+문의·신고: hansryan19@gmail.com`});
+    if(sent)window.notice?.('우편함에 약관 변경 추가 안내가 도착했습니다.');
+  }
   window.addEventListener('load',ensureOnlineNotice);
+  window.addEventListener('load',ensureWhisperNotice);
   // 이름 변경 비용: 처음 100 토륨, 바꿀 때마다 100 토륨씩 오른다. 첫 이름 정하기는 무료다.
   const RENAME_STEP=100;
   const renameCost=()=>(count(profile.renameCount)+1)*RENAME_STEP;

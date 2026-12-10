@@ -131,6 +131,7 @@
 
   // ── 채팅 창 ──
   function hintFor(name, ch) {
+    if (name === 'whisper' && ch.reason === 'not-open') return '귀속말은 12월 17일부터 이용할 수 있습니다.';
     if (name === 'whisper' && !whisperTo && ch.reason !== 'banned' && ch.reason !== 'link-required') return '대화에서 함장의 메시지를 눌러 [귀속말 보내기]를 고르면 받는 사람이 정해집니다.';
     if (name === 'union' && ch.reason === 'no-union') return '연합에 가입하면 연합원끼리 대화할 수 있습니다.';
     if (ch.reason === 'banned') return `채팅 이용이 제한되어 있습니다${ch.banUntil ? ` (${timeText(ch.banUntil)}까지)` : ''}.`;
@@ -259,6 +260,7 @@
   }
   function startWhisper(m) {
     if (!m?.playerId || m.mine) return;
+    if (channels.whisper.reason === 'not-open') { toast('귀속말은 12월 17일부터 이용할 수 있습니다.'); return; }
     whisperTo = { id: m.playerId, name: m.name };
     tab = 'whisper'; write({ tab });
     render(); refresh();

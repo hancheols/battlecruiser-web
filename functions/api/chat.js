@@ -8,6 +8,9 @@ import { ensurePlayer, touchPlayer, notReady, fail, isMissingTable, hasBannedWor
 
 export const CHAT = { maxLength: 80, minGapMs: 3000, perDay: 300, firstPage: 50, page: 100, keepMs: 7 * 86400000, recordKeepMs: 365 * 86400000 };
 const length = text => [...text].length;
+// 귀속말은 개인정보 처리방침·약관 개정 시행일(2026년 12월 17일 0시 KST)부터 연다. 시험에서는 env.WHISPER_OPEN_AT 으로 바꾼다.
+export const WHISPER_OPEN_AT = Date.UTC(2026, 11, 16, 15);
+const whisperOpen = env => Date.now() >= (env.WHISPER_OPEN_AT !== undefined ? Number(env.WHISPER_OPEN_AT) : WHISPER_OPEN_AT);
 
 async function channelFor(env, userId, wanted) {
   if (wanted === 'global') return { key: 'global', unionName: '' };
@@ -55,6 +58,7 @@ async function whisperRows(ctx, after) {
 async function readChannel(ctx, name, after) {
   const { env, user } = ctx;
   if (name === 'whisper') {
+    if (!whisperOpen(env)) return { channel: 'whisper', messages: [], canWrite: false, reason: 'not-open' };
     const rows = await whisperRows(ctx, after);
     let canWrite = true, reason = '';
     const ban = await ctx.ban();
@@ -120,6 +124,7 @@ export async function onRequestPost({ request, env }) {
     const player = await ensurePlayer(env, user.id);
     let channel, target = null;
     if (payload?.channel === 'whisper') {
+      if (!whisperOpen(env)) return fail('귀속말은 2026년 12월 17일부터 이용할 수 있습니다.', 403, 'not-open');
       target = await env.DB.prepare('SELECT public_id, name FROM players WHERE public_id = ?1').bind(String(payload?.to ?? '')).first();
       if (!target) return fail('받는 함장을 찾을 수 없습니다.', 404, 'no-player');
       if (target.public_id === player.public_id) return fail('나에게는 귀속말을 보낼 수 없습니다.', 400, 'self');
