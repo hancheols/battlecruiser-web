@@ -197,3 +197,18 @@
 .alien-shop-refresh:disabled{opacity:.45;cursor:default}
 /* 사자증표 50·100·200개: 선반 그림 한 장(배경 투명) */
 .alien-shop-good .alien-shop-good-art img.alien-shop-token-pile-art{width:auto;height:auto;max-width:132px;max-height:64px;object-fit:contain;filter:drop-shadow(0 3px 4px #000b) drop-shadow(0 0 4px #ffcb6044)}
+
+/* 작은 화면·큰 글자 대응(테스터 제보): 상품 칸이 내용만큼 늘어나게 해 '보유 수량'과 구매 버튼이 잘리지 않게 한다. */
+.alien-shop-grid{grid-auto-rows:max-content}
+.alien-shop-good h3{flex-wrap:wrap;white-space:normal;word-break:keep-all}
+.alien-shop-good-bottom:not(.membership-bottom),.alien-shop-featured-grid .alien-shop-good-bottom{flex-wrap:wrap}
+.alien-shop-good-bottom:not(.membership-bottom){padding-top:4px}
+.alien-shop-good-bottom button{min-height:34px;margin-left:auto;white-space:nowrap;font-size:11px;font-weight:900}
+.alien-shop-featured-grid .alien-shop-good-bottom button{min-height:34px}
+/* 화면 세로 비율에 맞춰 위쪽 상인 그림을 줄여 상품이 보이는 자리를 넓힌다. */
+.alien-shop-hero{height:clamp(112px,18dvh,191px)}
+.alien-shop-merchant{height:140%;width:auto;aspect-ratio:235/257;bottom:-32%}
+@media(max-height:860px){.alien-shop-merchant-sign{display:none}.alien-shop-hero-copy{padding-top:14px}.alien-shop-section-heading{padding-top:4px;padding-bottom:5px}.alien-shop-section-heading small{display:none}}
+/* 글자가 커도 위쪽 잔액 표시가 닫기 버튼을 밀어내지 않게 상점 이름부터 줄인다. */
+.alien-shop-brand{min-width:0;white-space:normal;line-height:1.35;letter-spacing:.04em}
+.membership-info{position:relative;z-index:1}

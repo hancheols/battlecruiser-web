@@ -3,6 +3,13 @@
   // 기본적으로 튜토리얼을 진행합니다. 개발 중 건너뛰려면 주소 뒤에 ?tutorial=0 을 붙이세요.
   if(new URLSearchParams(location.search).get('tutorial')==='0')return;
   const KEY='starfleet-farah-tutorial-v1',SHIPS={1:'아틀라스',2:'우라노스',3:'리틀보이',4:'스타 크루저'};
+  // 관문 보급 함선을 제자리에 배치하는 안내(획득 카드 → 함대관리 → 자리 → 함선). 편성 자리 번호: 0 중전함, 1 전투순양함, 2 구축함.
+  const PLACE={
+    atlas:{ship:'아틀라스',gate:1,slot:0,next:'branch'},
+    uranus:{ship:'우라노스',gate:2,slot:2,next:'home3'}
+  };
+  const placeStep=step=>{const match=/^(atlas|uranus)(Reveal|Intro|Nav|Slot|Ship)$/.exec(step||'');return match?{...PLACE[match[1]],key:match[1],phase:match[2]}:null;};
+  const placedAlready=spec=>(window.getFleetAssignments?.()||[]).some(item=>item?.name===spec.ship);
   const COLLAPSED_KEY='starfleet-farah-dialogue-collapsed-v1';
   const read=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch{return {};}};
   let state={grants:{},step:'',...read()};state.grants=state.grants||{};
@@ -64,7 +71,7 @@
     three:['스타 크루저 강화 · 3성','마지막이야! 2성 스타 크루저를 열고 1성 스타 크루저와 골조를 넣어 3성으로 올려 줘.']
   };
   // 하단 버튼을 눌러야 하는 단계: 함대관리·함교 메뉴, 출격, 전투 개시
-  const TOP_STEP=/^(fleetNav|home[1-5]|sortie[1-5]|prep[1-5]|combat[1-5])$/;
+  const TOP_STEP=/^(fleetNav|atlasNav|uranusNav|home[1-5]|sortie[1-5]|prep[1-5]|combat[1-5])$/;
   // 눌러야 할 버튼 위치 (깜빡이는 테두리로 강조)
   const pick=selector=>document.querySelector(selector);
   const targetElement=()=>{
@@ -72,6 +79,10 @@
     if(step==='fleetNav')return pick('.fixed-nav button[data-screen="collection"]');
     if(step==='chooseSlot')return pick('#collection [data-fleet-slot="1"]');
     if(step==='chooseShip')return pick('#collection .fleet-ship-choice[data-ship-name="스타 크루저"]');
+    const place=placeStep(step);
+    if(place?.phase==='Nav')return pick('.fixed-nav button[data-screen="collection"]');
+    if(place?.phase==='Slot')return pick(`#collection [data-fleet-slot="${place.slot}"]`);
+    if(place?.phase==='Ship')return pick(`#collection .fleet-ship-choice[data-ship-name="${place.ship}"]`);
     if(/^home[1-5]$/.test(step))return pick('.fixed-nav button[data-screen="home"]');
     if(/^sortie[1-5]$/.test(step))return pick('#home .deck-launch');
     if(/^prep[1-5]$/.test(step))return pick('#battle-start');
@@ -184,18 +195,27 @@
     profile:{mood:'confident',title:'새 함장과의 만남',body:'어? 새로 배치된 함장이야? 반가워! 나는 Farah 라고 해, 너는?'},
     intro:{mood:'confident',title:'첫 함선 · 스타 크루저',body:'너의 첫 함선이야, 멋진 녀석이지! 마침 화성에서 무슨일이 난 것 같던데, 가서 준비하자.',action:'좋아, 준비하자'},
     fleetNav:{mood:'focused',title:'함대관리로 이동',body:'아래 함대관리 버튼을 눌러 편성 화면으로 가자.'},
-    chooseSlot:{mood:'focused',title:'좌익 편성',body:'좌익 슬롯을 눌러 스타 크루저를 배치해 줘.'},
-    chooseShip:{mood:'focused',title:'스타 크루저 선택',body:'함선 목록에서 스타 크루저 카드를 선택해 좌익에 배치하자.'},
-    gate1Won:{mood:'confident',title:'첫 승리',body:'잘했어! 아틀라스도 1대 보급됐어. 먼저 함대관리로 돌아가자.',action:'함대관리로 이동'},
+    chooseSlot:{mood:'focused',title:'전투순양함 자리',body:'스타 크루저는 전투순양함이야. 왼쪽의 빛나는 자리가 전투순양함 자리야. 눌러 줘.'},
+    chooseShip:{mood:'focused',title:'스타 크루저 선택',body:'함선 목록에서 스타 크루저 카드를 선택해 전투순양함 자리에 배치하자.'},
+    atlasIntro:{mood:'confident',title:'두 번째 함선 · 아틀라스',body:'첫 승리, 잘했어! 아틀라스는 중전함이야. 중전함 자리에 배치해 두자.',action:'좋아, 배치하자'},
+    atlasNav:{mood:'focused',title:'함대관리로 이동',body:'아래 함대관리 버튼을 눌러 편성 화면으로 가자.'},
+    atlasSlot:{mood:'focused',title:'중전함 자리',body:'맨 위의 빛나는 자리가 중전함 자리야. 눌러 줘.'},
+    atlasShip:{mood:'focused',title:'아틀라스 선택',body:'함선 목록에서 아틀라스 카드를 선택해 중전함 자리에 배치하자.'},
+    uranusIntro:{mood:'confident',title:'세 번째 함선 · 우라노스',body:'2관문 완료! 우라노스는 구축함이야. 마지막 남은 구축함 자리에 배치하자.',action:'좋아, 배치하자'},
+    uranusNav:{mood:'focused',title:'함대관리로 이동',body:'아래 함대관리 버튼을 눌러 편성 화면으로 가자.'},
+    uranusSlot:{mood:'focused',title:'구축함 자리',body:'오른쪽의 빛나는 자리가 구축함 자리야. 눌러 줘.'},
+    uranusShip:{mood:'focused',title:'우라노스 선택',body:'함선 목록에서 우라노스 카드를 선택해 구축함 자리에 배치하자.'},
     branch:{mood:'confident',title:'튜토리얼을 더 진행할까?',body:'이제 직접 둘러봐도 되고, 내가 화성 5관문과 함선 강화까지 계속 안내해도 돼.',action:'튜토리얼 계속',secondary:'괜찮아'},
-    gate2Won:{mood:'confident',title:'2관문 완료',body:'우라노스가 합류했어. 함대관리에서 새 함선을 확인하고 다음 관문도 진행하자.',action:'함대관리로 이동'},
     gate3Won:{mood:'confident',title:'3관문 완료',body:'리틀보이를 받았어.',action:'다음'},
     gate3Frigate:{mood:'focused',title:'프리깃 함선',body:'프리깃 함선은 연구 개발이 우선 되어야 쓸 수 있어.',action:'다음'},
     gate3Bridge:{mood:'focused',title:'함교 이동',body:'일단, 함교로 이동하자.',action:'함교로 이동'},
     gate4Won:{mood:'confident',title:'4관문 완료',body:'스타 크루저를 한 대 더 받았어. 연습 재료도 챙겨 줄 테니 함대관리에서 3성까지 강화해 보자.',action:'함대관리로 이동'},
     enhance:{mood:'focused',title:ENHANCE_LINES.one[0],body:ENHANCE_LINES.one[1]},
-    final:{mood:'confident',title:'화성 기초 작전 완료',body:'수고했어, 여기 분위기가 살벌하네... 몸조심하고, 임무성공 축하 선물이 왔을거야, 메일 꼭 확인해봐. 나중에 보자고!',action:'고마워, Farah'}
+    final:{mood:'confident',title:'화성 기초 작전 완료'}
   };
+  // 마지막 인사는 한 마디씩 넘겨 가며 보여 준다.
+  const FINAL_LINES=['수고했어, 여기 분위기가 살벌하네....','몸조심하고, 임무성공 축하 선물이 왔을거야, 메일 꼭 확인해봐.','스타크루저 5성 달성하면 보너스 준다는 거 잊지말고 꼭 챙겨!','나중에 보자고!'];
+  const finalIndex=()=>Math.max(0,Math.min(FINAL_LINES.length-1,Number(state.finalIndex)||0));
   for(let gate=1;gate<=5;gate++){
     lines[`home${gate}`]={mood:'focused',title:`화성 ${gate}관문 준비`,body:'아래 함교 버튼을 눌러 돌아가자.'};
     lines[`sortie${gate}`]={mood:'focused',title:`화성 ${gate}관문 출격`,body:'함교의 전선 출격 버튼을 눌러 다음 관문으로 이동해 줘.'};
@@ -204,8 +224,10 @@
   }
   window.tutorialAllowsScreen=id=>{
     if(!active())return true;
-    if(/^prep[1-5]$|^combat[1-5]$|^gate[1-4]Won$|^gate3(Frigate|Bridge)$/.test(state.step))return id==='battle';
-    if(['chooseSlot','chooseShip','branch','enhance','starGuide','starResult','fleetTransit2','fleetTransit3'].includes(state.step))return id==='collection';
+    if(/^prep[1-5]$|^combat[1-5]$|^gate[34]Won$|^gate3(Frigate|Bridge)$/.test(state.step))return id==='battle';
+    const place=placeStep(state.step);
+    if(place)return ['Reveal','Intro'].includes(place.phase)?id==='battle'||id==='home':id==='collection';
+    if(['chooseSlot','chooseShip','branch','enhance','starGuide','starResult','fleetTransit3'].includes(state.step))return id==='collection';
     if(/^home[1-5]$/.test(state.step))return id==='home';
     if(/^sortie[1-5]$/.test(state.step))return id==='home'||id==='map'||id==='battle';
     if(state.step==='fleetNav')return id==='collection';
@@ -256,8 +278,11 @@
     if(!panel||!reveal)return;
     document.body.classList.toggle('farah-profile-active',state.step==='profile');
     document.body.classList.toggle('farah-enhancing',state.step==='enhance');
-    reveal.hidden=state.step!=='reveal';let line=tip?{mood:'focused',title:'함대 정보',body:tip.text}:lines[state.step];
+    const revealing=placeStep(state.step)?.phase==='Reveal';reveal.hidden=!(state.step==='reveal'||revealing);if(!reveal.hidden)paintReveal();let line=tip?{mood:'focused',title:'함대 정보',body:tip.text}:lines[state.step];
     if(!tip&&state.step==='enhance'){const text=ENHANCE_LINES[enhancePlan()?.stage]||ENHANCE_LINES.one;line={mood:'focused',title:text[0],body:text[1]};}
+    if(!tip&&state.step==='final')line={...line,body:FINAL_LINES[finalIndex()],action:finalIndex()<FINAL_LINES.length-1?'다음':'고마워, Farah'};
+    if(!tip&&state.step==='branch'&&placedAlready(PLACE.atlas))line={...line,body:'좋아, 중전함 자리까지 채웠어! 이제 직접 둘러봐도 되고, 내가 화성 5관문과 함선 강화까지 계속 안내해도 돼.'};
+    if(!tip&&state.step==='home3'&&placedAlready(PLACE.uranus))line={...line,title:'함대 세 자리 완성',body:'중전함·전투순양함·구축함 자리를 모두 채웠어! 아래 함교 버튼을 눌러 돌아가자.'};
     if(!tip&&state.step==='home5'&&state.enhancedThree)line={...line,body:'3성 완성! 광자포가 범위 공격으로 강해졌어. 아래 함교 버튼을 눌러 돌아가자.'};panel.hidden=!line;
     panel.classList.toggle('farah-collapsed',!!line&&dialogueCollapsed);
     // 눌러야 할 버튼이 화면 하단(함교·함대관리 메뉴, 출격·전투 버튼)에 있으면 패널을 상단으로 올려 버튼을 가리지 않게 합니다.
@@ -278,13 +303,25 @@
     panel.querySelector('[data-farah-body]').textContent=line.body;
     for(const [selector,label] of [['[data-farah-action]',line.action],['[data-farah-secondary]',line.secondary]]){const button=panel.querySelector(selector);button.hidden=!label;button.textContent=label||'';}
   };
-  const setStep=step=>{state.step=step;state.version=2;save();if(step==='enhance')grantEnhanceKit();paint();};
+  // 획득 카드: 스타 크루저와 같은 모양으로 보급 함선의 그림·이름·함종을 보여 준다.
+  const TYPE_NAMES={dreadnought:'중전함',battlecruiser:'전투순양함',destroyer:'구축함'};
+  const paintReveal=()=>{
+    const spec=placeStep(state.step),name=spec?.ship||STAR_CRUISER,ship=window.getFleetCatalog?.().find(item=>item.name===name);
+    const art=reveal.querySelector('img');if(ship?.image&&art.getAttribute('src')!==ship.image)art.src=ship.image;art.alt=name;
+    reveal.querySelector('small').textContent=spec?'NEW SHIP ACQUIRED':'FIRST FLEET ACQUIRED';
+    reveal.querySelector('h2').textContent=`${name} 획득`;
+    reveal.querySelector('p').textContent=spec?`${ship?.rarity||'R'}급 ${TYPE_NAMES[ship?.type]||'함선'} · 0성`:'첫 함선 · 0성';
+  };
+  const setStep=step=>{
+    // 이미 배치한 함선이면 배치 안내를 건너뛴다.
+    const spec=placeStep(step);if(spec&&['Nav','Slot','Ship'].includes(spec.phase)&&placedAlready(spec))step=spec.next;
+    state.step=step;state.version=2;save();if(step==='enhance')grantEnhanceKit();paint();};
   const finish=()=>{const reachedMarsFive=state.step==='final';setStep('complete');window.notice?.('파라의 튜토리얼을 마쳤습니다.');if(reachedMarsFive){window.show?.('home');window.dispatchEvent(new Event('farah-tutorial-completed'));}};
-  const grantGateShip=gate=>{
+  const grantGateShip=(gate,options)=>{
     const name=SHIPS[gate];if(!name||state.grants[gate])return true;
     if(window.isFrigateOwned?.(name)){state.grants[gate]=true;save();return true;}
     const before=Number(window.getFleetCatalog?.().find(ship=>ship.name===name)?.copies)||0;
-    window.acquireFleetShip?.(name);
+    window.acquireFleetShip?.(name,undefined,options);
     const after=Number(window.getFleetCatalog?.().find(ship=>ship.name===name)?.copies)||0;
     if(after<=before){window.notice?.(`${name} 보급을 저장하지 못했습니다.`);return false;}
     state.grants[gate]=true;save();return true;
@@ -299,14 +336,15 @@
   const openFleet=next=>{setStep(next);window.openFleetManagement?.();};
   const doAction=()=>{
     if(state.step==='intro')setStep('fleetNav');
-    else if(state.step==='gate1Won')openFleet('branch');
+    else if(placeStep(state.step)?.phase==='Intro'){window.show?.('home');setStep(state.step.replace('Intro','Nav'));}
     else if(state.step==='branch')setStep('home2');
-    else if(state.step==='gate2Won')openFleet('fleetTransit2');
     else if(state.step==='gate3Won')setStep('gate3Frigate');
     else if(state.step==='gate3Frigate')setStep('gate3Bridge');
     else if(state.step==='gate3Bridge'){setStep('home4');window.show?.('home');}
     else if(state.step==='gate4Won')openFleet(state.starGuideSeen?'enhance':'starGuide');
-    else if(state.step==='final')finish();
+    else if(state.step==='final'){
+      if(finalIndex()<FINAL_LINES.length-1){state.finalIndex=finalIndex()+1;save();paint();}else finish();
+    }
   };
   const allowClick=target=>{
     if(target.closest('.farah-tutorial,.farah-tutorial-chip,.farah-ship-reveal,.farah-star-guide'))return true;
@@ -319,6 +357,10 @@
     if(state.step==='fleetNav')return nav?.dataset.screen==='collection';
     if(state.step==='chooseSlot')return !!target.closest('#collection [data-fleet-slot="1"]');
     if(state.step==='chooseShip')return !!target.closest('#collection .fleet-ship-choice[data-ship-name="스타 크루저"]');
+    const place=placeStep(state.step);
+    if(place?.phase==='Nav')return nav?.dataset.screen==='collection';
+    if(place?.phase==='Slot')return !!target.closest(`#collection [data-fleet-slot="${place.slot}"]`);
+    if(place?.phase==='Ship')return !!target.closest(`#collection .fleet-ship-choice[data-ship-name="${place.ship}"]`);
     if(/^home[1-5]$/.test(state.step))return nav?.dataset.screen==='home';
     if(/^sortie[1-5]$/.test(state.step))return !!target.closest('#home .deck-launch');
     if(/^prep[1-5]$/.test(state.step))return !!target.closest('#battle-start');
@@ -330,23 +372,30 @@
   };
   document.addEventListener('click',event=>{if(!active()||allowClick(event.target))return;event.preventDefault();event.stopImmediatePropagation();window.notice?.('파라의 현재 안내 단계를 먼저 완료해 주세요.');},true);
   document.addEventListener('keydown',event=>{if(state.step==='profile'&&event.key==='Escape'){event.preventDefault();event.stopImmediatePropagation();}},true);
-  document.addEventListener('click',event=>{if(state.step==='chooseSlot'&&event.target.closest('#collection [data-fleet-slot="1"]'))setTimeout(()=>setStep('chooseShip'),0);});
+  document.addEventListener('click',event=>{
+    if(state.step==='chooseSlot'&&event.target.closest('#collection [data-fleet-slot="1"]'))setTimeout(()=>setStep('chooseShip'),0);
+    const place=placeStep(state.step);
+    if(place?.phase==='Slot'&&event.target.closest(`#collection [data-fleet-slot="${place.slot}"]`))setTimeout(()=>setStep(`${place.key}Ship`),0);
+  });
   window.addEventListener('game-screen-changed',event=>{
     const screen=event.detail?.screen;
-    if(state.step==='fleetNav'&&screen==='collection')setStep('chooseSlot');
-    else if(state.step==='fleetTransit2'&&screen==='collection')setStep('home3');
+    const place=placeStep(state.step);
+    if(place?.phase==='Nav'&&screen==='collection')setStep(`${place.key}Slot`);
+    else if(state.step==='fleetNav'&&screen==='collection')setStep('chooseSlot');
     else if(state.step==='fleetTransit3'&&screen==='collection')setStep('home4');
     else if(/^home[1-5]$/.test(state.step)&&screen==='home')setStep(state.step.replace('home','sortie'));
     else if(/^sortie[1-5]$/.test(state.step)&&screen==='battle')setStep(state.step.replace('sortie','prep'));
   });
+  window.addEventListener('fleet-slot-assigned',event=>{const place=placeStep(state.step);if(place?.phase==='Ship'&&event.detail?.slot===place.slot&&event.detail?.ship===place.ship)setStep(place.next);});
   window.addEventListener('fleet-slot-assigned',event=>{if(state.step==='chooseShip'&&event.detail?.slot===1&&event.detail?.ship==='스타 크루저')setStep(`home${Number(state.resumeGate)||1}`);});
   window.addEventListener('tutorial-battle-started',event=>{const gate=Number(event.detail?.operation?.gate);if(state.step===`prep${gate}`)setStep(`combat${gate}`);});
   window.addEventListener('campaign-gate-cleared',event=>{
     const {chapter,region,gate}=event.detail||{};
     if(chapter!==1||region!=='mars'||gate<1||gate>5||state.step!==`combat${gate}`)return;
-    if(gate<=4&&!grantGateShip(gate))return;
+    // 1·2관문 보급(아틀라스·우라노스)은 플레이어가 직접 배치한다.
+    if(gate<=4&&!grantGateShip(gate,gate<=2?{autoAssign:false}:undefined))return;
     if(gate===5)deliverFinalGift();
-    setTimeout(()=>setStep(gate===5?'final':`gate${gate}Won`),500);
+    setTimeout(()=>setStep(gate===5?'final':gate===1?'atlasReveal':gate===2?'uranusReveal':`gate${gate}Won`),500);
   });
   window.addEventListener('fleet-enhancement-completed',event=>{
     if(event.detail?.ship!==STAR_CRUISER)return;
@@ -368,12 +417,15 @@
     panel.querySelector('[data-farah-secondary]').onclick=skipRemainingTutorial;
     panel.querySelector('[data-farah-portrait-toggle]').onclick=()=>{dialogueCollapsed=true;try{localStorage.setItem(COLLAPSED_KEY,'true');}catch{}paint();};
     chip.onclick=()=>{dialogueCollapsed=false;try{localStorage.setItem(COLLAPSED_KEY,'false');}catch{}paint();};
-    reveal.querySelector('[data-farah-reveal-continue]').onclick=()=>setStep('intro');
-    const image=window.getFleetCatalog?.().find(ship=>ship.name==='스타 크루저')?.image;if(image)reveal.querySelector('img').src=image;
+    reveal.querySelector('[data-farah-reveal-continue]').onclick=()=>{const spec=placeStep(state.step);setStep(spec?`${spec.key}Intro`:'intro');};
     if(!state.step){state.step=profileReady()?'reveal':'profile';state.version=2;}
     if(/^prep[1-5]$|^combat[1-5]$/.test(state.step))state.step=`sortie${Number(state.step.match(/[1-5]/)?.[0])||1}`;
-    if(state.step==='gate1Won')state.step='branch';
-    if(state.step==='gate2Won')state.step='fleetTransit2';
+    // 예전 저장 단계(1·2관문 직후)는 배치 안내로 잇는다.
+    if(state.step==='gate1Won')state.step=placedAlready(PLACE.atlas)?'branch':'atlasReveal';
+    if(state.step==='gate2Won'||state.step==='fleetTransit2')state.step=placedAlready(PLACE.uranus)?'home3':'uranusReveal';
+    const resume=placeStep(state.step);
+    if(resume&&resume.phase!=='Reveal'&&placedAlready(resume))state.step=resume.next;
+    else if(resume?.phase==='Ship'&&document.querySelector('#collection .formation-panel')?.hidden)state.step=`${resume.key}Slot`;
     if(state.step==='gate3Won')state.step='fleetTransit3';
     if(state.step==='gate4Won')state.step=state.starGuideSeen?'enhance':'starGuide';
     if(state.step==='enhance'&&!state.starGuideSeen&&!state.enhancedThree)state.step='starGuide';
@@ -383,6 +435,6 @@
     if(state.step==='profile'&&profileReady())state.step='reveal';
     save();if(state.step==='enhance')grantEnhanceKit();paint();
     if(state.step==='complete'&&state.grants[1]&&(!state.grants[2]||!state.grants[3]))skipRemainingTutorial();
-    if(['chooseSlot','branch','enhance','starGuide','starResult','fleetTransit2','fleetTransit3'].includes(state.step))setTimeout(()=>window.openFleetManagement?.(),80);
+    if(['chooseSlot','atlasSlot','uranusSlot','branch','enhance','starGuide','starResult','fleetTransit3'].includes(state.step))setTimeout(()=>window.openFleetManagement?.(),80);
   });
 })();

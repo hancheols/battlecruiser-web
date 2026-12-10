@@ -1,0 +1,5 @@
+/* 함대 안내(돌파·SSR): 파라/EVA-9 안내 창 모양을 그대로 쓰고, 눌러야 할 곳이 아래쪽이면 위로 올린다. */
+.fleet-guide.guide-top{top:max(64px,calc(env(safe-area-inset-top,0px) + 64px));bottom:auto;align-items:start}
+.fleet-guide.guide-top.farah-tutorial .farah-dialogue:before{bottom:auto;top:28px}
+.farah-tutorial.fleet-guide{z-index:2147483200}
+.fleet-guide [data-guide-action]:empty,.fleet-guide button[hidden]{display:none!important}

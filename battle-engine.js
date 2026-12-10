@@ -42,13 +42,13 @@
     const rarity = ship.rarity || 'R';
     return 1 + stars * (ENHANCEMENT_RATE[rarity] || .2) + (ship.baseRarity && rarity !== ship.baseRarity ? breakthroughBonus(ship.baseRarity, rarity) : 0);
   }
-  // 돌파 가산분(도감·아레나와 같은 규칙): SR 5성(+100%) → SSR 0성 +140%, 원래 R → SR은 +50%.
+  // 돌파 가산분(도감·아레나와 같은 규칙): SR 5성(+100%) → SSR 0성 +140%, 원래 R → SR은 R 3성(+60%) → +80%.
   function breakthroughBonus(baseRarity, rarity) {
     const order = ['R', 'SR', 'SSR', 'L'];
-    if (!baseRarity || baseRarity === 'R') return .5;
+    if (!baseRarity) return .5;
     const from = order.indexOf(baseRarity), to = order.indexOf(rarity);
     if (from < 0 || to <= from) return 0;
-    let multiplier = 1 + 5 * (ENHANCEMENT_RATE[baseRarity] || .2);
+    let multiplier = 1 + (baseRarity === 'R' ? 3 : 5) * (ENHANCEMENT_RATE[baseRarity] || .2);
     for (let index = from + 1; index <= to; index += 1) {
       multiplier += ENHANCEMENT_RATE[order[index]] || .2;
       if (index < to) multiplier += 5 * (ENHANCEMENT_RATE[order[index]] || .2);

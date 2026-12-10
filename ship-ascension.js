@@ -39,7 +39,7 @@
         <strong class="ascend-title">${breakthrough?`${rarity}급 돌파!`:`★${toStars} 강화 성공`}</strong>
         <b class="ascend-name">${options.name}</b>
         <div class="ascend-stats">${breakthrough
-          ?'<span class="ascend-bonus">돌파 보너스 <em>모든 능력치 +50%</em></span>'
+          ?`<span class="ascend-bonus">돌파 보너스 <em>모든 능력치 +${Number(options.bonus)||0}%</em></span>`
           :stats.map((stat,index)=>`<span><small>${stat.label}</small><b data-from="${stat.from}" data-to="${stat.to}">${fmt(stat.from)}</b><em>▲ ${fmt(stat.to-stat.from)}</em></span>`).join('')}</div>
         <small class="ascend-hint">화면을 누르면 닫힙니다</small>
       </div>`;

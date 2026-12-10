@@ -2,7 +2,7 @@
   'use strict';
   // 튜토리얼·안내가 "지금 눌러야 할 곳"을 알려 주면, 그 옆에 통통 튀는 화살표를 띄운다.
   // 사용법: window.TutorialArrow.point('eva', element)  /  안내가 없으면 null 을 넘긴다.
-  const ORDER=['farah','eva','luca'];
+  const ORDER=['farah','eva','luca','guide'];
   const PANELS='.farah-tutorial,.eva9-tutorial,.luca-tutorial';
   const DIALOGUES='.farah-dialogue,.eva9-dialogue,.luca-dialogue';
   const targets={};
