@@ -1,0 +1,18 @@
+/* 함교 메뉴: 상점·이벤트 한글 표기, 아레나 버튼(이벤트 아래). 글꼴은 game-fonts.css 변수만 쓴다. */
+#command-deck button.deck-shortcut.store>.deck-shop-label,
+#command-deck button.deck-shortcut.events>span{font-family:var(--font-display)!important;font-weight:400!important;letter-spacing:.08em!important;text-indent:.08em}
+#command-deck button.deck-shortcut.events.arena-menu>span::before,
+#command-deck button.deck-shortcut.events.arena-menu>span::after{content:none!important}
+#command-deck button.deck-shortcut.events.arena-menu>i>.deck-event-active-icon{filter:drop-shadow(0 2px 5px #0009) drop-shadow(0 0 8px #ffb45acc)!important;animation:none!important}
+#command-deck button.deck-shortcut.events.arena-menu,
+#command-deck button.deck-shortcut.events.arena-menu:hover,
+#command-deck button.deck-shortcut.events.arena-menu:focus,
+#command-deck button.deck-shortcut.events.arena-menu:focus-visible,
+#command-deck button.deck-shortcut.events.arena-menu:active{top:calc(415px - 8vh)!important;--shortcut-color:#ffb45a}
+@media (max-width:480px){
+  #command-deck button.deck-shortcut.events.arena-menu,
+  #command-deck button.deck-shortcut.events.arena-menu:hover,
+  #command-deck button.deck-shortcut.events.arena-menu:focus,
+  #command-deck button.deck-shortcut.events.arena-menu:focus-visible,
+  #command-deck button.deck-shortcut.events.arena-menu:active{top:calc(356 * var(--bridge-u))!important;left:calc(-3 * var(--bridge-u))!important;width:calc(81 * var(--bridge-u))!important;height:calc(85 * var(--bridge-u))!important}
+}

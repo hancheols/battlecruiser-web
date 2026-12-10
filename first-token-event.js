@@ -36,13 +36,12 @@
   const eventCatalog = [
     { id: 'first-token', title: '생애 첫 증표', summary: '첫 증표 특별 보급', image: eventImage, isActive: () => true },
     ...tokenPackDefs.map(pack => ({ id: pack.id, title: pack.title, summary: pack.summary, image: eventImage, isActive: pack.requires })),
-    { id: 'precision-pack', title: '확신의 L급!!', summary: '정밀탐색드론 50 · 24시간 50% 할인', image: 'icons/precision-scout-drone.webp', isActive: precisionPackActive },
-    { id: 'arena', title: 'Arena', summary: 'AI 대전 · 함대 리그', image: 'icons/arena-button.png', isActive: () => true }
+    { id: 'precision-pack', title: '확신의 L급!!', summary: '정밀탐색드론 50 · 24시간 50% 할인', image: 'icons/precision-scout-drone.webp', isActive: precisionPackActive }
   ];
 
   window.addEventListener('DOMContentLoaded', () => {
     const deck = document.getElementById('command-deck');
-    const toggle = deck?.querySelector('.deck-shortcut.events');
+    const toggle = deck?.querySelector('.deck-shortcut.events:not(.arena-menu)');
     if (!deck || !toggle) return;
     toggle.removeAttribute('onclick');
     toggle.type = 'button';
