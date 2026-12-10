@@ -686,7 +686,7 @@ function initializeFleetFormation(){
   };
   const retainedSkillStars=(ship,stars,rarity)=>{
     const rarityOrder=['R','SR','SSR','L'];
-    if(ship?.baseRarity&&rarityOrder.indexOf(rarity)>rarityOrder.indexOf(ship.baseRarity))return Math.max(stars,5);
+    if(ship?.baseRarity&&rarityOrder.indexOf(rarity)>rarityOrder.indexOf(ship.baseRarity))return ship.baseRarity==='R'?3:Math.max(stars,5); // 원래 R급은 돌파해도 최종기술(5성)이 없다
     if(ship?.type==='dreadnought'&&ship.name==='탱크'&&rarity==='L')return Math.max(stars,5);
     if(ship?.type==='dreadnought'&&ship.name==='네메시스'&&(rarity==='SSR'||rarity==='L'))return Math.max(stars,5);
     if(ship?.type==='battlecruiser'&&ship.name==='퓨리'&&rarity!==ship.baseRarity)return Math.max(stars,5);

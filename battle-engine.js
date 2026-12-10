@@ -1935,7 +1935,8 @@
     };
     if (ship.baseRarity && ship.rarity !== ship.baseRarity) {
       Object.keys(ally).filter(key => key.endsWith('Stars') && typeof ally[key] === 'number')
-        .forEach(key => { ally[key] = Math.max(ally[key], 5); });
+        // 원래 R급은 돌파해도 최종기술(5성)이 없어 보조기술(3성)까지만 유지한다.
+        .forEach(key => { ally[key] = ship.baseRarity === 'R' ? 3 : Math.max(ally[key], 5); });
     }
     const element = document.createElement('div');
     element.className = `ally-unit ally-${['front', 'left', 'right', 'rear'][index]}${ship.type === 'battlecruiser' ? ' battlecruiser-unit' : ''}${isAssaultTurtle ? ' assault-turtle-unit' : ''}${isTurtleShip ? ' turtle-ship-unit' : ''}${isAtlas ? ' atlas-unit' : ''}${isIowa ? ' iowa-unit' : ''}${isHyperion ? ' hyperion-unit' : ''}${isLionheart ? ' lionheart-unit' : ''}${isApocalypse ? ' apocalypse-unit' : ''}${isNemesis ? ' nemesis-unit' : ''}${isAegis ? ' aegis-unit' : ''}${isColossus ? ' colossus-unit' : ''}${isBastion ? ' bastion-unit' : ''}${isHammer ? ' hammer-unit' : ''}${isNimitz ? ' nimitz-unit' : ''}${isAngela ? ' angela-unit' : ''}${isTank ? ' tank-unit' : ''}${isDozer ? ' dozer-unit' : ''}${isCarrier ? ' carrier-unit' : ''}${isDreadTurtle ? ' dread-turtle-unit' : ''}${isSuPanokseon ? ' supanokseon-unit' : ''}${isKddx ? ' kddx-unit' : ''}${isPegasus ? ' pegasus-unit' : ''}${isPlanetDestroyer ? ' planet-destroyer-unit' : ''}${isPandora ? ' pandora-unit' : ''}${isVaryag ? ' varyag-unit' : ''}${isGaruda ? ' garuda-unit' : ''}${isFury ? ' fury-unit' : ''}${isBrownBess ? ' brown-bess-unit' : ''}${isYamato ? ' yamato-unit' : ''}${isOmega ? ' omega-unit' : ''}${isDeimos ? ' deimos-unit' : ''}${isUranus ? ' uranus-unit' : ''}${isSpear ? ' spear-unit' : ''}${isBlade ? ' blade-unit' : ''}${isIronFist ? ' ironfist-unit' : ''}`;
