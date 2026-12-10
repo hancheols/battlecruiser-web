@@ -151,3 +151,9 @@
 
 /* 대전 기록의 티켓 수량: 누르면 상점 보급품 탭으로 이동 */
 .arena-ticket-link{padding:0;border:0;background:none;color:inherit;font:inherit;text-decoration:underline dotted;cursor:pointer}
+
+/* 전장 효과 안내와 해당 함선 표시 */
+.arena-front{margin:0 0 10px;text-align:center;font:600 12px/1.5 var(--font-body);color:#cfe4f5}
+.arena-front b{margin-right:4px;color:#ffd978;font-family:var(--font-display)}
+.arena-front small{display:block;font-size:11px;color:#8ba7bd}
+.arena-ship .arena-front-tag{display:block;font:700 10px/1.4 var(--font-body);font-style:normal;color:#ffd978}

@@ -139,8 +139,47 @@
     const dev=development(ship,research),stars=ship.enhancementStars??ship.stars??0;
     return {...clone(ship),enhancementStars:stars,hp:Math.max(1,Math.round(base.hp||1000)),dps:Math.max(0,base.dps||0)*(1+dev.damage),skillStars:base.skillStars||stars,factor:base.factor||1,dev};
   }
-  function simulate(attack,defense,seed){
-    const rng=random(seed),teams=[attack,defense].map((deck,side)=>deck.slice(0,3).map((s,slot)=>({...clone(s),side,slot,maxHp:s.hp,hp:s.hp,shield:0,shieldUntil:0,fighterGuard:Math.max(0,300*(s.name==='우주항모'?6:s.name==='니미츠'?5:s.name==='콜로서스'?4:s.name==='배스천'?3:s.name==='해머'?2:0)*(Number(s.dev?.carrierHull)||0)),stun:0,energy:0,next:slot*.16,core:(7+slot)*(1-(Number(s.unionEnergy)||0)),nextSupport:10}))),events=[],frames=[];
+  // ── 아레나 전장(두 달마다 교체) ──
+  // 홀수 달(1·3·5·7·9·11월)의 첫 수요일 0시(KST)에 다음 전장이 시작한다. 해당 무기를 쓰는 주력함은 데미지 +8%(무기가 여럿 맞아도 한 번만),
+  // 유틀란트는 중전함, 한산대첩은 거북선·판옥선의 내구 +5%. 아레나 대전에만 적용하고 토륨광산 전투에는 넣지 않는다.
+  const FRONT_DAMAGE=.08,FRONT_HULL=.05;
+  const WEAPON_NAMES={cannon:'함포',missile:'미사일',laser:'레이저포',piercing:'관통레이저',carrier:'함재기',electric:'전기'};
+  const FRONTS=[
+    {name:'포클랜드 해전',months:'1·2월',weapons:['missile','laser']},
+    {name:'유틀란트 해전',months:'3·4월',weapons:['cannon','piercing'],hull:'dreadnought'},
+    {name:'미드웨이 해전',months:'5·6월',weapons:['carrier','electric']},
+    {name:'한산대첩',months:'7·8월',weapons:['cannon','missile'],hull:'turtle'},
+    {name:'레이테만 해전',months:'9·10월',weapons:['carrier','laser']},
+    {name:'과달카날 해전',months:'11·12월',weapons:['piercing','electric']}
+  ];
+  const HULL_LABELS={dreadnought:'중전함',turtle:'거북선·판옥선'};
+  const firstWednesdayOf=(year,month)=>{const first=Math.floor(Date.UTC(year,month,1)/DAY);return first+(3-new Date(first*DAY).getUTCDay()+7)%7;};
+  function frontIndex(today){
+    const date=new Date(today*DAY);let month=date.getUTCMonth();
+    if(today<firstWednesdayOf(date.getUTCFullYear(),month))month=(month+11)%12;
+    return Math.floor(month/2);
+  }
+  // 지금 전장: 번호, 이름, 효과 설명, 다음 전장까지 남은 날.
+  function front(now=Date.now()){
+    const today=day(now),index=frontIndex(today),info=FRONTS[index];
+    let year=new Date(today*DAY).getUTCFullYear(),next=firstWednesdayOf(year,(index*2+2)%12);
+    while(next<=today)next=firstWednesdayOf(++year,(index*2+2)%12);
+    return {index,name:info.name,months:info.months,effect:frontEffect(index),daysLeft:next-today};
+  }
+  function frontEffect(index){
+    const info=FRONTS[index];if(!info)return '';
+    const damage=`${info.weapons.map(key=>WEAPON_NAMES[key]).join('·')} 무기 데미지 +${Math.round(FRONT_DAMAGE*100)}%`;
+    return info.hull?`${damage}, ${HULL_LABELS[info.hull]} 내구 +${Math.round(FRONT_HULL*100)}%`:damage;
+  }
+  function frontBuff(ship,index){
+    const info=FRONTS[index];if(!info||!ship||ship.type==='frigate')return {damage:0,hull:0};
+    const damage=ship.profile?.[1]&&weaponFields(ship).some(field=>info.weapons.includes(field))?FRONT_DAMAGE:0;
+    const hull=(info.hull==='dreadnought'&&ship.type==='dreadnought')||(info.hull==='turtle'&&/거북선|판옥선/.test(ship.name||''))?FRONT_HULL:0;
+    return {damage,hull};
+  }
+  function simulate(attack,defense,seed,battlefront){
+    const fielded=s=>{const buff=frontBuff(s,battlefront);return {...clone(s),dps:s.dps*(1+buff.damage),hp:s.hp*(1+buff.hull)};};
+    const rng=random(seed),teams=[attack,defense].map((deck,side)=>deck.slice(0,3).map(fielded).map((s,slot)=>({...s,side,slot,maxHp:s.hp,hp:s.hp,shield:0,shieldUntil:0,fighterGuard:Math.max(0,300*(s.name==='우주항모'?6:s.name==='니미츠'?5:s.name==='콜로서스'?4:s.name==='배스천'?3:s.name==='해머'?2:0)*(Number(s.dev?.carrierHull)||0)),stun:0,energy:0,next:slot*.16,core:(7+slot)*(1-(Number(s.unionEnergy)||0)),nextSupport:10}))),events=[],frames=[];
     const frigates=[attack[3],defense[3]],frigateResearch=frigates.map(f=>f?frigateBonus(f,{frigateTree:f.dev.frigate}):{timeReduction:0}),supportAt=frigateResearch.map(bonus=>10*(1-bonus.timeReduction)),fatManCharges=[0,0];
     const alive=side=>teams[side].filter(u=>u.hp>0);
     const target=side=>{const a=alive(side);return a.find(u=>u.slot===0)&&rng()<.7?a.find(u=>u.slot===0):a[Math.floor(rng()*a.length)];};
@@ -181,5 +220,5 @@
     frames.push({time,teams:teams.map(team=>team.map(u=>({hp:u.hp,maxHp:u.maxHp,shield:u.shield,energy:u.energy})))});
     return {win,time,frames,events,seed};
   }
-  return {GHOST_STEPS,GHOST_DEV_MAX,GHOST_SCORE_GAP,ghostPlan,ghostScore,typeBonus,TIERS,TIER_STARTS,indexForScore,GROUPS,DAY,OFFSET,day,isWednesday,standings,rewards,seasonRewards,delta,random,chooseOpponent,weaponFields,weaponLevels,weaponBonus,frigateBonus,development,stats,simulate,clone};
+  return {GHOST_STEPS,GHOST_DEV_MAX,GHOST_SCORE_GAP,ghostPlan,ghostScore,typeBonus,TIERS,TIER_STARTS,indexForScore,GROUPS,DAY,OFFSET,day,isWednesday,standings,rewards,seasonRewards,delta,random,chooseOpponent,FRONTS,frontIndex,front,frontEffect,frontBuff,weaponFields,weaponLevels,weaponBonus,frigateBonus,development,stats,simulate,clone};
 });

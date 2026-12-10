@@ -1,10 +1,9 @@
-// 시즌: 28일 단위, 수요일 0시(KST)에 바뀐다. 첫 시즌은 서버를 켠 뒤 처음 오는 수요일에 시작한다.
+// 시즌: 매월 첫 번째 수요일 0시(KST)에 바뀐다. 첫 시즌은 서버를 켠 뒤 처음 오는 수요일에 시작한다.
 // 랭킹·연합 시즌 보상은 구글 연동 계정만 받는다(게스트 계정을 여러 개 만들어 보상을 받는 것을 막는다).
 // 예약 작업이 없어서, 시즌이 끝난 뒤 처음 온 요청이 순위를 찍고 아레나 점수를 조정한다. 보상은 각자 다음 접속 때 우편으로 받는다.
 import { createGrant } from './grants.js';
 import { day, isWednesday, seasonRewards, tierIndex, tierMinScore, TIERS } from './arena-rules.js';
 
-export const SEASON_DAYS = 28;
 export const ACTIVE_DAYS = 14;        // 연합 순위에 넣는 연합원: 최근 14일 안에 접속
 const ARENA_RESET_RATE = .3;          // 시즌이 바뀌면 아레나 점수를 30% 로
 const ARENA_REWARD_MIN_TIER = 14;     // 다이아몬드 5 이상만 시즌 보상
@@ -41,11 +40,31 @@ function firstWednesday(today) {
   return value;
 }
 
+// 어떤 달(UTC 기준 연·월, 날짜 번호는 KST)의 첫 번째 수요일.
+const monthReset = (year, month) => firstWednesday(Math.floor(Date.UTC(year, month, 1) / 86400000));
+// start 다음에 처음 오는 '매월 첫 수요일'(다음 달 것).
+export function seasonEnd(start) {
+  const date = new Date(start * 86400000);
+  return monthReset(date.getUTCFullYear(), date.getUTCMonth() + 1);
+}
+// start 바로 앞의 '매월 첫 수요일'.
+export function previousReset(start) {
+  const date = new Date(start * 86400000);
+  const own = monthReset(date.getUTCFullYear(), date.getUTCMonth());
+  return own < start ? own : monthReset(date.getUTCFullYear(), date.getUTCMonth() - 1);
+}
+
 export async function currentSeason(env, now = Date.now()) {
   const row = await env.DB.prepare('SELECT number, start_day, end_day FROM season_state WHERE id = 1').bind().first();
-  if (row) return row;
+  if (row) {
+    // 28일 단위로 만들어진 시즌은 끝나는 날을 다음 달 첫 수요일로 옮긴다.
+    const end = seasonEnd(row.start_day);
+    if (row.end_day !== row.start_day + 28 || row.end_day === end) return row;
+    await env.DB.prepare('UPDATE season_state SET end_day = ?1 WHERE id = 1 AND number = ?2').bind(end, row.number).run();
+    return { ...row, end_day: end };
+  }
   const start = firstWednesday(day(now));
-  await env.DB.prepare('INSERT INTO season_state (id, number, start_day, end_day) VALUES (1, 1, ?1, ?2) ON CONFLICT(id) DO NOTHING').bind(start, start + SEASON_DAYS).run();
+  await env.DB.prepare('INSERT INTO season_state (id, number, start_day, end_day) VALUES (1, 1, ?1, ?2) ON CONFLICT(id) DO NOTHING').bind(start, seasonEnd(start)).run();
   return env.DB.prepare('SELECT number, start_day, end_day FROM season_state WHERE id = 1').bind().first();
 }
 
@@ -56,8 +75,9 @@ export function seasonView(season, now = Date.now()) {
 
 // 어떤 주(그 주가 끝나는 수요일 날짜)가 속한 시즌 번호. 시즌이 끝나는 수요일은 끝나는 시즌에 속한다. 첫 시즌 전이면 0.
 export function seasonOfWeek(season, weekEndDay) {
-  if (weekEndDay > season.start_day) return season.number;
-  return Math.max(0, season.number - Math.ceil((season.start_day - weekEndDay + 1) / SEASON_DAYS));
+  let number = season.number, start = season.start_day;
+  while (number > 0 && weekEndDay <= start) { number -= 1; start = previousReset(start); }
+  return number;
 }
 
 // 시즌이 끝났으면 한 번에(트랜잭션으로) 처리한다: 보상 자격 기록 → 아레나 점수·전적 조정 → 다음 시즌.
@@ -87,7 +107,7 @@ export async function rollSeason(env, now = Date.now()) {
     ).bind(season.number, activeSince, lastRank(RANK_REWARDS.alliance)),
     env.DB.prepare(`INSERT OR IGNORE INTO season_rewards (season, user_id, category, rank, value) SELECT ?1, user_id, 'arena', 0, score FROM arena_players WHERE defense_power > 0 AND score >= ?2 AND ${open}`).bind(season.number, tierMinScore(ARENA_REWARD_MIN_TIER)),
     env.DB.prepare(`UPDATE arena_players SET score = CAST(score * ?2 AS INTEGER), wins = 0, losses = 0, draws = 0 WHERE ${open}`).bind(season.number, ARENA_RESET_RATE),
-    env.DB.prepare('UPDATE season_state SET number = number + 1, start_day = end_day, end_day = end_day + ?2 WHERE id = 1 AND number = ?1').bind(season.number, SEASON_DAYS)
+    env.DB.prepare('UPDATE season_state SET number = number + 1, start_day = end_day, end_day = ?2 WHERE id = 1 AND number = ?1').bind(season.number, seasonEnd(season.end_day))
   ]);
   return currentSeason(env, now);
 }
