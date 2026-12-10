@@ -59,6 +59,24 @@
       return {id:'bot-'+i,name:names[i%names.length]+(i>=16?' '+(Math.floor(i/16)+1):''),score,bot:true,tokens:12+Math.floor(score/35)+(i*13)%23,deck:snapshot(ships,dev)};
     });
   }
+  // 유령함대: 점수가 속한 등급의 수준(arena-core 의 ghostPlan)에 맞춰 만든다. 전투력은 기준 덱 두 단계 사이를 로그로 보간하고, 공격력만 조정해 맞춘다.
+  const GHOST_NAMES={Iron:'아이언 호위대',Bronze:'브론즈 순찰대',Silver:'실버 정찰단',Gold:'골드 돌격대',Diamond:'다이아 선봉대',Platinum:'플래티넘 근위대'};
+  function makeGhost(score,seed){
+    const catalog=(window.getFleetCatalog?.()||[]).filter(s=>!s.isFrame),main=catalog.filter(s=>s.type!=='frigate'&&s.profile?.[0]),support=catalog.filter(s=>s.type==='frigate');
+    const plan=C.ghostPlan(score),g=C.GHOST_DEV_MAX*plan.research,TYPES=['dreadnought','battlecruiser','destroyer'];
+    const build=(ship,stars)=>{const item={...ship,enhancementStars:stars},st=C.stats(item,window.getArenaShipBaseStats(item),{});return {...st,dps:st.dps*(1+g),dev:{...st.dev,damage:g,speed:g}};};
+    const power=deck=>deck.reduce((sum,s)=>sum+s.hp*s.dps,0);
+    const pick=(rarity,type,rng)=>{let options=main.filter(s=>s.rarity===rarity&&s.type===type);if(!options.length)options=main.filter(s=>s.type===type);return options[Math.floor(rng()*options.length)];};
+    const reference=index=>{const step=C.GHOST_STEPS[index];return power(TYPES.map(type=>build(pick(step.rarity,type,()=>0),step.stars)));};
+    const lo=Math.min(C.GHOST_STEPS.length-1,Math.floor(plan.x)),hi=Math.min(C.GHOST_STEPS.length-1,lo+1),low=reference(lo),high=reference(hi);
+    const target=low*Math.pow(high/low,plan.x-lo),step=C.GHOST_STEPS[Math.round(plan.x)],rng=C.random(seed);
+    const ships=TYPES.map(type=>build(pick(step.rarity,type,rng),step.stars)),scale=target/power(ships);
+    const deck=ships.map(s=>({...s,dps:s.dps*scale}));
+    // 프리깃 지원은 실버부터
+    deck.push(plan.x>=10&&support.length?build(support[Math.floor(rng()*support.length)],Math.min(3,step.stars)):null);
+    return {id:'ghost-'+plan.group.toLowerCase(),name:GHOST_NAMES[plan.group],score:C.ghostScore(score),deck,ghost:true,plan};
+  }
+  window.ArenaGhost={make:makeGhost};
   function initial(){const deck=(window.getFleetAssignments?.()||[]);while(deck.length<4)deck.push(null);return {version:1,botVersion:4,score:0,wins:0,losses:0,draws:0,tickets:0,freeUsed:0,freeDay:C.day(Date.now()),settledDay:C.day(Date.now()),attack:deck.map(ident),defense:deck.map(ident),defenseSnapshot:complete(deck)?snapshot(deck):null,bots:makeBots(),inbox:[],history:[],pending:null};}
   const playerName=()=>{const p=read('starfleet-commander-profile-v1',{});return p.lastName?`${p.character||''} ${p.lastName}`:'나의 함대';};
   const tierOfScore=score=>C.standings([{id:'x',score}])[0].tier;
@@ -304,10 +322,9 @@
           if(!deck){await window.Online.arena('cancelPreview');throw Error('상대 함대 정보를 불러오지 못했습니다. 다시 시도해주세요.');}
           s.preview={seed,server:true,enemy:{id:res.enemy.id,name:res.enemy.name,score:res.enemy.score,tier:tierOfScore(res.enemy.score),deck}};
         }else{
-          // 비슷한 함장이 없으면 유령함대: 서버는 내 점수와 같은 상대로 계산한다
-          const bot=C.chooseOpponent([{id:SELF,score:s.score,deck:s.defenseSnapshot},...s.bots],SELF,C.random(seed));
-          if(!bot)throw Error('매칭 가능한 상대가 없습니다.');
-          s.preview={seed,server:true,enemy:{id:bot.id,name:bot.name,score:s.score,tier:tierOfScore(s.score),deck:bot.deck}};
+          // 비슷한 함장이 없으면 유령함대: 점수가 속한 등급 수준의 가상 상대. 서버는 내 점수보다 200점 낮은 상대로 계산한다
+          const ghost=makeGhost(s.score,seed);
+          s.preview={seed,server:true,enemy:{id:ghost.id,name:ghost.name,score:ghost.score,tier:tierOfScore(ghost.score),deck:ghost.deck,ghost:true}};
         }
         commit(s);
         return;

@@ -7,7 +7,7 @@
 //   profile : 다른 함장 정보 { id }
 import { json, authenticate, allow, tooMany } from '../_lib/util.js';
 import { ensurePlayer, touchPlayer, notReady, fail, isMissingTable } from '../_lib/players.js';
-import { loadArena, settle, closePending, findOpponent, finishMatch, newMatch, cleanDeck, deckPower, FREE_PER_DAY, MATCHES_PER_DAY } from '../_lib/arena.js';
+import { loadArena, settle, closePending, findOpponent, finishMatch, newMatch, ghostScore, cleanDeck, deckPower, FREE_PER_DAY, MATCHES_PER_DAY } from '../_lib/arena.js';
 import { day, DAY, claimedTierIndex } from '../_lib/arena-rules.js';
 import { rollSeason, seasonView, deliverSeasonRewards } from '../_lib/seasons.js';
 
@@ -96,7 +96,7 @@ const ACTIONS = {
     await match.statement.run();
     await env.DB.prepare('UPDATE arena_players SET free_used = free_used + ?1, preview = NULL, pending_match = ?2, updated_at = ?3 WHERE user_id = ?4').bind(free ? 1 : 0, match.id, now, user.id).run();
     row = await loadArena(env, user.id);
-    return json({ matchId: match.id, ticketUsed: !free, scoreBefore: row.score, enemyScore: preview.enemy ? preview.enemy.score : row.score, state: await view(env, user, player, row) });
+    return json({ matchId: match.id, ticketUsed: !free, scoreBefore: row.score, enemyScore: preview.enemy ? preview.enemy.score : ghostScore(row.score), state: await view(env, user, player, row) });
   },
 
   async cancel({ env, user, body, player }) {

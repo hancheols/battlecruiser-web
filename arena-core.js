@@ -49,6 +49,20 @@
   function random(seed){let n=seed>>>0;return()=>{n+=0x6D2B79F5;let t=n;t=Math.imul(t^t>>>15,t|1);t^=t+Math.imul(t^t>>>7,t|61);return((t^t>>>14)>>>0)/4294967296;};}
   // 전투력: 주력 3척의 체력×공격력 합. 프리깃은 제외한다.
   function deckPower(deck=[]){const power=deck.slice(0,3).reduce((sum,s)=>sum+(Number(s?.hp)||0)*(Number(s?.dps)||0),0);return power||1;}
+  // ── 유령함대(상대를 못 찾았을 때 게임이 만드는 가상 상대) ──
+  // 점수에 따라 함대 수준 x(0~17)가 정해진다. 아이언 R1~R5, 브론즈 SR1~SR5, 실버 SSR1~SSR3, 골드 SSR3~SSR5, 다이아몬드 SSR5~L1, 플래티넘 L1~L3.
+  // x 는 한 등급 안에서 점수에 따라 연속으로 오른다. 연구는 아이언 0에서 시작해 플래티넘에서 GHOST_RESEARCH_CAP(최대 연구의 60%)까지 순차로 오른다.
+  const GHOST_STEPS=[['R',5],['SR',5],['SSR',5],['L',3]].flatMap(([rarity,count])=>Array.from({length:count},(_,i)=>({rarity,stars:i+1})));
+  const GHOST_BANDS={Iron:[0,4],Bronze:[5,9],Silver:[10,12],Gold:[12,14],Diamond:[14,15],Platinum:[15,17]};
+  const GHOST_RESEARCH_CAP=.6,GHOST_DEV_MAX=.12;   // 12% = 캐논 트리를 끝까지 개발했을 때의 공격력·공격속도 보너스
+  const GHOST_SCORE_GAP=200;                       // 서버와 같은 값: 유령은 내 점수보다 200점 낮은 상대로 계산한다
+  const ghostScore=score=>Math.max(0,Math.floor(Number(score)||0)-GHOST_SCORE_GAP);
+  function ghostPlan(score){
+    const value=Math.max(0,Number(score)||0);let start=0,band=null;
+    for(const [group,count] of GROUPS){const points=GROUP_POINTS[group];if(!points)break;const end=start+points*count;band={group,progress:Math.min(1,Math.max(0,(value-start)/(end-start)))};if(value<end)break;start=end;}
+    const [from,to]=GHOST_BANDS[band.group];
+    return {group:band.group,x:from+(to-from)*band.progress,research:GHOST_RESEARCH_CAP*Math.min(1,value/3600)};
+  }
   function chooseOpponent(players,selfId,rng=Math.random){
     const rows=standings(players),me=rows.find(p=>p.id===selfId),others=rows.filter(p=>p.id!==selfId&&p.deck?.slice(0,3).every(Boolean));
     if(!me||!others.length)return null;
@@ -167,5 +181,5 @@
     frames.push({time,teams:teams.map(team=>team.map(u=>({hp:u.hp,maxHp:u.maxHp,shield:u.shield,energy:u.energy})))});
     return {win,time,frames,events,seed};
   }
-  return {typeBonus,TIERS,TIER_STARTS,indexForScore,GROUPS,DAY,OFFSET,day,isWednesday,standings,rewards,seasonRewards,delta,random,chooseOpponent,weaponFields,weaponLevels,weaponBonus,frigateBonus,development,stats,simulate,clone};
+  return {GHOST_STEPS,GHOST_DEV_MAX,GHOST_SCORE_GAP,ghostPlan,ghostScore,typeBonus,TIERS,TIER_STARTS,indexForScore,GROUPS,DAY,OFFSET,day,isWednesday,standings,rewards,seasonRewards,delta,random,chooseOpponent,weaponFields,weaponLevels,weaponBonus,frigateBonus,development,stats,simulate,clone};
 });

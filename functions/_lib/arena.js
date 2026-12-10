@@ -11,6 +11,9 @@ export const FREE_PER_DAY = 5;
 export const MATCHES_PER_DAY = 200;   // 티켓은 게임 저장에 있어 서버가 셀 수 없으므로 하루 총 대전 수에 상한을 둔다
 export const FAST_WIN_MS = 3000;      // 대전 시작부터 이보다 빨리 온 승리 보고는 표시만 해 둔다(전투 스킵은 계산에 몇 초 걸린다)
 const POWER_MARGIN = .2;              // 전투력 차이가 이 안쪽인 실제 이용자와 붙인다. 없으면 유령함대
+// 유령함대(상대를 못 찾아 게임이 만든 가상 상대)는 내 점수보다 이만큼 낮은 상대로 계산한다. 승리 +15 / 패배 −30 이 되어, 함대가 유령보다 확실히 강할 때만 점수가 오른다.
+export const GHOST_SCORE_GAP = 200;
+export const ghostScore = score => Math.max(0, Math.floor(Number(score) || 0) - GHOST_SCORE_GAP);
 const NAME = /^[\p{L}\p{N} '·-]{1,24}$/u;
 const SHIP_TYPES = ['dreadnought', 'battlecruiser', 'destroyer', 'frigate'];
 const RARITIES = ['R', 'SR', 'SSR', 'L'];
@@ -176,7 +179,7 @@ export async function findOpponent(env, row, rng = Math.random) {
 export function newMatch(env, row, preview, ticketUsed, now = Date.now()) {
   const id = randomToken(12);
   const enemy = preview.enemy;
-  return { id, statement: env.DB.prepare('INSERT INTO arena_matches (id, user_id, enemy_user_id, enemy_name, enemy_score, score_before, ticket_used, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(id, row.user_id, enemy?.userId || null, enemy?.name || '유령함대', enemy ? enemy.score : row.score, row.score, ticketUsed ? 1 : 0, now) };
+  return { id, statement: env.DB.prepare('INSERT INTO arena_matches (id, user_id, enemy_user_id, enemy_name, enemy_score, score_before, ticket_used, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(id, row.user_id, enemy?.userId || null, enemy?.name || '유령함대', enemy ? enemy.score : ghostScore(row.score), row.score, ticketUsed ? 1 : 0, now) };
 }
 
 export { deckPower };
