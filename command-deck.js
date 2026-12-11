@@ -857,7 +857,7 @@ function initializeFleetFormation(){
     const on=fleetBuffUnlocked({type,name},stars,rarity);
     const effect=Object.keys(buff).map(key=>`${fleetBuffLabels[key]} +${Math.round(buff[key]*1000)/10}%`).join(' · ');
     const extra=name==='라이온하트'?' · 5성이면 함대 버프 전체 2배':'';
-    return `<div class="skill-buff-note${on?' on':''}"><b>함대 버프 <em>${on?'적용 중':'미해금'}</em></b><p>${effect}${extra}</p><small>해금 조건: ${rarity==='L'?'L급 1성':'3성'} 이상 (돌파 후에도 유지) · 함대에 편성하면 함대 전체에 적용</small></div>`;
+    return `<div class="skill-buff-note${on?' on':''}"><b>함대 버프 <em>${on?'적용 중':'미해금'}</em></b><p>${effect}${extra}</p><small>해금 조건: ${rarity==='L'?'L급 1성':'3성'} 이상 · 함대에 편성하면 함대 전체에 적용</small></div>`;
   };
   let lastFleetBuff={hp:0,damage:0,speed:0,reduction:0};
   const showFleetBuffChange=(before,after)=>{
