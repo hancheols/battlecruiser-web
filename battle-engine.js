@@ -391,7 +391,7 @@
   };
   const BLUE_ENEMY_TYPES = Object.keys(BLUE_ENEMY_PROFILES);
   const SUPANOKSEON_CANNON = { hits: 300, interval: 300, travel: 90 };
-  const SUPANOKSEON_MAIN = { turnDuration: 1500, cannonShots: 10, cannonInterval: 100, cannonHits: 300, grenades: 5, grenadeTravel: 500, fuse: 3000, hits: 1000, splashHits: 500, weakDuration: 3000, returnWait: 1000 };
+  const SUPANOKSEON_MAIN = { turnDuration: 1500, cannonShots: 15, cannonInterval: 1000 / 15, cannonHits: 300, grenades: 5, grenadeTravel: 500, fuse: 3000, hits: 1000, splashHits: 500, weakDuration: 3000, returnWait: 1000 };
   const DREAD_TURTLE_CANNON = { hits: 200, interval: 2000, flameStep: 100, travel: 90 };
   const DREAD_TURTLE_CHARGE = { travel: 650, shockHits: 777, shield: 500, shieldBoostRatio: .2, fearDuration: 1000, fearTouchRadius: 56, shieldUnfold: 1650, firstTurnDelay: 2000, firstAdvance: .075, firstAdvanceDuration: 3000, secondAdvance: .05, secondAdvanceDuration: 2000, arrivalEchoDuration: 520 };
   const MAGELLAN_CANNON = { hits: 100, interval: 500 };
@@ -7707,7 +7707,7 @@
           const targets = shooterTargetsFor(ally);
           const target = targets[Math.floor(Math.random() * targets.length)];
           if (!target) return;
-          drawIowaMuzzleFlash(suPanokseonMuzzlePoint(ally, index, -side), 'supanokseon-side');
+          drawIowaMuzzleFlash(suPanokseonMuzzlePoint(ally, index % 10, -side), 'supanokseon-side');
           schedule(() => hitSuPanokseonCannon(ally, target, SUPANOKSEON_MAIN.cannonHits), SUPANOKSEON_CANNON.travel);
         }, barrageStart + index * SUPANOKSEON_MAIN.cannonInterval);
       }

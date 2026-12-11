@@ -482,7 +482,7 @@ function initializeFleetFormation(){
     'battlecruiser:라이온하트':[9000,'레이저포',1000,'레이저 500 · 0.5초 간격 · 갑판 포문에서 순환 발사','사자의 포효 : 전장 중앙에서 포효 후 3초간 레이저포 난사'],
     'destroyer:바랴그':[5300,'미사일',500,'스플래시 미사일 200 · 0.4초마다 1발 순환 발사','자폭드론 6기 · 기당 범위 피해 500'],
     'destroyer:행성파괴자':[6000,'레이저포 · 함재기 · 관통레이저',761,'레이저 350 × 5발 + 함재기 3기','초신성 · 광선 범위 2,000 피해 × 5회'],
-    'destroyer:수 판옥선':[6000,'함포',1000,'함포 300 · 0.3초 간격','선측 포격 10발 · 비격진천뢰 5발'],
+    'destroyer:수 판옥선':[6000,'함포',1000,'함포 300 · 0.3초 간격','선측 포격 15발 · 비격진천뢰 5발'],
     'destroyer:스피어':[800,'레이저포',100,'레이저 100 · 1초 간격','레이저 100 × 10발 난사'],
     'destroyer:우라노스':[800,'함포',180,'함포 90 · 0.5초 간격','집중포화 900 × 3회'],
     'destroyer:블레이드':[800,'관통 레이저',60,'관통 레이저 100 / 1초 · 3초 발사 / 2초 재장전','삼중 관통레이저 · 5초'],
@@ -648,7 +648,7 @@ function initializeFleetFormation(){
     if(ship?.type==='destroyer'&&ship?.name==='가루다')return '수호자';
     if(ship?.type==='destroyer'&&ship?.name==='판도라')return '뇌격미사일';
     if(ship?.type==='destroyer'&&ship?.name==='행성파괴자')return `초신성 · 광선 범위 2,000 피해 × 5회${stars>=5?' · 마지막 타격은 모든 적에게 피해 · 붉은 플래시 1초':''}`;
-    if(ship?.type==='destroyer'&&ship?.name==='수 판옥선')return stars>=5?'초신속 · 좌측 포격/비격진천뢰 → 우측 포격/비격진천뢰 → 제자리 · 선회시간 50% 감소 · 함포 도탄':`선측 포격 10발 · 비격진천뢰 5발${stars>=3?' · 함포 명중 시 근처 적 1기에게 동일 피해 도탄':''}`;
+    if(ship?.type==='destroyer'&&ship?.name==='수 판옥선')return stars>=5?'초신속 · 좌측 포격/비격진천뢰 → 우측 포격/비격진천뢰 → 제자리 · 선회시간 50% 감소 · 함포 도탄':`선측 포격 15발 · 비격진천뢰 5발${stars>=3?' · 함포 명중 시 근처 적 1기에게 동일 피해 도탄':''}`;
     if(ship?.type==='destroyer'&&ship?.name==='바랴그')return `자폭드론 ${stars>=3?8:6}기`;
     if(ship?.type==='destroyer'&&ship?.name==='블레이드'&&stars>=3)return '보조레이저 · 일반 관통레이저와 함께 피해 50% 관통레이저 1줄기 추가 발사';
     if(ship?.type==='destroyer'&&ship?.name==='스피어'&&stars>=3)return '폭발레이저 · 레이저포 난사 10발이 폭발 범위 공격으로 변경';
@@ -796,7 +796,7 @@ function initializeFleetFormation(){
       event.stopPropagation();
       const index=Number(row.dataset.skillIndex);
       const requirement=index>0?skillRequirements[index-1]:'';
-      showSkillDetailPopup(row,skillTitles[index],skillDetails[index]||'설명 준비 중입니다.',requirement);
+      showSkillDetailPopup(row,skillTitles[index],skillDetails[index]||'설명 준비 중입니다.',requirement,index===1?fleetBuffNote(codexType,name,rarity,progress.stars):'');
     };
     let synthesis=modal.querySelector('.ship-synthesis');
     if(!synthesis){synthesis=document.createElement('div');synthesis.className='ship-synthesis';modal.querySelector('.ship-detail-stats').after(synthesis);}
@@ -848,7 +848,17 @@ function initializeFleetFormation(){
   // hp 내구도 · damage 공격력 · speed 공격속도 · reduction 피해감소
   const fleetBuffTable={'돌격 거북선':{hp:.10,reduction:.10},'야마토':{speed:.05,damage:.05},'거북선':{reduction:.08},'브라운베스':{damage:.05},'아이언피스트':{hp:.03,damage:.03},'마젤란':{hp:.03},'스타 크루저':{speed:.02,damage:.02},'퓨리':{damage:.03},'라이온하트':{damage:.15}};
   const fleetBuffLabels={hp:'내구도',damage:'공격력',speed:'공격속도',reduction:'피해감소'};
-  window.computeFleetBuff=ships=>{const total={hp:0,damage:0,speed:0,reduction:0};(ships||[]).forEach(ship=>{if(!ship||ship.type!=='battlecruiser')return;if(Math.floor(Number(ship.enhancementStars??ship.stars)||0)<(ship.rarity==='L'?1:3))return;const buff=fleetBuffTable[ship.name];if(buff)for(const key in buff)total[key]+=buff[key];});if((ships||[]).some(ship=>ship&&ship.name==='라이온하트'&&ship.type==='battlecruiser'&&Math.floor(Number(ship.enhancementStars??ship.stars)||0)>=5))for(const key in total)total[key]*=2;return total;};
+  // 돌파한 함선은 이미 연 함대 버프를 0성이어도 유지한다(아레나 기록처럼 출신 등급이 없으면 도감에서 찾는다).
+  const fleetBuffUnlocked=(ship,stars,rarity)=>{const order=['R','SR','SSR','L'],base=ship?.baseRarity||availableFleetShips.find(item=>item.type===ship?.type&&item.name===ship?.name)?.baseRarity;return Math.floor(Number(stars)||0)>=(rarity==='L'?1:3)||(base&&order.indexOf(rarity)>order.indexOf(base));};
+  window.computeFleetBuff=ships=>{const total={hp:0,damage:0,speed:0,reduction:0};(ships||[]).forEach(ship=>{if(!ship||ship.type!=='battlecruiser')return;if(!fleetBuffUnlocked(ship,ship.enhancementStars??ship.stars,ship.rarity))return;const buff=fleetBuffTable[ship.name];if(buff)for(const key in buff)total[key]+=buff[key];});if((ships||[]).some(ship=>ship&&ship.name==='라이온하트'&&ship.type==='battlecruiser'&&Math.floor(Number(ship.enhancementStars??ship.stars)||0)>=5))for(const key in total)total[key]*=2;return total;};
+  // 상세 카드 팝업용 함대 버프 안내: 효과, 해금 조건(3성, L급은 1성), 지금 적용 여부.
+  const fleetBuffNote=(type,name,rarity,stars)=>{
+    const buff=type==='battlecruiser'&&fleetBuffTable[name];if(!buff)return '';
+    const on=fleetBuffUnlocked({type,name},stars,rarity);
+    const effect=Object.keys(buff).map(key=>`${fleetBuffLabels[key]} +${Math.round(buff[key]*1000)/10}%`).join(' · ');
+    const extra=name==='라이온하트'?' · 5성이면 함대 버프 전체 2배':'';
+    return `<div class="skill-buff-note${on?' on':''}"><b>함대 버프 <em>${on?'적용 중':'미해금'}</em></b><p>${effect}${extra}</p><small>해금 조건: ${rarity==='L'?'L급 1성':'3성'} 이상 (돌파 후에도 유지) · 함대에 편성하면 함대 전체에 적용</small></div>`;
+  };
   let lastFleetBuff={hp:0,damage:0,speed:0,reduction:0};
   const showFleetBuffChange=(before,after)=>{
     const lines=Object.keys(fleetBuffLabels).map(key=>({key,delta:Math.round(((after[key]||0)-(before[key]||0))*1000)/10})).filter(entry=>entry.delta!==0);
@@ -1545,7 +1555,7 @@ function initializeFleetFormation(){
     window.dispatchEvent(new CustomEvent('ship-exploration-completed',{detail:{count}}));
     const overlay=document.createElement('section');
     overlay.id='ship-exploration-overlay';overlay.className='ship-exploration-overlay ship-exploration-reveal';
-    overlay.innerHTML=`<div class="ship-exploration-window"><div class="ship-exploration-stack" ${count===10?'':'hidden'} aria-hidden="true"><div class="ship-exploration-stack-cards"></div></div><div class="acquisition-special-fx" aria-hidden="true"><i></i></div><div class="ship-exploration-signal" aria-live="polite">신호 수신중<span>...</span></div><div class="ship-exploration-card-wrap" hidden><button type="button" class="ship-exploration-nav previous" aria-label="이전 카드">‹</button><article class="ship-exploration-card ship-detail-card acquisition-detail-card"></article><button type="button" class="ship-exploration-nav next" aria-label="다음 카드">›</button></div><div class="ship-exploration-counter" hidden></div><div class="ship-exploration-actions" hidden><p class="ship-explore-shortage" role="status" hidden></p><button type="button" class="ship-explore-again">${count}회 탐색</button><button type="button" class="ship-explore-return">돌아가기</button></div></div>`;
+    overlay.innerHTML=`<div class="ship-exploration-window"><div class="ship-exploration-stack" ${count===10?'':'hidden'} aria-hidden="true"><div class="ship-exploration-stack-cards"></div></div><div class="acquisition-special-fx" aria-hidden="true"><i></i></div><div class="ship-exploration-signal" role="status" aria-label="신호 수신중"><div class="sig-scope" aria-hidden="true"><i class="sig-grid"></i><i class="sig-sweep"></i><i class="sig-pulse"></i><i class="sig-pulse"></i><i class="sig-pulse"></i><i class="sig-blip" style="--x:28%;--y:34%;--d:1.36s"></i><i class="sig-blip" style="--x:70%;--y:26%;--d:0.18s"></i><i class="sig-blip" style="--x:78%;--y:64%;--d:0.52s"></i><i class="sig-blip" style="--x:36%;--y:72%;--d:0.94s"></i><i class="sig-blip" style="--x:56%;--y:48%;--d:0.32s"></i><i class="sig-core"></i></div><div class="sig-wave" aria-hidden="true">${Array.from({length:21},(_,i)=>`<b style="--h:${(.25+Math.random()*.75).toFixed(2)};animation-delay:-${(Math.random()*.9).toFixed(2)}s"></b>`).join('')}</div><div class="sig-read" aria-hidden="true"><span>SIGNAL</span><em class="sig-freq">147.20</em><small>MHz</small></div><div class="sig-lock" aria-hidden="true"><i></i></div></div><div class="ship-exploration-card-wrap" hidden><button type="button" class="ship-exploration-nav previous" aria-label="이전 카드">‹</button><article class="ship-exploration-card ship-detail-card acquisition-detail-card"></article><button type="button" class="ship-exploration-nav next" aria-label="다음 카드">›</button></div><div class="ship-exploration-counter" hidden></div><div class="ship-exploration-actions" hidden><p class="ship-explore-shortage" role="status" hidden></p><button type="button" class="ship-explore-again">${count}회 탐색</button><button type="button" class="ship-explore-return">돌아가기</button></div></div>`;
     document.body.append(overlay);
     draws.forEach(draw=>{if(draw.kind==='ship'&&draw.ship.rarity==='L')window.LCine?.prepare(draw.ship.image);});
     if(!skipSignal)playShipExplorationSound();
@@ -1690,7 +1700,7 @@ function initializeFleetFormation(){
     const beginReveal=()=>{if(!overlay.isConnected)return;signal.remove();const revealMain=()=>{wrap.hidden=false;counter.hidden=false;if(count===10){stack.hidden=false;stack.classList.add('stack-active');}reveal(0);};revealMain();};
     // 첫 카드가 SSR·L이면 자체 예고 연출이 있으므로 일반 신호 단계를 짧게 줄인다.
     const firstRank=draws[0]?.kind==='ship'?(draws[0].ship.rarity||'R'):'';
-    if(skipSignal)requestAnimationFrame(beginReveal);else setTimeout(beginReveal,['SSR','L'].includes(firstRank)?1200:3000);
+    if(skipSignal)requestAnimationFrame(beginReveal);else{const wait=['SSR','L'].includes(firstRank)?1200:3000,freq=signal.querySelector('.sig-freq');let mhz=140+Math.random()*20;signal.style.setProperty('--sig-time',`${wait}ms`);const tick=setInterval(()=>{if(!signal.isConnected){clearInterval(tick);return;}mhz+=(Math.random()-.5)*.9;if(freq)freq.textContent=mhz.toFixed(2);},90);setTimeout(beginReveal,wait);}
   };
   window.summonCard=kind=>{
     if(!String(kind).includes('전함'))return legacySummonCard?.(kind);
@@ -2490,13 +2500,13 @@ function initializePlanetCampaign() {
 
 
 // 함선 상세 카드의 기술 칸(핵심·보조·최종)을 누르면 그 기술의 설명을 작은 팝업으로 띄운다.
-function showSkillDetailPopup(anchor,title,detail,requirement=''){
+function showSkillDetailPopup(anchor,title,detail,requirement='',extra=''){
   document.querySelector('.skill-detail-popup')?.remove();
   const pop=document.createElement('div');
   pop.className='skill-detail-popup';
   pop.setAttribute('role','dialog');
   pop.setAttribute('aria-label',`${title} 설명`);
-  pop.innerHTML=`<b>${title}</b><p>${detail}</p>${requirement?`<small>${requirement}</small>`:''}`;
+  pop.innerHTML=`<b>${title}</b><p>${detail}</p>${requirement?`<small>${requirement}</small>`:''}${extra}`;
   document.body.append(pop);
   const r=anchor.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
   const left=Math.max(8,Math.min(window.innerWidth-w-8,r.left));

@@ -446,3 +446,11 @@
 /* 궁니르: 세로로 긴 함체가 상세 화면에서 잘리지 않게 전체를 보여 준다 */
 #ship-detail-modal .ship-detail-image:has(img[src*="gungnir-codex"]){height:214px!important;min-height:214px!important}
 #ship-detail-modal .ship-detail-image img[src*="gungnir-codex"]{width:auto!important;height:198px!important;max-width:100%!important;max-height:198px!important;margin:0 auto;object-fit:contain!important;object-position:center!important;transform:none!important}
+
+/* 상세 카드 보조기술 팝업 · 함대 버프 안내 */
+.skill-detail-popup .skill-buff-note{margin-top:9px;padding-top:8px;border-top:1px solid #e9c46a55}
+.skill-detail-popup .skill-buff-note b{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:3px;font-size:12px;color:#ffe29b}
+.skill-detail-popup .skill-buff-note b em{padding:1px 7px;border-radius:9px;font:inherit;font-size:11px;font-style:normal;color:#9aa8b8;background:#ffffff14}
+.skill-detail-popup .skill-buff-note.on b em{color:#062014;background:#7ee8a8}
+.skill-detail-popup .skill-buff-note p{color:#f3f6fb}
+.skill-detail-popup .skill-buff-note:not(.on) p{color:#b9c3cf}
