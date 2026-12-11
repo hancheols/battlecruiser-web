@@ -148,10 +148,10 @@
 
   const profile = () => read(PROFILE_KEY) || {};
   const heroName = () => { const p = profile(); return [p.character || 'Jake', p.lastName].filter(Boolean).join(' '); };
-  const heroPortrait = () => profile().character === 'Donna' ? 'captain-card-donna.webp?v=20261116-3' : 'captain-card-jake.webp?v=20261116-3';
+  const heroPortrait = () => profile().character === 'Donna' ? 'captain-card-donna.webp?v=20261212-13' : 'captain-card-jake.webp?v=20261212-13';
   const isDonna = () => profile().character === 'Donna';
   const partnerName = () => (isDonna() ? 'Jake' : 'Donna');
-  const partnerPortrait = () => (isDonna() ? 'captain-card-jake-awakened.webp?v=20261120-1' : 'captain-card-donna-awakened.webp?v=20261120-1');
+  const partnerPortrait = () => (isDonna() ? 'captain-card-jake-awakened.webp?v=20261212-13' : 'captain-card-donna-awakened.webp?v=20261212-13');
   const nameOf = c => c.hero ? heroName() : c.partner ? partnerName() : c.name;
   const enOf = c => c.hero ? `${RANKS[state.rank].name} · Flagship` : c.partner ? 'Awakened Captain' : c.en;
 

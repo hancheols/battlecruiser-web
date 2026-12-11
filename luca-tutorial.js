@@ -18,7 +18,7 @@
 
   const SPEAKERS={
     luca:{label:()=>'루카 레예스',image:()=>'luca-reyes-bust.webp?v=20261124-1'},
-    me:{label:()=>meName(),image:()=>isDonna()?'captain-donna-scenario-bust.webp?v=20261124-1':'captain-jake-scenario-bust.webp?v=20261124-1'},
+    me:{label:()=>meName(),image:()=>isDonna()?'captain-donna-scenario-bust.webp?v=20261212-12':'captain-jake-scenario-bust.webp?v=20261212-12'},
     eva:{label:()=>'EVA-9',image:()=>'eva9-tutorial-bust.webp?v=20261124-1'}
   };
 

@@ -3,7 +3,7 @@
   // 챕터 5 넵튠 게이트 1관문 출격 시나리오: 제독 대화 → [전투 개시] → 함대가 게이트로 진입 → 백색섬광 → 전투.
   const PROFILE_KEY='starfleet-commander-profile-v1';
   const read=key=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
-  const captain=()=>{const p=read(PROFILE_KEY)||{};return {name:[p.character,p.lastName].filter(Boolean).join(' ')||'함장',image:p.character==='Donna'?'captain-donna-scenario-bust.webp?v=20261124-1':'captain-jake-scenario-bust.webp?v=20261124-1'};};
+  const captain=()=>{const p=read(PROFILE_KEY)||{};return {name:[p.character,p.lastName].filter(Boolean).join(' ')||'함장',image:p.character==='Donna'?'captain-donna-scenario-bust.webp?v=20261212-12':'captain-jake-scenario-bust.webp?v=20261212-12'};};
   const LINES=['준비는 다 된건가?','저 게이트로 들어가면 한동안 나올 수 없을거야.','그만한 각오가 되어있다면 시작하게.'];
   const FLEET=['ironfist-battle-topview.png','lionheart-battle-topview.png','fury-battle-topview.png','magellan-battle-topview.png','ironfist-battle-topview.png'];
   let layer=null,busy=false;

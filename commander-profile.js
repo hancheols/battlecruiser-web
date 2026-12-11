@@ -8,7 +8,7 @@
   const MAIL_KEY='starfleet-captain-mail-v1';
   const PRECISION_SCOUT_DRONE_ICON='icons/precision-scout-drone.png';
   window.PRECISION_SCOUT_DRONE_ICON=PRECISION_SCOUT_DRONE_ICON;
-  const characters={Jake:'icons/captain-jake-portrait.png',Donna:'icons/captain-donna-portrait.png'};
+  const characters={Jake:'icons/captain-jake-portrait.webp?v=20261212-12',Donna:'icons/captain-donna-portrait.webp?v=20261212-12'};
   const read=(key)=>{try{return JSON.parse(localStorage.getItem(key)||'null');}catch{return null;}};
   const count=value=>Math.max(0,Math.floor(Number(value)||0));
   const format=value=>count(value).toLocaleString('ko-KR');

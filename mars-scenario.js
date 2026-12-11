@@ -12,7 +12,7 @@
   let fxDone='';
   const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state));}catch{}};
   const evaActive=()=>{const step=read(EVA_KEY)?.step;return !!step&&step!=='complete';};
-  const captain=()=>{const profile=read(PROFILE_KEY)||{};return {name:[profile.character,profile.lastName].filter(Boolean).join(' ')||'함장',image:profile.character==='Donna'?'captain-donna-scenario-bust.webp?v=20261124-1':'captain-jake-scenario-bust.webp?v=20261124-1'};};
+  const captain=()=>{const profile=read(PROFILE_KEY)||{};return {name:[profile.character,profile.lastName].filter(Boolean).join(' ')||'함장',image:profile.character==='Donna'?'captain-donna-scenario-bust.webp?v=20261212-12':'captain-jake-scenario-bust.webp?v=20261212-12'};};
   const gate6Lines=[
     {speaker:'han',name:'한성민 제독',text:'자네가 새로 임관한 함장이군.'},
     {speaker:'han',name:'한성민 제독',text:'환영인사 할 새도 없이 작전에 투입하게 되어 미안하지만, 지금은 화성의 상황이 심상치 않으니 상황이 정리되는 대로 한 번 보도록 하지.'},
@@ -92,7 +92,7 @@
   ];
   // 오르트구름 10관문 출격: 한성민 제독의 Fleet Captain 임명 → 또 다른 주인공(파트너)의 만류 → 전투 개시
   // 파트너는 플레이어가 고르지 않은 쪽입니다(Jake를 골랐으면 Donna, Donna를 골랐으면 Jake).
-  const partner=()=>read(PROFILE_KEY)?.character==='Donna'?{name:'Jake',image:'captain-jake-scenario-bust.webp?v=20261124-1',call:'도나'}:{name:'Donna',image:'captain-donna-scenario-bust.webp?v=20261124-1',call:'오빠'};
+  const partner=()=>read(PROFILE_KEY)?.character==='Donna'?{name:'Jake',image:'captain-jake-scenario-bust.webp?v=20261212-12',call:'도나'}:{name:'Donna',image:'captain-donna-scenario-bust.webp?v=20261212-12',call:'오빠'};
   const oort10Lines=[
     {speaker:'han',name:'한성민 제독',text:'상황이 생각보다 심각하군.'},
     {speaker:'han',name:'한성민 제독',text:'.....'},
@@ -1572,7 +1572,7 @@
   };
   // 교신 수신 줄은 초상화 자리에 신호 파동을, 원거리 교신 줄은 초상화에 통신 화면(주사선) 효과를 씌웁니다.
   const SIGNAL_PORTRAIT='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><circle cx="60" cy="60" r="7" fill="#9ff0ff"/><path d="M42 42a26 26 0 0 0 0 36M78 42a26 26 0 0 1 0 36M30 30a43 43 0 0 0 0 60M90 30a43 43 0 0 1 0 60" fill="none" stroke="#7fdcff" stroke-width="5" stroke-linecap="round"/><path d="M60 67v40" stroke="#7fdcff" stroke-width="5" stroke-linecap="round"/></svg>');
-  const portraitFor=speaker=>speaker==='partnerAwake'?(partner().name==='Jake'?'captain-jake-awakened-bust.webp?v=20261120-1':'captain-donna-awakened-bust.webp?v=20261120-1'):speaker==='kaza'?'kaza-bust.webp?v=20261124-1':speaker==='signal'?SIGNAL_PORTRAIT:speaker==='okoye'?'okoye-scenario-bust.webp?v=20261124-1':speaker==='ayra'?'ayra-scenario-bust.webp?v=20261124-1':speaker==='han'?'han-seong-min-bust.webp?v=20261124-1':speaker==='captain'?captain().image:speaker==='partner'?partner().image:speaker==='farah'?'farah-nadir-confident.webp?v=20261124-1':speaker==='yukihisa'?'yukihisa-bust.webp?v=20261124-1':speaker==='malik'?'captain-malik-okoro-bust.webp?v=20261124-1':speaker==='volkov'?'viktor-volkov-bust.webp?v=20261124-1':speaker==='luca'?'luca-reyes-bust.webp?v=20261124-1':'eva9-tutorial-bust.webp?v=20261124-1';
+  const portraitFor=speaker=>speaker==='partnerAwake'?(partner().name==='Jake'?'captain-jake-awakened-bust.webp?v=20261212-13':'captain-donna-awakened-bust.webp?v=20261212-13'):speaker==='kaza'?'kaza-bust.webp?v=20261124-1':speaker==='signal'?SIGNAL_PORTRAIT:speaker==='okoye'?'okoye-scenario-bust.webp?v=20261124-1':speaker==='ayra'?'ayra-scenario-bust.webp?v=20261124-1':speaker==='han'?'han-seong-min-bust.webp?v=20261124-1':speaker==='captain'?captain().image:speaker==='partner'?partner().image:speaker==='farah'?'farah-nadir-confident.webp?v=20261124-1':speaker==='yukihisa'?'yukihisa-bust.webp?v=20261124-1':speaker==='malik'?'captain-malik-okoro-bust.webp?v=20261124-1':speaker==='volkov'?'viktor-volkov-bust.webp?v=20261124-1':speaker==='luca'?'luca-reyes-bust.webp?v=20261124-1':'eva9-tutorial-bust.webp?v=20261124-1';
   // 초상화 미리 불러오기: 장면이 시작될 때 그 장면에 나오는 인물의 그림을 한꺼번에 받아 두어, 대사가 넘어갈 때 바로 바뀌게 한다.
   // (그림 파일이 화면 크기에 맞게 작아졌어도, 처음 보는 인물은 한 번은 내려받아야 한다.)
   const preloadedPortraits=new Map();
