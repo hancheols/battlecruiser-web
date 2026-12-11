@@ -5,6 +5,17 @@
   if (!screen) return;
   const infoPanel = document.getElementById('title-info-panel');
   const infoButton = document.getElementById('title-info');
+  const replayButton = document.getElementById('title-replay');
+  // 오프닝 영상을 한 번 본 뒤에는 '정보' 자리에 '오프닝 보기'를 둔다.
+  const syncReplay = () => {
+    // 인트로 스크립트(intro-video.js)보다 먼저 실행되므로 기록을 직접 읽는다.
+    let seen = false;
+    try { seen = Boolean(localStorage.getItem('starfleet-intro-seen-v1')); } catch {}
+    if (replayButton) replayButton.hidden = !seen;
+    if (infoButton && replayButton) { infoButton.hidden = seen; if (seen) { infoPanel.hidden = true; infoButton.setAttribute('aria-expanded', 'false'); } }
+  };
+  syncReplay();
+  window.addEventListener('intro-seen', syncReplay);
 
   const playClick = () => {
     try {
@@ -86,6 +97,9 @@
     if (button?.id === 'title-start') {
       playClick();
       startGame();
+    } else if (button?.id === 'title-replay') {
+      playClick();
+      window.playIntroVideo?.();
     } else if (button?.id === 'title-info') {
       playClick();
       toggleInfo();

@@ -20,3 +20,6 @@ input,textarea,[contenteditable="true"]{-webkit-user-select:text;user-select:tex
 .exit-guard-actions button:focus-visible{outline:2px solid #58dfff88;outline-offset:2px}
 .exit-guard-box small{display:block;margin-top:12px;font:400 11px/1.4 var(--font-body);color:#8fa8c0}
 .exit-guard [hidden]{display:none!important}
+
+/* 휴대폰에서 누를 때 눌린 요소(전체 화면 창이면 화면 전체)가 푸르게 덮이는 기본 터치 강조를 끈다. 누른 느낌은 각 버튼의 :active 연출이 맡는다. */
+html,body,*,*::before,*::after{-webkit-tap-highlight-color:transparent}
