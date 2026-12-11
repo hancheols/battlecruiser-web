@@ -36,3 +36,5 @@
 .battle-viewport.difficulty-battle .battle-command-bar{box-shadow:0 0 18px #ff2c4a55;border-bottom-color:#ff5d74}
 .battle-viewport.difficulty-battle::after{content:"";position:absolute;inset:0;z-index:3;pointer-events:none;box-shadow:inset 0 0 70px #ff17383d}
 .battle-result .battle-rewards,#battle-rewards{flex-wrap:wrap}
+
+#map[data-difficulty="nightmare"] .chapter-picker .chapter-card>.chapter-glow{display:none}

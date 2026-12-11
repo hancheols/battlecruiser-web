@@ -159,7 +159,7 @@
   background:linear-gradient(145deg,#172a3c,#0a1624 58%,#07101a);
   box-shadow:inset 0 0 18px color-mix(in srgb,var(--research-glow) 14%,transparent),0 0 10px color-mix(in srgb,var(--research-glow) 16%,transparent);
 }
-#summon .summon-tabs .research-tab.selected::after{opacity:1;transform:scaleX(1);animation:research-rail-pulse 2.1s ease-in-out infinite}
+#summon .summon-tabs .research-tab.selected::after{opacity:1;transform:scaleX(1);box-shadow:0 0 8px var(--research-glow);animation:research-rail-pulse 2.1s ease-in-out infinite}
 #summon .research-tab-badge{
   position:relative;
   width:38px;
@@ -217,7 +217,7 @@
 }
 #summon .research-tab.selected .research-tab-copy strong{text-shadow:0 0 7px color-mix(in srgb,var(--research-glow) 55%,transparent),0 1px 2px #000}
 @keyframes research-orbit{to{transform:rotate(360deg)}}
-@keyframes research-rail-pulse{50%{opacity:.55;box-shadow:0 0 10px var(--research-glow)}}
+@keyframes research-rail-pulse{50%{opacity:.55}}
 @media (prefers-reduced-motion:reduce){#summon .research-tab.selected .research-badge-orbit,#summon .summon-tabs .research-tab.selected::after{animation:none}}
 
 /* Fleet signal exploration controls: radar-backed, metallic single/ten pulls. */
@@ -252,7 +252,7 @@
 #summon #ship-pool .summon-action.ten::before{background:linear-gradient(90deg,transparent,#fff1aeaa,transparent);animation-delay:.8s}
 #summon #ship-pool .summon-action>span,#summon #ship-pool .summon-action>em{position:relative;z-index:1}
 #summon #ship-pool .summon-action>span{font-size:14px;letter-spacing:.08em}
-@keyframes exploration-metal-sheen{0%,35%{left:-42%;opacity:0}48%{opacity:1}72%,100%{left:125%;opacity:0}}
+@keyframes exploration-metal-sheen{0%,35%{transform:translateX(0) skewX(-22deg);opacity:0}48%{opacity:1}72%,100%{transform:translateX(668%) skewX(-22deg);opacity:0}}
 
 /* Fleet signal acquisition sequence. */
 .ship-exploration-overlay{position:fixed;z-index:900;inset:0;display:grid;place-items:center;padding:18px;background:linear-gradient(180deg,#020713c7,#020713e8),url('ship-acquisition-hangar.png') center/cover no-repeat;color:#effaff;isolation:isolate;overflow:hidden}
@@ -498,13 +498,13 @@
 /* Compact SSR target panel under fleet exploration. */
 #summon #ship-pool .ssr-guarantee-panel{position:relative;isolation:isolate;overflow:hidden;box-sizing:border-box;width:100%;min-height:clamp(132px,34vw,190px);margin-top:11px;border:0;border-radius:9px;background:#081021 url("guaranteed-ssr-background.png") center/cover no-repeat;box-shadow:0 5px 18px #0009,0 0 13px #7c65dd36;text-align:center}
 #summon #ship-pool .ssr-guarantee-panel::before{position:absolute;inset:0;border:1px solid #bfcaff35;border-radius:inherit;background:linear-gradient(180deg,transparent 38%,#050a14aa 62%,#050a1488);content:"";pointer-events:none}
-#summon #ship-pool .ssr-guarantee-spark-layer{position:absolute;z-index:2;left:15%;top:40%;width:70%;height:10px;pointer-events:none}
+#summon #ship-pool .ssr-guarantee-spark-layer{position:absolute;z-index:2;left:15%;top:40%;width:70%;height:10px;pointer-events:none;container-type:inline-size}
 #summon #ship-pool .ssr-guarantee-spark-layer::before{position:absolute;top:50%;left:0;width:100%;height:1px;transform:translateY(-50%);background:linear-gradient(90deg,transparent,#f3c55c88 12%,#fff5d9 50%,#f3c55c88 88%,transparent);box-shadow:0 0 4px #ffdc72,0 0 9px #f6a92f77;content:""}
 #summon #ship-pool .ssr-guarantee-spark-layer i{position:absolute;top:50%;left:-4%;width:10px;height:10px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#fff 0 13%,#fff9d5 23%,#ffd552 43%,#ff871e 62%,transparent 76%);filter:drop-shadow(0 0 3px #fff0a1) drop-shadow(0 0 8px #ff9d24);animation:ssr-banner-spark 3.2s ease-in-out infinite}
 #summon #ship-pool .ssr-guarantee-spark-layer i::before{position:absolute;top:50%;right:42%;width:30px;height:2px;transform:translateY(-50%);border-radius:50%;background:linear-gradient(90deg,transparent,#f87818aa 35%,#ffca54 78%,#fff7d2);box-shadow:0 0 4px #ffa82c;content:""}
 #summon #ship-pool .ssr-guarantee-spark-layer i b{position:absolute;top:50%;left:52%;display:block;width:var(--spark-length,26px);height:1px;transform-origin:left center;transform:rotate(var(--spark-angle,180deg)) scaleX(.2);border-radius:99px;background:linear-gradient(90deg,#fffbe1 0%,#ffd058 30%,#ff8c1e 70%,transparent 100%);box-shadow:0 0 3px #ffb539;opacity:0;animation:ssr-spark-ray .52s ease-out infinite;animation-delay:var(--spark-delay,0s)}
 #summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(1){--spark-angle:145deg;--spark-length:24px;--spark-delay:-.03s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(2){--spark-angle:158deg;--spark-length:34px;--spark-delay:-.19s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(3){--spark-angle:171deg;--spark-length:43px;--spark-delay:-.31s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(4){--spark-angle:184deg;--spark-length:37px;--spark-delay:-.11s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(5){--spark-angle:197deg;--spark-length:31px;--spark-delay:-.42s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(6){--spark-angle:210deg;--spark-length:41px;--spark-delay:-.23s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(7){--spark-angle:223deg;--spark-length:28px;--spark-delay:-.37s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(8){--spark-angle:235deg;--spark-length:35px;--spark-delay:-.16s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(9){--spark-angle:248deg;--spark-length:22px;--spark-delay:-.47s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(10){--spark-angle:265deg;--spark-length:29px;--spark-delay:-.27s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(11){--spark-angle:280deg;--spark-length:19px;--spark-delay:-.08s}#summon #ship-pool .ssr-guarantee-spark-layer i b:nth-child(12){--spark-angle:300deg;--spark-length:25px;--spark-delay:-.34s}
-@keyframes ssr-banner-spark{0%,5%{left:-4%;opacity:0}12%{opacity:1}47%{opacity:1}88%{left:104%;opacity:.95}94%,100%{left:104%;opacity:0}}
+@keyframes ssr-banner-spark{0%,5%{translate:0 0;opacity:0}12%{opacity:1}47%{opacity:1}88%{translate:108cqw 0;opacity:.95}94%,100%{translate:108cqw 0;opacity:0}}
 @keyframes ssr-spark-ray{0%,10%{transform:rotate(var(--spark-angle)) scaleX(.05);opacity:0}25%{opacity:1}100%{transform:rotate(var(--spark-angle)) scaleX(1);opacity:0}}
 #summon #ship-pool .ssr-guarantee-selected{position:absolute;left:50%;top:70%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:72%;min-height:72px;margin:0;padding:2px 4px;border:1px solid transparent;border-radius:8px;background:transparent;color:#fff8e5;text-align:center;cursor:pointer;transition:filter .15s,transform .15s;text-shadow:0 1px 4px #000,0 0 8px #000}
 #summon #ship-pool .ssr-guarantee-selected:hover,#summon #ship-pool .ssr-guarantee-selected:focus-visible{border-color:transparent;background:transparent;transform:translate(-50%,-52%)}

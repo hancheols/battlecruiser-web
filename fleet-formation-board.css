@@ -96,17 +96,20 @@
 /* 숨쉬기: 같은 그림을 빛으로 겹쳐 4초 주기로 은은하게 밝아짐 */
 #collection .formation-stage .board-glow{inset:0;background:url('fleet-formation-board-v5.png') center/100% 100% no-repeat;mix-blend-mode:screen;filter:saturate(1.4) brightness(1.1);opacity:0;animation:board-breathe 4.2s ease-in-out infinite}
 /* 회전 광택: 같은 그림의 밝은 사본을 회전하는 부채꼴로 보여 네온선·격자를 따라 빛이 돈다 */
-#collection .formation-stage .board-sweep{inset:0;background:url('fleet-formation-board-v5.png') center/100% 100% no-repeat;mix-blend-mode:screen;filter:brightness(1.7) saturate(1.5);opacity:.85;
-  -webkit-mask:conic-gradient(from var(--board-sweep-angle) at 50% 50%,transparent 0deg,transparent 300deg,#000 350deg,transparent 360deg);mask:conic-gradient(from var(--board-sweep-angle) at 50% 50%,transparent 0deg,transparent 300deg,#000 350deg,transparent 360deg);
-  animation:board-sweep 9s linear infinite}
+#collection .formation-stage .board-fx{container-type:size}
+#collection .formation-stage .board-sweep{inset:0;overflow:hidden;mix-blend-mode:screen;opacity:.85}
+/* 발열 방지: 가림막(mask) 각도를 매 프레임 바꾸지 않는다. 부채꼴 가림막을 씌운 큰 판(arm)을 돌리고, 그 안의 밝은 그림은 반대로 돌려 제자리에 둔다(그래픽 칩이 처리). */
+#collection .formation-stage .board-sweep-arm{position:absolute;left:50%;top:50%;width:150cqmax;height:150cqmax;margin:-75cqmax 0 0 -75cqmax;-webkit-mask:conic-gradient(from 0deg at 50% 50%,transparent 0deg,transparent 300deg,#000 350deg,transparent 360deg);mask:conic-gradient(from 0deg at 50% 50%,transparent 0deg,transparent 300deg,#000 350deg,transparent 360deg);will-change:transform;animation:board-sweep 9s linear infinite}
+#collection .formation-stage .board-sweep-img{position:absolute;left:50%;top:50%;width:100cqw;height:100cqh;margin:-50cqh 0 0 -50cqw;background:url('fleet-formation-board-v5.png') center/100% 100% no-repeat;filter:brightness(1.7) saturate(1.5);will-change:transform;animation:board-sweep-counter 9s linear infinite}
 /* 주사선: 아주 옅은 가로 줄이 천천히 흐르고 가끔 미세하게 깜빡임 */
-#collection .formation-stage .board-scanlines{background:repeating-linear-gradient(180deg,#8fe4ff14 0 1px,transparent 1px 4px);mix-blend-mode:screen;animation:board-scanlines 3s linear infinite,board-flicker 7.3s steps(1,end) infinite}
+#collection .formation-stage .board-scanlines{mix-blend-mode:screen}
+#collection .formation-stage .board-scanlines::before{content:"";position:absolute;left:0;right:0;top:-8px;bottom:0;background:repeating-linear-gradient(180deg,#8fe4ff14 0 1px,transparent 1px 4px);will-change:transform,opacity;animation:board-scanlines 3s linear infinite,board-flicker 7.3s steps(1,end) infinite}
 /* 금속 틀의 주황 램프: 램프마다 다른 박자로 깜빡임 */
 #collection .formation-stage .board-lamp{width:7%;height:2.2%;margin:-1.1% 0 0 -3.5%;border-radius:50%;mix-blend-mode:screen;
   background:radial-gradient(ellipse,#fff1c8 0%,#ffb347cc 30%,#ff7a1f55 58%,transparent 72%);animation:board-lamp var(--lamp-speed,3s) ease-in-out var(--lamp-delay,0s) infinite}
 @keyframes board-breathe{0%,100%{opacity:0}50%{opacity:.22}}
-@keyframes board-sweep{to{--board-sweep-angle:360deg}}
-@keyframes board-scanlines{to{background-position:0 8px}}
+@keyframes board-sweep{to{transform:rotate(360deg)}}@keyframes board-sweep-counter{to{transform:rotate(-360deg)}}
+@keyframes board-scanlines{to{transform:translateY(8px)}}
 @keyframes board-flicker{0%,100%{opacity:1}61%{opacity:1}62%{opacity:.4}63%{opacity:1}88%{opacity:.75}89%{opacity:1}}
 @keyframes board-lamp{0%,100%{opacity:.25}40%{opacity:.9}55%{opacity:.55}62%{opacity:1}}
-@media (prefers-reduced-motion:reduce){#collection .formation-stage .board-fx>*{animation:none!important}#collection .formation-stage .board-sweep{display:none}}
+@media (prefers-reduced-motion:reduce){#collection .formation-stage .board-fx>*,#collection .formation-stage .board-fx *,#collection .formation-stage .board-fx *::before{animation:none!important}#collection .formation-stage .board-sweep{display:none}}
