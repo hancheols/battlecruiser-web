@@ -5,17 +5,17 @@
     {
       id: 'daily', label: 'DAILY', code: 'DAILY OPERATIONS', reset: '갱신 13H 42M',
       missions: [
-        { id: 'research', icon: '⌬', title: '첫 연구', detail: '연구실에서 연구 1회 완료', tiers: [{ goal: 1, reward: { gold: 500, thorium: 20 } }] },
-        { id: 'patrol', icon: '◎', title: '전선 순찰', detail: '전선 전투 3회 완료', tiers: [{ goal: 3, reward: { gold: 800, thorium: 30 } }] },
-        { id: 'sweep', icon: '✦', title: '함대 소탕', detail: '적 함선 50기 격파', tiers: [{ goal: 50, reward: { gold: 1000, thorium: 40 } }] },
-        { id: 'resource', icon: '▰', title: '자원 확보', detail: '골드 2,000 획득', tiers: [{ goal: 2000, reward: { gold: 600, thorium: 30 } }] },
-        { id: 'scan', icon: '◇', title: '함선 탐색', detail: '함선 탐색 1회 완료', tiers: [{ goal: 1, reward: { gold: 900, thorium: 40 } }] },
-        { id: 'sortie', icon: '➤', title: '신속 출격', detail: '프리깃 함선 1회 출격', tiers: [{ goal: 1, reward: { gold: 700, thorium: 30 } }] },
-        { id: 'arena-join', icon: '♜', title: '아레나 참여', detail: '아레나 전투 1회 참여', tiers: [{ goal: 1, reward: { gold: 1200, thorium: 50 } }] }
+        { id: 'research', icon: '⌬', title: '첫 연구', detail: '연구실에서 연구 1회 완료', tiers: [{ goal: 1, reward: { gold: 1500, thorium: 20 } }] },
+        { id: 'patrol', icon: '◎', title: '전선 순찰', detail: '전선 전투 3회 완료', tiers: [{ goal: 3, reward: { gold: 2400, thorium: 30 } }] },
+        { id: 'sweep', icon: '✦', title: '함대 소탕', detail: '적 함선 50기 격파', tiers: [{ goal: 50, reward: { gold: 3000, thorium: 40 } }] },
+        { id: 'resource', icon: '▰', title: '자원 확보', detail: '골드 2,000 획득', tiers: [{ goal: 2000, reward: { gold: 1800, thorium: 30 } }] },
+        { id: 'scan', icon: '◇', title: '함선 탐색', detail: '함선 탐색 1회 완료', tiers: [{ goal: 1, reward: { gold: 2700, thorium: 40 } }] },
+        { id: 'sortie', icon: '➤', title: '신속 출격', detail: '프리깃 함선 1회 출격', tiers: [{ goal: 1, reward: { gold: 2100, thorium: 30 } }] },
+        { id: 'arena-join', icon: '♜', title: '아레나 참여', detail: '아레나 전투 1회 참여', tiers: [{ goal: 1, reward: { gold: 3600, thorium: 50 } }] }
       ],
       milestones: [
-        { goal: 2, gold: 1000, thorium: 50 },
-        { goal: 4, gold: 2000, thorium: 100 },
+        { goal: 2, gold: 3000, thorium: 50 },
+        { goal: 4, gold: 6000, thorium: 100 },
         { goal: 7, items: [{ itemId: 'scoutTron', amount: 10 }] }
       ]
     },

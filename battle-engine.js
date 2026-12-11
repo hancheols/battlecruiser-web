@@ -9971,7 +9971,8 @@
   }
   function turtleShockHit(target, direction, push, color) {
     if (!target?.el) return;
-    if (isChargeImmune(target)) { addTurtleFx('turtle-shock-hitburst', pointOf(target)); return; }
+    // 돌격·순간이동 중인 함선도 맞은 고리는 퍼지며 사라져야 한다(애니메이션 없이 두면 그 자리에 고리가 남는다).
+    if (isChargeImmune(target)) { turtleShockHitburst(target, color); return; }
     // 보스 중에는 가운데 맞춤을 translate(-50% -50%)로 잡는 것이 있다. 충격파는 그 현재 위치를 기준으로 밀고 돌아와야 한다.
     const baseTranslate = getComputedStyle(target.el).translate;
     const [baseX, baseY] = baseTranslate && baseTranslate !== 'none' ? baseTranslate.split(' ') : ['0px', '0px'];
@@ -9980,9 +9981,12 @@
       { translate: `calc(${baseX} + ${direction.x * push}px) calc(${baseY} + ${direction.y * push}px)`, offset: .25 },
       { translate: `${baseX} ${baseY}` }
     ], 420, { easing: 'cubic-bezier(.2,.7,.3,1)' }, false);
+    turtleShockHitburst(target, color);
+  }
+  function turtleShockHitburst(target, color) {
     const ring = addTurtleFx('turtle-shock-hitburst', pointOf(target));
-    ring.style.setProperty('--turtle-shock-color', color);
-    turtleAnimate(ring, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }], 360);
+    if (color) ring.style.setProperty('--turtle-shock-color', color);
+    if (!turtleAnimate(ring, [{ transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 }, { transform: 'translate(-50%,-50%) scale(1.7)', opacity: 0 }], 360)) ring.remove();
   }
 
   function turtleShockCracks(bow, range) {

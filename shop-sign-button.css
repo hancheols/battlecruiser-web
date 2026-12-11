@@ -5,7 +5,7 @@
 #command-deck .deck-shortcut.store:active{left:-1vw!important;right:auto!important;top:calc(185px + 2vh)!important;width:min(30.8vw,123px)!important;height:min(20.54vw,82px)!important;padding:0!important;gap:0!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;outline:0!important;filter:none!important;transform:none!important;clip-path:none!important;display:block!important;overflow:visible!important}
 #command-deck .deck-shortcut.store::before,
 #command-deck .deck-shortcut.store::after{content:none!important;display:none!important;border:0!important;background:none!important;box-shadow:none!important}
-#command-deck .deck-shortcut.store .deck-shop-sign{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:left center!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 3px 5px #0009) drop-shadow(0 0 4px #37e8ffb3) drop-shadow(0 0 9px #258dff73);animation:shop-sign-neon-pulse 2.6s ease-in-out infinite}
+#command-deck .deck-shortcut.store .deck-shop-sign{display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;object-fit:contain!important;object-position:left center!important;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;filter:drop-shadow(0 3px 5px #0009) drop-shadow(0 0 4px #37e8ffb3) drop-shadow(0 0 9px #258dff73);animation:none}
 @keyframes shop-sign-neon-pulse{0%,100%{filter:drop-shadow(0 3px 5px #0009) drop-shadow(0 0 4px #37e8ffb3) drop-shadow(0 0 9px #258dff73)}50%{filter:drop-shadow(0 3px 5px #0009) drop-shadow(0 0 8px #42f0ff) drop-shadow(0 0 19px #258dffcc) drop-shadow(0 0 26px #277dff70)}}
 #command-deck .deck-shortcut.store::after{content:none!important;display:none!important}
 #command-deck .deck-shortcut.store>.shop-sign-sparkle{position:absolute;z-index:2;display:grid!important;place-items:center;width:14px;height:14px;padding:0!important;border:0!important;background:none!important;box-shadow:none!important;color:#fffbd2;font:900 13px/1 var(--font-body);letter-spacing:0;text-shadow:0 0 4px #fff,0 0 9px #ffdc64,0 0 15px #ff9f35;pointer-events:none;opacity:0;animation:shop-sign-twinkle 6s ease-in-out infinite}
@@ -20,3 +20,8 @@
 #command-deck button.deck-shortcut.store>.deck-shop-label::before{content:"✦";left:5px}
 #command-deck button.deck-shortcut.store>.deck-shop-label::after{content:"✧";right:5px;animation-delay:.9s}
 @media (max-width:480px){#command-deck button.deck-shortcut.store>.deck-shop-label{width:calc(72 * var(--bridge-u))!important;font-size:clamp(8px,calc(11 * var(--bridge-u)),11px)!important}}
+
+/* 발열 방지: 그림자 필터를 매 프레임 바꾸지 않고, 강한 네온을 그린 복사본의 밝기만 움직인다. */
+#command-deck .deck-shortcut.store>.deck-shop-sign-glow{position:absolute!important;inset:0!important;z-index:0;display:block!important;width:100%!important;height:100%!important;object-fit:contain;object-position:left center;pointer-events:none;filter:drop-shadow(0 0 8px #42f0ff) drop-shadow(0 0 19px #258dffcc) drop-shadow(0 0 26px #277dff70);opacity:0;will-change:opacity;animation:shop-sign-neon-glow 2.6s ease-in-out infinite}
+#command-deck .deck-shortcut.store>.deck-shop-sign{position:relative;z-index:1}
+@keyframes shop-sign-neon-glow{50%{opacity:1}}

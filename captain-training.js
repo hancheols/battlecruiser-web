@@ -86,7 +86,7 @@
   ];
   const byId = Object.fromEntries(CAPTAINS.map(c => [c.id, c]));
 
-  // 고급 함장 발견: 이 함장을 훈련할 때 5% 확률로 순서대로 발견한다. 다 발견하면 5%는 진급 시험이 된다.
+  // 고급 함장 발견: 어느 함장을 훈련해도 5% 확률로 발견한다(소개해 줄 함장을 이미 영입한 쪽을 먼저, 그다음 순서대로). 다 발견하면 5%는 진급 시험이 된다.
   const LINKS = { hero: ['moreau', 'holm', 'lima'], amara: ['chen'], malik: ['weiss'], luca: ['hassan'] };
   const FINDER = Object.fromEntries(Object.entries(LINKS).flatMap(([from, list]) => list.map(id => [id, from])));
   const DISCOVERY = {
@@ -142,7 +142,8 @@
   const passiveOf = (c, level, bt = btOf(c.id)) => grow(GRADE[c.grade].passive.map(v => v * (c.scale || 1)), level, bt);
   const skillValue = (c, level, bt = btOf(c.id)) => grow(c.skill.range, level, bt);
   const discovered = id => Boolean(state.discovered[id] || owned(id) || !byId[id]?.fee);
-  const nextFind = id => (LINKS[id] || []).find(x => !discovered(x)) || null;
+  const FIND_ORDER = Object.values(LINKS).flat();
+  const nextFind = () => { const left = FIND_ORDER.filter(x => !discovered(x)); return left.find(x => owned(FINDER[x])) || left[0] || null; };
   const lootCount = id => count(window.getExplorationLootInventory?.()?.[id]);
 
   const profile = () => read(PROFILE_KEY) || {};
@@ -706,7 +707,7 @@
       let gain = BASE_EXP;
       const roll = Math.random();
       if (roll < SPECIAL_CHANCE) {
-        const find = nextFind(id);
+        const find = nextFind();
         if (find) { state.discovered[find] = true; result.found.push(find); } else result.exams += 1;
       } else if (roll < SPECIAL_CHANCE + DOUBLE_CHANCE) { gain *= 2; result.doubles += 1; }
       const m = Math.random();

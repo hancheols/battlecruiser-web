@@ -82,7 +82,7 @@ window.addEventListener('DOMContentLoaded', () => {
       <div class="deck-caption"><span>현재 작전 위치 · 태양계</span><b>화성 · MARS</b></div>
       <button class="deck-shortcut research deck-command-button bridge-service-button" type="button" aria-label="연구실" onclick="openResearchLab()"><span class="deck-command-copy"><b>연구실</b></span><i class="deck-action-badge service-badge research-badge" aria-hidden="true"><svg viewBox="0 0 48 48"><circle class="badge-ring" cx="24" cy="23" r="18"/><ellipse class="badge-mark" cx="24" cy="23" rx="15" ry="6" transform="rotate(-32 24 23)"/><ellipse class="badge-mark" cx="24" cy="23" rx="15" ry="6" transform="rotate(32 24 23)"/><circle class="badge-core" cx="24" cy="23" r="3"/><path class="badge-mark" d="M17 43h14M21 40h6"/></svg></i></button>
       <button class="deck-shortcut hangar deck-command-button bridge-service-button" type="button" aria-label="격납고" title="격납고" onclick="openFleetHangar()"><span class="deck-command-copy"><b>격납고</b></span><i class="deck-action-badge service-badge hangar-badge" aria-hidden="true"><svg viewBox="0 0 48 48"><path class="badge-ring" d="M7 38V15L15 7h18l8 8v23H7Z"/><path class="badge-mark" d="M13 37V19l5-5h12l5 5v18M18 37V23h12v14M11 41h26"/><path class="badge-detail" d="m17 29 7-4 7 4-7 3-7-3Z"/><path class="badge-mark" d="M24 32v4M19 35h10"/></svg></i></button>
-      <button class="deck-shortcut store" aria-label="상점" onclick="openAlienShop()"><img class="deck-shop-sign" src="shop-sign.png" alt="상점 SHOP" /><span class="deck-shop-label" aria-hidden="true">상점</span><span class="shop-sign-sparkle sparkle-a" aria-hidden="true">✦</span><span class="shop-sign-sparkle sparkle-b" aria-hidden="true">✦</span><span class="shop-sign-sparkle sparkle-c" aria-hidden="true">✦</span></button>
+      <button class="deck-shortcut store" aria-label="상점" onclick="openAlienShop()"><img class="deck-shop-sign-glow" src="shop-sign.png" alt="" aria-hidden="true" /><img class="deck-shop-sign" src="shop-sign.png" alt="상점 SHOP" /><span class="deck-shop-label" aria-hidden="true">상점</span><span class="shop-sign-sparkle sparkle-a" aria-hidden="true">✦</span><span class="shop-sign-sparkle sparkle-b" aria-hidden="true">✦</span><span class="shop-sign-sparkle sparkle-c" aria-hidden="true">✦</span></button>
       <button class="deck-shortcut events" type="button" aria-label="이벤트"><i aria-hidden="true"><img class="deck-event-active-icon" src="icons/first-token-event.png" alt="생애 첫 증표" /></i><span>이벤트</span></button>
       <button class="deck-shortcut events arena-menu" type="button" aria-label="아레나" onclick="openArena()"><i aria-hidden="true"><img class="deck-event-active-icon" src="icons/arena-button.png" alt="아레나" /></i><span>아레나</span></button>
       <button class="deck-shortcut warehouse deck-command-button bridge-service-button" type="button" aria-label="물자창고" title="물자창고" onclick="openInventory()"><span class="deck-command-copy"><b>물자창고</b></span><i class="deck-action-badge service-badge warehouse-badge" aria-hidden="true"><svg viewBox="0 0 48 48"><path class="badge-mark" d="m8 22 10-5 10 5-10 5-10-5Zm0 0v12l10 5 10-5V22M18 27v12m3-17 10-5 9 5-9 5-10-5Zm7 5 3 1.5 9-4.5V22M31 28v11M6 42h36"/><path class="badge-detail" d="m22 14 9-4 9 4-9 4-9-4Z"/><path class="badge-mark" d="M22 14v4m18-4v4M31 18v4"/></svg></i></button>
@@ -1349,11 +1349,10 @@ function initializeFleetFormation(){
     ssrGuaranteePanel.querySelector('.ssr-guarantee-selected').onclick=openSsrGuaranteePicker;
     renderScoutPointsBar();
   };
-  // ── 탐색 포인트 교환소: 포인트는 모두에게 쌓이고, SR·SSR 교환은 누구나, L급 교환과 20% 할인은 Membership 전용 ──
+  // ── 탐색 포인트 교환소: 포인트는 모두에게 쌓이고, SR·SSR 교환은 누구나, L급 교환은 Membership 전용 ──
   const SCOUT_POINT_PRICES={SR:30,SSR:100,L:300};
-  const SCOUT_MEMBER_DISCOUNT=.8;
   const scoutMembership=()=>{try{return localStorage.getItem('starfleet-membership-unlocked-v1')==='1';}catch{return false;}};
-  const scoutPointPrice=rarity=>Math.round(SCOUT_POINT_PRICES[rarity]*(scoutMembership()?SCOUT_MEMBER_DISCOUNT:1));
+  const scoutPointPrice=rarity=>SCOUT_POINT_PRICES[rarity];
   let scoutPointsBar=null;
   const renderScoutPointsBar=()=>{
     if(!scoutPointsBar)return;
@@ -1369,9 +1368,9 @@ function initializeFleetFormation(){
     const ships=explorationShips.filter(ship=>ship.rarity===tab&&!frigateTaken(ship));
     const locked=tab==='L'&&!member,price=scoutPointPrice(tab);
     overlay.innerHTML=`<section class="scout-point-dialog" role="dialog" aria-modal="true" aria-label="탐색 포인트 교환"><header><div><small>SCOUT POINT EXCHANGE</small><h2>탐색 포인트 교환</h2></div><button type="button" class="scout-point-close" aria-label="닫기">×</button></header>
-      <p class="scout-point-balance">보유 포인트 <b>${ssrGuaranteeState.points.toLocaleString('ko-KR')}</b><span>탐색 1회마다 1포인트</span>${member?'<em>Membership 20% 할인 적용</em>':''}</p>
+      <p class="scout-point-balance">보유 포인트 <b>${ssrGuaranteeState.points.toLocaleString('ko-KR')}</b><span>탐색 1회마다 1포인트</span></p>
       <nav class="scout-point-tabs">${['SR','SSR','L'].map(r=>`<button type="button" data-scout-tab="${r}" class="rarity-${r}${r===tab?' selected':''}">${r}급<small>${scoutPointPrice(r)}P</small></button>`).join('')}</nav>
-      ${locked?'<p class="scout-point-lock">L급 함선 교환은 <b>Membership 이용자 전용</b>입니다. 외계 상점에서 Membership을 열면 L급 교환과 20% 할인이 적용됩니다.</p>':''}
+      ${locked?'<p class="scout-point-lock">L급 함선 교환은 <b>Membership 이용자 전용</b>입니다. 외계 상점에서 Membership을 열면 L급 함선을 교환할 수 있습니다.</p>':''}
       <div class="scout-point-grid">${ships.map(ship=>`<button type="button" class="scout-point-ship rarity-card-${ship.rarity}" data-scout-ship="${shipKey(ship)}" ${locked||ssrGuaranteeState.points<price?'disabled':''}><img src="${ship.image}" alt=""/><b>${ship.name}</b><span>${price}P</span></button>`).join('')}</div>
     </section>`;
     document.body.append(overlay);
@@ -1697,10 +1696,10 @@ function initializeFleetFormation(){
     if(!precisionSearch.type&&needShopFor(count)){againButton.classList.add('need-shop');againButton.textContent='상점으로 이동';againButton.onclick=()=>{removeShipExploreOverlay();window.openAlienShop?.('supply');};}
     else againButton.onclick=()=>startShipExploration(count,true);
     overlay.querySelector('.ship-explore-return').onclick=removeShipExploreOverlay;
-    const beginReveal=()=>{if(!overlay.isConnected)return;signal.remove();const revealMain=()=>{wrap.hidden=false;counter.hidden=false;if(count===10){stack.hidden=false;stack.classList.add('stack-active');}reveal(0);};revealMain();};
+    const beginReveal=()=>{if(!overlay.isConnected)return;signal.remove();overlay.classList.remove('signal-active');const revealMain=()=>{wrap.hidden=false;counter.hidden=false;if(count===10){stack.hidden=false;stack.classList.add('stack-active');}reveal(0);};revealMain();};
     // 첫 카드가 SSR·L이면 자체 예고 연출이 있으므로 일반 신호 단계를 짧게 줄인다.
     const firstRank=draws[0]?.kind==='ship'?(draws[0].ship.rarity||'R'):'';
-    if(skipSignal)requestAnimationFrame(beginReveal);else{const wait=['SSR','L'].includes(firstRank)?1200:3000,freq=signal.querySelector('.sig-freq');let mhz=140+Math.random()*20;signal.style.setProperty('--sig-time',`${wait}ms`);const tick=setInterval(()=>{if(!signal.isConnected){clearInterval(tick);return;}mhz+=(Math.random()-.5)*.9;if(freq)freq.textContent=mhz.toFixed(2);},90);setTimeout(beginReveal,wait);}
+    if(skipSignal)requestAnimationFrame(beginReveal);else{overlay.classList.add('signal-active');const wait=['SSR','L'].includes(firstRank)?1200:3000,freq=signal.querySelector('.sig-freq');let mhz=140+Math.random()*20;signal.style.setProperty('--sig-time',`${wait}ms`);const tick=setInterval(()=>{if(!signal.isConnected){clearInterval(tick);return;}mhz+=(Math.random()-.5)*.9;if(freq)freq.textContent=mhz.toFixed(2);},90);setTimeout(beginReveal,wait);}
   };
   window.summonCard=kind=>{
     if(!String(kind).includes('전함'))return legacySummonCard?.(kind);
