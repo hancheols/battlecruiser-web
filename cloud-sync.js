@@ -4,12 +4,14 @@
 (() => {
   'use strict';
   const API = '/api';
-  const META_KEY = 'starfleet-cloud-v1';           // { id, secret, revision } — 이 기기의 게스트 계정
+  const META_KEY = 'starfleet-cloud-v1';           // { id, secret, revision, pending } — 이 기기의 게스트 계정. pending 은 보냈지만 아직 답을 못 받은 저장의 지문
   const SCHEMA_VERSION = 1;
   const BACKUP_KEY = /^(starfleet-|planet-|neptune-|magenta-|kepler-|tapao-)[a-z0-9-]*$/;
   const SKIP_KEY = /^starfleet-(cloud|age)-/;   // 클라우드 계정 정보와 만 14세 확인은 이 기기에만 둔다(백업·복원 대상 아님)
   const CHECK_EVERY = 15000;
   const REQUEST_TIMEOUT = 8000;
+
+  const PENDING_MAX = 6;
 
   let meta = readMeta();
   let lastPushed = null;
@@ -22,7 +24,7 @@
   function readMeta() {
     try {
       const value = JSON.parse(localStorage.getItem(META_KEY) || 'null');
-      return value && /^[0-9a-f]{24}$/.test(value.id) && /^[0-9a-f]{64}$/.test(value.secret) ? { id: value.id, secret: value.secret, revision: Math.max(0, Number(value.revision) || 0) } : {};
+      return value && /^[0-9a-f]{24}$/.test(value.id) && /^[0-9a-f]{64}$/.test(value.secret) ? { id: value.id, secret: value.secret, revision: Math.max(0, Number(value.revision) || 0), pending: Array.isArray(value.pending) ? value.pending.slice(-PENDING_MAX) : [] } : {};
     } catch (_) { return {}; }
   }
   const writeMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (_) {} };
@@ -57,30 +59,76 @@
     return true;
   }
 
-  async function push(keepalive = false) {
+  // 저장 내용의 지문(53비트). 보낸 저장과 서버의 저장이 같은 것인지 확인하는 데만 쓴다.
+  function fingerprint(text) {
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (let index = 0; index < text.length; index += 1) {
+      const code = text.charCodeAt(index);
+      a = Math.imul(a ^ code, 2654435761);
+      b = Math.imul(b ^ code, 1597334677);
+    }
+    return `${text.length.toString(36)}-${(a >>> 0).toString(36)}${(b >>> 0).toString(36)}`;
+  }
+
+  // 서버 리비전이 이 기기가 알던 것과 다를 때, 정말 다른 기기의 저장인지 가린다. 같은 기기의 저장이면 리비전만 맞추고 true.
+  // 저장을 보낸 직후 게임을 끄거나 통신이 끊기면 서버에는 저장됐는데 답을 못 받아 리비전이 어긋난다.
+  async function adoptOwnSave(server) {
+    const stored = readMeta();   // 같은 기기의 다른 창이 먼저 저장했을 수 있다(저장 공간은 함께 쓴다)
+    if (meta.id && stored.id && stored.id !== meta.id) return false;
+    let own = stored.id === meta.id && stored.revision === server.revision;
+    if (!own && !server.empty) own = [...(meta.pending || []), ...(stored.pending || [])].includes(fingerprint(JSON.stringify(server.data)));
+    if (!own && !server.empty) {
+      // 구글 연동을 하지 않은 계정은 이 기기에서만 쓸 수 있다. 다만 서버 쪽 진행이 더 앞서 있으면 묻는다.
+      const ahead = (summarize(server.data)?.gates || 0) > (summarize(snapshot())?.gates || 0);
+      if (!ahead) {
+        const response = await request('/account', { headers: authHeaders() }).catch(() => null);
+        const account = response?.ok ? await response.json().catch(() => null) : null;
+        own = Array.isArray(account?.identities) && !account.identities.length && saveBackup(BACKUP_SERVER, server.data, server.revision);
+      }
+    }
+    if (!own) return false;
+    meta.revision = server.revision;
+    meta.pending = [];
+    writeMeta();
+    return true;
+  }
+
+  async function push(keepalive = false, retry = true) {
     if (busy || conflict || disabled || !meta.id) return false;
     const data = snapshot();
     if (!Object.keys(data).length) return false;
     const text = JSON.stringify(data);
     if (text === lastPushed) return false;
     busy = true;
+    let again = false;
     try {
+      meta.pending = [...(meta.pending || []), fingerprint(text)].slice(-PENDING_MAX);
+      const other = readMeta();
+      if (other.id === meta.id && other.revision > meta.revision) meta.revision = other.revision;
+      writeMeta();   // 답을 받기 전에 게임이 꺼져도 다음 실행에서 자기 저장을 알아볼 수 있게 먼저 적어 둔다
       const response = await request('/save', { method: 'PUT', headers: authHeaders(), keepalive, body: JSON.stringify({ baseRevision: meta.revision, schemaVersion: SCHEMA_VERSION, data }) });
       if (response.ok) {
         meta.revision = (await response.json()).revision;
+        meta.pending = [];
         writeMeta();
         lastPushed = text;
         lastError = '';
         return true;
       }
       lastError = `save ${response.status}`;
-      if (response.status === 409) markConflict(await response.json().catch(() => ({})));
+      if (response.status === 409) {
+        const current = await request('/save', { headers: authHeaders() });
+        if (!current.ok) return false;   // 서버 저장을 확인하지 못했다 → 다음 자동 저장 때 다시 가린다
+        const server = await current.json();
+        if (retry && await adoptOwnSave(server)) again = true;
+        else markConflict(server);
+      }
       else if (response.status === 401) { meta = {}; writeMeta(); }   // 서버가 이 계정을 모르면 다음 시작 때 새 게스트로 다시 시작한다
       else if (response.status === 503) disabled = true;               // 서버 저장소가 아직 준비되지 않았다
     } catch (error) {
       lastError = String(error?.message || error);
     } finally { busy = false; }
-    return false;
+    return again ? push(keepalive, false) : false;
   }
 
   // 서버의 저장 리비전이 이 기기가 알던 것과 다르면(다른 기기에서 저장했다는 뜻) 덮어쓰지 않고 멈춘 뒤 알린다.
@@ -141,7 +189,7 @@
       if (response.status === 503) { disabled = true; return; }
       if (!response.ok) { lastError = `load ${response.status}`; return; }
       const server = await response.json();
-      if (!server.empty && server.revision !== meta.revision) { markConflict(server); return; }
+      if (!server.empty && server.revision !== meta.revision && !(await adoptOwnSave(server))) { markConflict(server); return; }
       await push();   // 서버에 저장이 없으면 기기 데이터를 처음 한 번 올린다(기존 사용자 이전)
       await checkGrants(0);
     } catch (error) {
@@ -217,6 +265,7 @@
         Object.entries(server.data || {}).forEach(([key, value]) => { if (BACKUP_KEY.test(key) && !SKIP_KEY.test(key)) localStorage.setItem(key, value); });
       } else if (!server.empty && !saveBackup(BACKUP_SERVER, server.data, server.revision)) return { status: 'error', error: 'backup-failed' };
       meta.revision = server.revision || 0;
+      meta.pending = [];
       writeMeta();
       conflict = false;
       lastPushed = choice === 'server' ? JSON.stringify(snapshot()) : null;
