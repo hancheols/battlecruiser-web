@@ -415,7 +415,7 @@
     if (slot.kind === 'ship' && window.isFrigateOwned?.(slot.shipName)) { showToast('이미 보유한 프리깃입니다.'); return; }
     const d = membershipDescriptor(slot);
     const current = balances();
-    if (Number(current[d.currency]) < d.price) { showToast(`${d.unit}이 부족합니다.`); return; }
+    if (Number(current[d.currency]) < d.price) { showToast(`${d.unit}${(d.unit.charCodeAt(d.unit.length - 1) - 0xAC00) % 28 ? '이' : '가'} 부족합니다.`); return; }
     if (slot.kind === 'ship' && !window.grantMembershipShip?.(slot.shipName)) { showToast('함선을 지급하지 못했습니다.'); return; }
     current[d.currency] -= d.price;
     if (slot.kind === 'drone') window.grantExplorationLoot?.('precisionScout', slot.amount);
@@ -613,7 +613,7 @@
     }
     if (Math.max(0, Number(current[good.currency]) || 0) < good.price) {
       closePurchase();
-      showToast(`${CURRENCIES[good.currency].name}가 부족합니다.`);
+      showToast(`${CURRENCIES[good.currency].name}${(CURRENCIES[good.currency].name.slice(-1).charCodeAt(0) - 0xAC00) % 28 ? '이' : '가'} 부족합니다.`);
       return;
     }
     if (good.rewardType === 'thorium') {

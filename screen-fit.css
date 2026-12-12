@@ -4,3 +4,41 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{word-break:keep-all;overflow-wrap:break-word}
 /* 화면이 낮을 때 함교의 별 지도 글자가 아래 버튼(랭킹·미션) 뒤에 가려지지 않게 위로 올립니다. */
 #command-deck .bridge-map-label{top:min(60%,calc(100% - 150px - min(100vw,480px) * .46))!important}
+
+/* ── 글자 밀림·잘림 방지(한 줄 글자의 크기 맞춤은 text-fit.js) ── */
+/* 상단 자원: 숫자가 길면 아래 줄로 밀려 사라지지 않고 같은 줄에서 작아집니다. */
+.captain-hud .captain-balances>span{display:flex;align-items:center}
+.captain-hud .captain-balances>span>b{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap}
+/* 함선 카드: 무기 종류가 많으면(판도라 등) 말줄임 대신 다음 줄로 이어 보여 줍니다. */
+.codex-ship-card .ship-type-attack.ship-type-attack,.fleet-ship-choice .ship-type-attack.ship-type-attack{max-width:100%;overflow:visible;white-space:normal;word-break:keep-all;text-overflow:clip}
+.owned-ship-choice .owned-ship-name.owned-ship-name{display:flex!important;overflow:hidden}
+.owned-library-summary>b{min-width:0;overflow:hidden;white-space:nowrap}
+/* 미션 화면 */
+.mission-header .mission-reset{flex:none;max-width:40%}
+.mission-header .mission-reset b,.mission-header .mission-reset span{white-space:nowrap}
+.mission-panel .mission-tabs button{height:auto;min-height:43px}
+.mission-panel .mission-tabs button.selected{height:auto;min-height:49px}
+/* 함장 프로필·훈련·설정 */
+.captain-profile-actions button{min-width:0}
+.captain-profile-actions button>b{display:block;max-width:100%;overflow:hidden;white-space:nowrap;text-align:center}
+.captain-edit-name .captain-pencil{display:grid;place-items:center;padding:0}
+.ct-manual span{flex:1 1 0}
+.ct-manual b,.ct-manual em{overflow:hidden}
+.captain-select-overlay .captain-settings-dialog .cs-row-copy small{white-space:normal;overflow:visible;word-break:keep-all}
+.mission-panel .mission-info header small{white-space:normal;overflow:visible;word-break:keep-all}
+/* 함교: MISSION 글자가 오른쪽 달성 표시를 덮지 않게 하고, 출격 버튼의 세 줄이 버튼 안에 들어가게 합니다. */
+#command-deck .deck-command-button .deck-command-copy{grid-template-columns:minmax(0,1fr)}
+#command-deck .deck-command-button .deck-command-copy b{white-space:nowrap}
+#command-deck .deck-launch b{line-height:1}
+/* 물자창고: 자원 숫자가 제목을 밀지 않게 하고, 긴 물품 이름은 두 줄로 보여 줍니다. */
+.inventory-dialog .inventory-heading{gap:6px}
+.inventory-dialog .inventory-resource-badges{flex:0 1 auto}
+.inventory-dialog .inventory-resource-badges>span{flex:0 1 auto;min-width:0;overflow:hidden;box-sizing:border-box}
+.inventory-dialog .inventory-item small{white-space:normal;overflow:visible;word-break:keep-all;line-height:1.15}
+.first-token-ship .first-token-zoom{display:grid;place-items:center;padding:0;line-height:1;overflow:hidden}
+.inventory-ticket-codex.inventory-ticket-codex .codex-categories.inventory-ticket-tabs{grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
+/* 함선 강화 비교표: 항목 이름은 한 줄로 두고, 긴 무기 종류만 줄을 바꿉니다. */
+#ship-detail-modal .enhancement-status-grid section>div>b{flex:none;white-space:nowrap}
+/* 연합 CREDIT: 상단 정보의 빈 셋째 줄에 작게 */
+.union-credit.is-low{gap:0 5px;padding:2px 6px;border-radius:8px;line-height:1.15}
+.union-credit.is-low b{font-size:9px;letter-spacing:.06em}.union-credit.is-low strong{font-size:11px}.union-credit.is-low small{font-size:8.5px;white-space:nowrap}

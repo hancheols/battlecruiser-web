@@ -686,8 +686,10 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     const dev = union?.dev || window.Online?.devSnapshot?.();
     // 화면 내용을 가리지 않게 상단 함장 정보의 빈자리에 둔다. 자리가 모자라는 좁은 화면에서는 상단 바 바로 아래에 둔다.
     const hud = document.querySelector('#persistent-hud .fixed-top'), balance = hud?.querySelector('.captain-drone-balance')?.getBoundingClientRect(), shipLine = hud?.querySelector('.captain-ship-line')?.getBoundingClientRect();
-    const place = balance && shipLine && balance.left - 116 >= 96 ? `top:${Math.round(shipLine.top)}px;right:${Math.round(innerWidth - balance.left + 5)}px` : `top:${Math.round(hud?.getBoundingClientRect().bottom || 96) + 6}px;right:8px`;
-    return `<div class="union-credit" style="${place}" role="status" aria-label="내 CREDIT"><b>CREDIT</b><strong>${num(dev?.credit)}</strong><small>${dev ? `오늘 기여 ${num(dev.today)}/${num(dev.dailyCap)}` : '정식 연합부터 적립'}</small></div>`;
+    // 둘째 줄에는 함선·무기 단계·최고 함장이 이어지므로, 비어 있는 셋째 줄(증표 오른쪽)에 작게 둔다.
+    const token = hud?.querySelector('.captain-lifetime b')?.getBoundingClientRect(), low = Boolean(balance && token && token.right + 92 <= balance.left);
+    const place = low ? `top:${Math.round(token.top) - 5}px;right:${Math.round(innerWidth - balance.left + 4)}px` : balance && shipLine && balance.left - 116 >= 96 ? `top:${Math.round(shipLine.top)}px;right:${Math.round(innerWidth - balance.left + 5)}px` : `top:${Math.round(hud?.getBoundingClientRect().bottom || 96) + 6}px;right:8px`;
+    return `<div class="union-credit${low ? ' is-low' : ''}" style="${place}" role="status" aria-label="내 CREDIT"><b>CREDIT</b><strong>${num(dev?.credit)}</strong><small>${dev ? `오늘 기여 ${num(dev.today)}/${num(dev.dailyCap)}` : '정식 연합부터 적립'}</small></div>`;
   }
 
   let rendering = false, again = false;
