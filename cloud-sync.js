@@ -4,7 +4,7 @@
 (() => {
   'use strict';
   const API = '/api';
-  const META_KEY = 'starfleet-cloud-v1';           // { id, secret, revision, pending } — 이 기기의 게스트 계정. pending 은 보냈지만 아직 답을 못 받은 저장의 지문
+  const META_KEY = 'starfleet-cloud-v1';           // { id, secret, revision, pending, playedAt } — 이 기기의 게스트 계정. pending 은 보냈지만 아직 답을 못 받은 저장의 지문, playedAt 은 이 기기에서 마지막으로 진행이 바뀐 때
   const SCHEMA_VERSION = 1;
   const BACKUP_KEY = /^(starfleet-|planet-|neptune-|magenta-|kepler-|tapao-)[a-z0-9-]*$/;
   const SKIP_KEY = /^starfleet-(cloud|age)-/;   // 클라우드 계정 정보와 만 14세 확인은 이 기기에만 둔다(백업·복원 대상 아님)
@@ -24,7 +24,7 @@
   function readMeta() {
     try {
       const value = JSON.parse(localStorage.getItem(META_KEY) || 'null');
-      return value && /^[0-9a-f]{24}$/.test(value.id) && /^[0-9a-f]{64}$/.test(value.secret) ? { id: value.id, secret: value.secret, revision: Math.max(0, Number(value.revision) || 0), pending: Array.isArray(value.pending) ? value.pending.slice(-PENDING_MAX) : [] } : {};
+      return value && /^[0-9a-f]{24}$/.test(value.id) && /^[0-9a-f]{64}$/.test(value.secret) ? { id: value.id, secret: value.secret, revision: Math.max(0, Number(value.revision) || 0), pending: Array.isArray(value.pending) ? value.pending.slice(-PENDING_MAX) : [], playedAt: Math.max(0, Number(value.playedAt) || 0) } : {};
     } catch (_) { return {}; }
   }
   const writeMeta = () => { try { localStorage.setItem(META_KEY, JSON.stringify(meta)); } catch (_) {} };
@@ -77,6 +77,7 @@
     if (meta.id && stored.id && stored.id !== meta.id) return false;
     let own = stored.id === meta.id && stored.revision === server.revision;
     if (!own && !server.empty) own = [...(meta.pending || []), ...(stored.pending || [])].includes(fingerprint(JSON.stringify(server.data)));
+    if (!own && !server.empty) own = !differingKeys(server.data, snapshot()).length;   // 내용이 같으면 고를 것이 없다
     if (!own && !server.empty) {
       // 구글 연동을 하지 않은 계정은 이 기기에서만 쓸 수 있다. 다만 서버 쪽 진행이 더 앞서 있으면 묻는다.
       const ahead = (summarize(server.data)?.gates || 0) > (summarize(snapshot())?.gates || 0);
@@ -105,6 +106,7 @@
       meta.pending = [...(meta.pending || []), fingerprint(text)].slice(-PENDING_MAX);
       const other = readMeta();
       if (other.id === meta.id && other.revision > meta.revision) meta.revision = other.revision;
+      meta.playedAt = Date.now();
       writeMeta();   // 답을 받기 전에 게임이 꺼져도 다음 실행에서 자기 저장을 알아볼 수 있게 먼저 적어 둔다
       const response = await request('/save', { method: 'PUT', headers: authHeaders(), keepalive, body: JSON.stringify({ baseRevision: meta.revision, schemaVersion: SCHEMA_VERSION, data }) });
       if (response.ok) {
@@ -135,7 +137,26 @@
   // 멈춘 동안에는 자동 저장도, 운영팀 우편 수령도 되지 않는다. cloud-conflict.js 가 이 알림을 받아 선택 창을 띄운다.
   function markConflict(server) {
     conflict = true;
+    watchConflictPlay();
     window.dispatchEvent(new CustomEvent('cloud-sync-conflict', { detail: { serverRevision: server?.revision ?? null, localRevision: meta.revision } }));
+  }
+
+  // [나중에] 를 누르고 계속 플레이하면 자동 저장이 멈춰 있어 playedAt 이 갱신되지 않는다. 진행이 실제로 바뀌었을 때만 따로 적어 둔다.
+  let conflictBase = null;
+  function watchConflictPlay() {
+    const first = conflictBase === null;
+    conflictBase = snapshot();
+    if (!first) return;
+    const mark = () => {
+      if (!conflict) return;
+      const now = snapshot();
+      if (!differingKeys(conflictBase, now).length) return;
+      conflictBase = now;
+      meta.playedAt = Date.now();
+      writeMeta();
+    };
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') mark(); });
+    window.addEventListener('pagehide', mark);
   }
 
   // ── 지급함 ─────────────────────────────────────────────────────────────────
@@ -215,34 +236,80 @@
   const BACKUP_SERVER = 'starfleet-cloud-backup-server-v1';
   const parseValue = value => { try { return JSON.parse(value); } catch (_) { return null; } };
   const numberOf = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
+  // 켜기만 해도 바뀌거나 화면 표시에만 쓰는 값. 이것만 다르면 같은 저장으로 본다(보상을 받았다면 재화·물자 쪽이 달라진다).
+  const MINOR_KEYS = new Set(['starfleet-preferences-v1', 'starfleet-battle-speed-v1', 'starfleet-farah-dialogue-collapsed-v1', 'starfleet-card-swipe-hint-v1', 'starfleet-intro-seen-v1', 'starfleet-chat-v1', 'planet-unlock-seen-v1', 'starfleet-shop-featured-v2', 'starfleet-missions-v2']);
+  const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value);
+  const canonical = text => { const value = parseValue(text ?? null); return value === null ? String(text ?? '') : JSON.stringify(sorted(value)); };
+  function differingKeys(a, b) {
+    return [...new Set([...Object.keys(a || {}), ...Object.keys(b || {})])].filter(key => !MINOR_KEYS.has(key) && !SKIP_KEY.test(key) && a?.[key] !== b?.[key] && canonical(a?.[key]) !== canonical(b?.[key]));
+  }
+  // 이야기 순서대로 늘어놓은 작전지역. 새 챕터를 만들면 여기에도 추가한다(저장 선택 창의 '진행 위치').
+  const STAGES = [
+    ['planet-campaign-v1', 1, { mars: '화성', titan: '타이탄 위성', oort: '오르트구름' }],
+    ['magenta-campaign-v1', 2, { 'magenta-near': '마젠타 행성 인근', 'magenta-tas': '마젠타 위성 타스', 'magenta-atmosphere': '마젠타 대기권' }],
+    ['kepler-campaign-v1', 3, { 'kepler-orbit': '케플러 행성권', 'kepler-atmosphere': '케플러 대기권', 'kepler-base': '케플러 비밀기지' }],
+    ['tapao-campaign-v1', 4, { 'tapao-near': '타파오 통 행성인근', 'tapao-orbit': '타파오 통 위성궤도', 'tapao-colony': '타파오 콜로니', 'tapao-gate': '타파오 게이트' }],
+    ['neptune-campaign-v1', 5, { 'neptune-gate': '넵튠 게이트', 'asman-supply': '아스만 병참기지', 'asman-hq': '아스만 사령부', 'golden-road': '황금길', 'golden-spire': '황금첨탑' }]
+  ];
+  // 등급을 올리면 별이 0 이 되므로, 등급과 별을 이어 붙인 단계로 비교한다.
+  const RARITY_STEP = { R: 0, SR: 4, SSR: 10, L: 16 };
+  function summarizeShips(state) {
+    let ships = 0, growth = 0, top = null;
+    for (const [key, entry] of Object.entries(state && typeof state === 'object' ? state : {})) {
+      const [, name, frame] = key.split(':');
+      const variants = (Array.isArray(entry?.variants) ? entry.variants : [entry || {}]).filter(item => numberOf(item?.copies) > 0);
+      if (!variants.length) continue;
+      const steps = variants.map(item => ({ rarity: item.rarity || frame || '', stars: numberOf(item.stars), step: (RARITY_STEP[item.rarity || frame] || 0) + numberOf(item.stars) + 1 })).sort((x, y) => y.step - x.step);
+      ships += 1;
+      growth += steps[0].step;
+      if (!frame && (!top || steps[0].step > top.step)) top = { name, ...steps[0] };
+    }
+    return { ships, growth, topShip: top ? `${top.rarity ? top.rarity + ' ' : ''}${top.name}${top.stars ? ' ★' + top.stars : ''}` : null };
+  }
   // 저장 데이터({키: 문자열})에서 사람이 알아볼 값만 뽑는다. 없는 값은 null.
   function summarize(data) {
     if (!data || typeof data !== 'object') return null;
     const profile = parseValue(data['starfleet-commander-profile-v1']) || {};
     const name = profile.lastName ? `${profile.character || ''} ${profile.lastName}`.trim() : null;
-    let gates = 0, hasGates = false;
-    for (const key of ['planet-campaign-v1', 'neptune-campaign-v1', 'magenta-campaign-v1', 'kepler-campaign-v1', 'tapao-campaign-v1']) {
+    let gates = 0, hasGates = false, stage = null;
+    for (const [key, chapter, regions] of STAGES) {
       const value = parseValue(data[key]);
       if (value === null || value === undefined) continue;
       hasGates = true;
-      gates += Array.isArray(value) ? value.length : typeof value === 'object' ? Object.values(value).reduce((sum, item) => sum + (Array.isArray(item) ? item.length : numberOf(item)), 0) : numberOf(value);
+      const cleared = typeof value === 'object' ? value : { [Object.keys(regions)[0]]: value };
+      gates += Object.values(cleared).reduce((sum, item) => sum + (Array.isArray(item) ? item.length : numberOf(item)), 0);
+      for (const [region, label] of Object.entries(regions)) if (numberOf(cleared[region]) > 0) stage = `CHAP ${chapter} ${label} ${numberOf(cleared[region])}관문`;
     }
+    const records = parseValue(data['starfleet-campaign-difficulty-v1'])?.records || {};
+    const nightmare = Object.values(records).reduce((sum, record) => sum + Object.values(record?.progress || {}).reduce((part, item) => part + numberOf(item), 0), 0);
     const tokens = parseValue(data['starfleet-lion-token-total-v1']);
     const resources = parseValue(data['starfleet-game-resources-v1']) || {};
+    const held = key => (resources[key] !== undefined ? numberOf(resources[key]) : null);
+    const captains = parseValue(data['starfleet-captain-training-v1'])?.captains || {};
+    const research = parseValue(data['starfleet-tactical-weapon-research-v1']) || {};
+    const mails = parseValue(data['starfleet-captain-mail-v1']);
     return {
       name,
+      stage,
       gates: hasGates ? gates : null,
+      nightmare,
+      ...summarizeShips(parseValue(data['starfleet-ship-enhancement-v6'])),
+      training: Object.values(captains).reduce((sum, item) => sum + numberOf(item?.level), 0),
+      research: Object.entries(research).reduce((sum, [key, value]) => sum + (key.endsWith('Tree') ? Object.values(value || {}).reduce((part, item) => part + numberOf(item), 0) : numberOf(value?.level)), 0),
       tokens: tokens && tokens.earned !== undefined ? numberOf(tokens.earned) : null,
-      gold: resources.gold !== undefined ? numberOf(resources.gold) : null
+      gold: held('gold'),
+      thorium: held('thorium'),
+      lionToken: held('lionToken'),
+      supplies: (Array.isArray(mails) ? mails : []).filter(mail => !mail?.claimedAt && Object.values(mail?.rewards || {}).some(amount => numberOf(amount) > 0)).length
     };
   }
   async function conflictDetails() {
-    const device = summarize(snapshot());
+    const mine = snapshot(), device = summarize(mine);
     try {
       const response = await request('/save', { headers: authHeaders() });
       if (!response.ok) return { status: 'error', httpStatus: response.status, device };
       const server = await response.json();
-      return { status: 'ok', conflict, device, server: server.empty ? { empty: true } : { revision: server.revision, updatedAt: server.updatedAt || null, summary: summarize(server.data) } };
+      return { status: 'ok', conflict, device, devicePlayedAt: meta.playedAt || null, differs: server.empty ? [] : differingKeys(server.data, mine), server: server.empty ? { empty: true } : { revision: server.revision, updatedAt: server.updatedAt || null, summary: summarize(server.data) } };
     } catch (error) { return { status: 'error', error: String(error?.message || error), device }; }
   }
   const saveBackup = (key, data, revision) => { try { localStorage.setItem(key, JSON.stringify({ at: Date.now(), revision, data })); return true; } catch (_) { return false; } };
