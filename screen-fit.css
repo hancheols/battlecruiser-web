@@ -1,5 +1,8 @@
 /* 기기 화면 폭이 달라도 글자가 어색하게 끊기거나 커지지 않게 합니다. */
-html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html{font-size:16px;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+/* 휴대폰의 '글자 크기' 설정이 글자만 키우고 칸은 그대로 둬서 숫자·단어가 중간에 끊기는 것을 막습니다.
+   새 크롬은 화면 파일의 <meta name="text-scale"> 로, 그 전 크롬·삼성 인터넷은 아래 줄로 확대가 꺼집니다(높이 제한이 있는 칸의 글자는 확대하지 않는 성질을 씁니다. 값이 아주 커서 모양은 그대로입니다). */
+:where(body *:not(dialog,[popover])){max-height:1000000px}
 /* 한글은 단어 단위로 줄바꿈하고, 한 단어가 칸보다 길 때만 나눕니다. */
 body{word-break:keep-all;overflow-wrap:break-word}
 /* 화면이 낮을 때 함교의 별 지도 글자가 아래 버튼(랭킹·미션) 뒤에 가려지지 않게 위로 올립니다. */
@@ -25,7 +28,14 @@ body{word-break:keep-all;overflow-wrap:break-word}
 .ct-manual span{flex:1 1 0}
 .ct-manual b,.ct-manual em{overflow:hidden}
 .captain-select-overlay .captain-settings-dialog .cs-row-copy small{white-space:normal;overflow:visible;word-break:keep-all}
-.mission-panel .mission-info header small{white-space:normal;overflow:visible;word-break:keep-all}
+.mission-panel .mission-info header small,.mission-panel .mission-reward>small,.mission-panel .mission-header h2{overflow:hidden;white-space:nowrap;text-overflow:clip}
+.mission-modal .mission-panel,.mission-panel .mission-document,#mission-modal .mission-panel{grid-template-columns:minmax(0,1fr)}
+.mission-panel .mission-info header>div{flex:1 1 0}
+.mission-header>div:not(.mission-reset):not(.mission-header-mark){flex:1 1 0;min-width:0}
+.mission-panel .mission-reward>span,.mission-panel .mission-claim-all,.mission-claim-total>span,.mission-claim-card button{white-space:nowrap}
+.mission-panel .mission-reward>span{flex:none}.mission-panel .mission-reward>small{min-width:0}
+.mission-document-head{gap:8px}.mission-document-head small,.mission-document-head b,.mission-document-head span{white-space:nowrap}
+.mission-claim-card small,.mission-claim-card>b{max-width:100%;overflow:hidden;white-space:nowrap}
 /* 함교: MISSION 글자가 오른쪽 달성 표시를 덮지 않게 하고, 출격 버튼의 세 줄이 버튼 안에 들어가게 합니다. */
 #command-deck .deck-command-button .deck-command-copy{grid-template-columns:minmax(0,1fr)}
 #command-deck .deck-command-button .deck-command-copy b{white-space:nowrap}
