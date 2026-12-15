@@ -214,6 +214,33 @@
   const brownBessShotVoices=Array.from({length:4},()=>photonShotAudio.cloneNode());registerBattleAudioPool(brownBessShotVoices,.55,0);
   let brownBessShotVoiceIndex=0;
   function playBrownBessShotSound(){const audio=brownBessShotVoices[brownBessShotVoiceIndex++%brownBessShotVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  // 행성파괴자 일반 레이저포, 아틀라스 플라즈마(블래스터), 아이기스 수리 드론(용접) 소리. 픽사베이 무료 효과음을 잘라 음량을 맞춤.
+  const atlasBlasterAudio=window.createGameAudio('sound/atlas_plasma_blaster.wav');atlasBlasterAudio.preload='auto';atlasBlasterAudio.volume=.42;
+  const atlasBlasterVoices=Array.from({length:4},()=>atlasBlasterAudio.cloneNode());registerBattleAudioPool(atlasBlasterVoices,.42,2);
+  let atlasBlasterVoiceIndex=0;
+  function playAtlasBlasterSound(){const audio=atlasBlasterVoices[atlasBlasterVoiceIndex++%atlasBlasterVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  const aegisWeldAudio=window.createGameAudio('sound/aegis_repair_weld.wav');aegisWeldAudio.preload='auto';aegisWeldAudio.volume=.65;
+  const aegisWeldVoices=Array.from({length:2},()=>aegisWeldAudio.cloneNode());registerBattleAudioPool(aegisWeldVoices,.65,2);
+  let aegisWeldVoiceIndex=0;
+  function playAegisWeldSound(){const audio=aegisWeldVoices[aegisWeldVoiceIndex++%aegisWeldVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  // 탱크 석화·도저 회피기동(Energy Beam Blast 5), 오메가 집중타격(LazerCannon) 핵심 기술 소리.
+  const energyBeamCoreAudio=window.createGameAudio('sound/energy_beam_core.wav');energyBeamCoreAudio.preload='auto';energyBeamCoreAudio.volume=.45;
+  const energyBeamCoreVoices=Array.from({length:3},()=>energyBeamCoreAudio.cloneNode());registerBattleAudioPool(energyBeamCoreVoices,.45,2);
+  let energyBeamCoreVoiceIndex=0;
+  function playEnergyBeamCoreSound(){const audio=energyBeamCoreVoices[energyBeamCoreVoiceIndex++%energyBeamCoreVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  const omegaFocusAudio=window.createGameAudio('sound/omega_focus_lazercannon.wav');omegaFocusAudio.preload='auto';omegaFocusAudio.volume=.45;
+  const omegaFocusVoices=Array.from({length:2},()=>omegaFocusAudio.cloneNode());registerBattleAudioPool(omegaFocusVoices,.45,2);
+  let omegaFocusVoiceIndex=0;
+  function playOmegaFocusSound(){const audio=omegaFocusVoices[omegaFocusVoiceIndex++%omegaFocusVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  // 네메시스 전기그물(075681_Electric Shock, 원본이 커서 음량을 낮춤).
+  const nemesisNetAudio=window.createGameAudio('sound/nemesis_net_shock.wav');nemesisNetAudio.preload='auto';nemesisNetAudio.volume=.32;
+  const nemesisNetVoices=Array.from({length:3},()=>nemesisNetAudio.cloneNode());registerBattleAudioPool(nemesisNetVoices,.32,2);
+  let nemesisNetVoiceIndex=0,lastNemesisNetAt=-Infinity;
+  function playNemesisNetSound(){const now=performance.now();if(now-lastNemesisNetAt<200)return;lastNemesisNetAt=now;const audio=nemesisNetVoices[nemesisNetVoiceIndex++%nemesisNetVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  const planetDestroyerLaserAudio=window.createGameAudio('sound/planet_destroyer_laser.wav');planetDestroyerLaserAudio.preload='auto';planetDestroyerLaserAudio.volume=.42;
+  const planetDestroyerLaserVoices=Array.from({length:5},()=>planetDestroyerLaserAudio.cloneNode());registerBattleAudioPool(planetDestroyerLaserVoices,.42);
+  let planetDestroyerLaserVoiceIndex=0,lastPlanetDestroyerLaserAt=-Infinity;
+  function playPlanetDestroyerLaserSound(){const now=performance.now();if(now-lastPlanetDestroyerLaserAt<60)return;lastPlanetDestroyerLaserAt=now;const audio=planetDestroyerLaserVoices[planetDestroyerLaserVoiceIndex++%planetDestroyerLaserVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
   const rLaserAudio=window.createGameAudio('sound/laser_cannon_R.ogg');rLaserAudio.preload='auto';rLaserAudio.volume=.42;
   const rLaserVoices=Array.from({length:16},()=>rLaserAudio.cloneNode());registerBattleAudioPool(rLaserVoices,.42,3);
   let rLaserVoiceIndex=0;
@@ -929,8 +956,14 @@
     }
   }
 
-  function playArenaWeaponSound(event,weapon) {
+  function playArenaWeaponSound(event,weapon,ship) {
     if(event.type==='support'){playFighterLaunchSound();return;}
+    if(event.type==='core'&&ship?.name==='아틀라스'){for(let i=0;i<4;i++)schedule(playAtlasBlasterSound,i*170);return;}
+    if(event.type==='core'&&ship?.name==='아이기스'){playAegisWeldSound();return;}
+    if(event.type==='core'&&(ship?.name==='탱크'||ship?.name==='도저')){playEnergyBeamCoreSound();return;}
+    if(event.type==='core'&&ship?.name==='오메가'){playOmegaFocusSound();return;}
+    if(event.type==='core'&&ship?.name==='네메시스'){playNemesisNetSound();return;}
+    if(event.type!=='core'&&ship?.name==='행성파괴자'&&!/함재기/.test(weapon)){playPlanetDestroyerLaserSound();return;}
     if(event.type==='core'&&/수리|수복|보호|방패|석화/.test(weapon)){playAngelaShieldSound();return;}
     if(/미사일/.test(weapon))playMissileLaunchSound();
     else if(/전기|번개|그물/.test(weapon))playElectricWeaponSound();
@@ -989,7 +1022,7 @@
       const ship=(event.side===0?match.fleet:match.enemyDeck)[event.slot];
       const skill=event.type==='core'?String(ship?.profile?.[4]||''):'';
       const weapon=event.type==='core'?skill:String(event.weapon||ship?.profile?.[1]||'');
-      playArenaWeaponSound(event,weapon);
+      playArenaWeaponSound(event,weapon,ship);
       if(event.type==='core'&&/수리|수복|보호|방패|석화/.test(skill)){
         for(let index=0;index<3;index++)createArenaPulse(refs.field.querySelector(`[data-arena-piece="${side}-${index}"]`),/수리|수복/.test(skill)?'repair':'shield');
         continue;
@@ -5859,6 +5892,7 @@
         beam.className = 'fx-line brown-bess-laser';
         positionLine(beam, from, to);
         refs.effects.append(beam);
+        playCruiserLaserSound();
         schedule(() => beam.remove(), BROWN_BESS_LASER.travel + 50);
         schedule(() => {
           if (target.dead) return;
@@ -6256,6 +6290,7 @@
     const now = performance.now();
     ally.dozerEvasionUntil = now + DOZER_EVASION.duration;
     ally.el?.classList.add('dozer-evasive');
+    playEnergyBeamCoreSound();
     schedule(() => ally.el?.classList.remove('dozer-evasive'), DOZER_EVASION.duration);
     if (ally.dozerStars >= 5) {
       const targets = hostileTargetsFor(ally)
@@ -6300,6 +6335,7 @@
     ally.tankReducedUntil = ally.tankReducedFrom + TANK_PETRIFICATION.reduction;
     ally.tankReductionRatio = ally.tankStars >= 3 ? TANK_PETRIFICATION.enhancedReductionRatio : TANK_PETRIFICATION.reductionRatio;
     ally.el?.classList.add('tank-petrified', 'tank-immune');
+    playEnergyBeamCoreSound();
     announce(`${ally.ship.name} · ${ally.tankStars >= 3 ? '암석화' : '석화'}`, 'friendly');
     hostileTargetsFor(ally).forEach(enemy => {
       enemy.forcedTarget = ally;
@@ -7363,6 +7399,7 @@
     ally.omegaFacingLocked = true;
     ally.el?.classList.add('omega-focus-firing');
     announce(`${ally.ship.name} · 집중타격`, 'friendly');
+    playOmegaFocusSound();
     const targetPoint = pointOf(target);
     const spread = [-8, -4, 0, 4, 8];
     spread.slice(0, OMEGA_FOCUS.beams).forEach(offset => {
@@ -7403,6 +7440,7 @@
         if (!target) return;
         const from = { x: ally.x, y: ally.y - .027 };
         drawPlanetDestroyerLaser(from, pointOf(target));
+        playPlanetDestroyerLaserSound();
         schedule(() => {
           if (!target.dead) shooterDamage(target, PLANET_DESTROYER_LASER.hits, ally);
         }, PLANET_DESTROYER_LASER.travel);
@@ -8471,6 +8509,7 @@
         schedule(() => {
           if (target.dead) return;
           drone.classList.add('repairing');
+          if (index === 0) playAegisWeldSound();
           const repairPerTick = durabilityBase(target) * AEGIS_REPAIR.amount / AEGIS_REPAIR.ticks;
           for (let tick = 0; tick < AEGIS_REPAIR.ticks; tick += 1) {
             schedule(() => repairAlly(target, repairPerTick), tick * (AEGIS_REPAIR.duration / AEGIS_REPAIR.ticks));
@@ -9295,6 +9334,7 @@
           liveTarget.rechargePause = NEMESIS_NET.duration;
           liveTarget.nemesisNetUntil = performance.now() + NEMESIS_NET.duration;
           liveTarget.el?.classList.add('electrified-net');
+          playNemesisNetSound();
           const cage = document.createElement('i');
           cage.className = 'fx-nemesis-net';
           cage.style.left = percent(point.x);
@@ -10369,6 +10409,7 @@
     plasma.className = 'fx-orb atlas-plasma';
     positionProjectile(plasma, from, to);
     refs.effects.append(plasma);
+    playAtlasBlasterSound();
     schedule(() => plasma.remove(), ATLAS_PLASMA.travel + 150);
     schedule(() => dealAtlasPlasmaBlast(ally, to, target, hits), ATLAS_PLASMA.travel);
   }
@@ -13541,6 +13582,7 @@
       schedule(() => {
         if (target.dead) return;
         drone.classList.add('repairing');
+        playAegisWeldSound();
         if (skill.cleanseAll) {
           // 보조기술 '회복': 모든 상태이상 해제 + 3초간 상태이상 면역
           cleanseAllAllyStatuses(target);
