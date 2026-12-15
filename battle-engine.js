@@ -237,6 +237,10 @@
   const nemesisNetVoices=Array.from({length:3},()=>nemesisNetAudio.cloneNode());registerBattleAudioPool(nemesisNetVoices,.32,2);
   let nemesisNetVoiceIndex=0,lastNemesisNetAt=-Infinity;
   function playNemesisNetSound(){const now=performance.now();if(now-lastNemesisNetAt<200)return;lastNemesisNetAt=now;const audio=nemesisNetVoices[nemesisNetVoiceIndex++%nemesisNetVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  // 과학드론: 출격("EMP" LAYER C), 전자기충격(ELECTROSHOCK), 방사능오염(Spellcast), 보호막시전(Charge Up V01).
+  const scienceSounds={};
+  [['launch','science_drone_launch.wav',.4],['emp','science_emp_shock.wav',.6],['radiation','science_radiation_cast.wav',.45],['shield','science_shield_charge.wav',.5]].forEach(([key,file,volume])=>{const audio=window.createGameAudio('sound/'+file);audio.preload='auto';audio.volume=volume;const voices=Array.from({length:2},()=>audio.cloneNode());registerBattleAudioPool(voices,volume,2);scienceSounds[key]={voices,index:0};});
+  function playScienceSound(key){const pool=scienceSounds[key];if(!pool)return;const audio=pool.voices[pool.index++%pool.voices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
   const planetDestroyerLaserAudio=window.createGameAudio('sound/planet_destroyer_laser.wav');planetDestroyerLaserAudio.preload='auto';planetDestroyerLaserAudio.volume=.42;
   const planetDestroyerLaserVoices=Array.from({length:5},()=>planetDestroyerLaserAudio.cloneNode());registerBattleAudioPool(planetDestroyerLaserVoices,.42);
   let planetDestroyerLaserVoiceIndex=0,lastPlanetDestroyerLaserAt=-Infinity;
@@ -2609,6 +2613,7 @@
     const later = (delay, action) => schedule(() => { if (state?.status === 'combat') action(); }, delay);
     flashArenaFrigate('enemy');
     announce(`상대 ${ship.name} · ${skill.name}`, 'danger');
+    if (science) { playScienceSound('launch'); later(skill.delay || 950, () => playScienceSound(skill.kind)); }
     if (skill.kind === 'celestial-shield') {
       friends().forEach(enemy => setArenaEnemyShield(enemy, (Number(enemy.enemyShield) || 0) + 3000 * power));
     } else if (skill.kind === 'repair') {
@@ -13134,6 +13139,7 @@
     flyby.style.setProperty('--rarity-color', RARITY_COLORS[frigate.rarity] || RARITY_COLORS.R);
     flyby.innerHTML = topViewMarkup(frigate);
     refs.effects.append(flyby);
+    if (scienceDrone) playScienceSound('launch');
     const activationDelay = skill.delay || Math.round(950*timingScale);
     if (skill.kind === 'nuclear') {
       armNuclearStrike(skill);
@@ -13309,6 +13315,7 @@
     const wave = document.createElement('i');
     wave.className = `frigate-wave skill-${skill.kind}`;
     refs.effects.append(wave);
+    if (skill.kind === 'emp' || skill.kind === 'radiation' || skill.kind === 'shield') playScienceSound(skill.kind);
     schedule(() => wave.remove(), 1100);
     if (skill.kind === 'shield') {
       if (skill.target === 'single') {
