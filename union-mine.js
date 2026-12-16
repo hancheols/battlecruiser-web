@@ -81,7 +81,9 @@
   async function completeWar(match) {
     const win = match.forfeited ? false : match.result.win === true;
     const res = await finishBattle(match.mineWar.battleId, win);
-    return { win, delta: res.points || 0, score: res.points || 0, rank: '—', tier: match.mineWar.name };
+    // 무승부는 이기지 못한 것으로 보고하되, 결과 화면에는 무승부로 보여 준다.
+    const draw = !match.forfeited && match.result.win === null;
+    return { win: draw ? null : win, delta: res.points || 0, score: res.points || 0, rank: '—', tier: match.mineWar.name };
   }
 
   // ── 화면 조각 ───────────────────────────────────────────────────────────────

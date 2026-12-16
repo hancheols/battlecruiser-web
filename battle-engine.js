@@ -538,14 +538,14 @@
     watchBossBarPhase(refs.battleBossBarSecondary);
     window.addEventListener('game-resources-updated', () => { if (state) syncBattleSpeed(); });
     refs.battleSkip.addEventListener('click', () => {
-      if (state?.arenaLive) { skipArenaBattle(); return; }
+      if (state?.arenaLive) { skipBattle(); return; }
       if (!state || state.status !== 'combat' || state.arenaMatch || state.bounty || state.operation?.mode) return;
       if ((Number(state.operation?.gate) || 0) % 5 === 0) {
       announce('중요한 전투는 스킵할 수 없습니다', 'danger');
         return;
       }
-      refs.battleSkip.hidden = true;
-      finishBattle(true, '전투를 건너뛰었습니다.');
+      // 남은 전투를 같은 규칙으로 끝까지 계산해 실제 승패를 낸다(예전에는 바로 승리 처리해서 못 깨는 관문도 깨졌다).
+      skipBattle();
     });
     refs.battleForfeit.addEventListener('click', openForfeitConfirmation);
     refs.battleMap.addEventListener('click', openBattleMap);
@@ -2251,7 +2251,7 @@
   // 아레나·광산 쟁탈전 장기전: 함선 내구도만 ARENA_STRETCH배로 늘린다.
   // 최대 내구도에 비례하는 회복·방어막·지속 피해는 늘리기 전 내구도(durabilityBase)를 기준으로 해, 효과의 크기는 예전과 같다.
   const ARENA_STRETCH = 10;
-  const ARENA_TIME_LIMIT = 480;
+  const ARENA_TIME_LIMIT = 300; // 5분
   const arenaStretch = () => state?.arenaLive ? ARENA_STRETCH : 1;
   const durabilityBase = unit => unit.maxHp / arenaStretch();
   function castArenaEnemySkill(enemy) {
@@ -2505,9 +2505,12 @@
     if (!enemiesAlive) finishBattle(true);
     else if (!alliesAlive) finishBattle(false);
     else if (state.elapsed >= ARENA_TIME_LIMIT) {
-      // 제한시간이 지나면 남은 함대 내구도 비율이 높은 쪽이 이긴다.
-      const ratio = units => units.reduce((sum, unit) => sum + Math.max(0, unit.dead ? 0 : unit.hp), 0) / Math.max(1, units.reduce((sum, unit) => sum + unit.maxHp, 0));
-      finishBattle(ratio(state.allies.slice(0, 3)) > ratio(state.enemies.filter(enemy => enemy.isArenaShip).slice(0, 3)));
+      // 제한시간(5분)이 지나면 1) 남은 함선 수, 2) 남은 내구도 비율(%, 소수점 첫째 자리)로 가린다. 둘 다 같으면 무승부(승·패 기록 없음).
+      const allies = state.allies.slice(0, 3), enemies = state.enemies.filter(enemy => enemy.isArenaShip).slice(0, 3);
+      const alive = units => units.filter(unit => !unit.dead && unit.hp > 0).length;
+      const ratio = units => Math.round(units.reduce((sum, unit) => sum + Math.max(0, unit.dead ? 0 : unit.hp), 0) / Math.max(1, units.reduce((sum, unit) => sum + unit.maxHp, 0)) * 1000) / 10;
+      const ships = alive(allies) - alive(enemies), percent = ratio(allies) - ratio(enemies);
+      finishBattle(ships ? ships > 0 : percent ? percent > 0 : null);
     }
   }
   function updateArenaLiveHud() {
@@ -13884,7 +13887,7 @@
       if (['dreadnought', 'battlecruiser', 'destroyer', 'frigate'].every(type => types.has(type))) window.addMissionProgress?.('weekly', 'fleet-8', 1);
     }
     if (state.arenaMatch) {
-      if (!victory) playBattleLoseSound();
+      if (victory === false) playBattleLoseSound();
       if (state.arenaLive) { state.arenaMatch.result.win = victory; state.arenaMatch.result.time = state.elapsed; }
       finishArenaBattle(Boolean(reason));
       return;
@@ -14380,7 +14383,8 @@
   }
 
   function announce(message, tone = '') {
-    if (!refs.battleAnnouncement) return;
+    // 스킵 계산 중의 알림은 보이지 않으므로 화면을 다시 배치하지 않게 건너뛴다.
+    if (!refs.battleAnnouncement || battleSkipping) return;
     clearTimeout(announceTimer);
     refs.battleAnnouncement.textContent = message;
     refs.battleAnnouncement.dataset.tone = tone;
@@ -14803,8 +14807,24 @@
     if (state.status === 'combat' && !state.paused) stepBattle(step);
     state.lastFrame = battleClock;
   }
-  async function skipArenaBattle() {
-    if (!state?.arenaLive || state.status !== 'combat' || battleSkipping) return;
+  // 스킵 중에는 화면에 아무것도 그리지 않으므로 전투판 크기는 처음 잰 값을 그대로 쓴다.
+  // (매 걸음마다 다시 재면 브라우저가 화면 배치를 계속 새로 계산해 스킵이 몇십 초씩 걸렸다.)
+  function freezeFieldLayout() {
+    const frozen = [];
+    [refs.field, refs.viewport].forEach(node => {
+      if (!node) return;
+      const rect = node.getBoundingClientRect(), width = node.clientWidth, height = node.clientHeight;
+      const copy = () => new DOMRect(rect.x, rect.y, rect.width, rect.height);
+      Object.defineProperty(node, 'getBoundingClientRect', { value: copy, configurable: true, writable: true });
+      Object.defineProperty(node, 'clientWidth', { get: () => width, configurable: true });
+      Object.defineProperty(node, 'clientHeight', { get: () => height, configurable: true });
+      frozen.push(node);
+    });
+    return () => frozen.forEach(node => { delete node.getBoundingClientRect; delete node.clientWidth; delete node.clientHeight; });
+  }
+  async function skipBattle() {
+    if (!state || state.status !== 'combat' || battleSkipping) return;
+    const arena = Boolean(state.arenaLive);
     const token = generation;
     battleNow();
     battleSkipping = true;
@@ -14819,25 +14839,31 @@
     pendingTasks.clear();
     timers.clear();
     state.paused = false;
+    // 스킵 계산에서는 호위함 기술을 자동으로 쓴다(직접 누르는 사람이 없으므로).
+    const frigateAuto = state.frigateAuto;
+    if (state.frigate) state.frigateAuto = true;
     const cover = document.createElement('div');
     cover.className = 'arena-skip-cover';
     cover.setAttribute('role', 'status');
-    cover.innerHTML = '<b>전투 결과 계산 중</b><span></span>';
+    cover.innerHTML = '<b>전투 결과 계산 중</b>';
     refs.viewport?.append(cover);
     refs.field?.classList.add('arena-skipping');
+    const unfreeze = freezeFieldLayout();
     // 계산하는 동안에는 전투 효과음을 내지 않는다.
     const mediaPlay = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = () => Promise.resolve();
     const startedAt = battleClock;
+    // 아레나는 제한 시간까지, 일반 전투는 넉넉히 20분(전투 시간)까지 계산한다. 그래도 안 끝나면 그 자리부터 이어서 싸운다.
+    const limit = arena ? (ARENA_TIME_LIMIT + 60) * 1000 : 20 * 60 * 1000;
     try {
-      while (token === generation && state.status === 'combat' && battleClock - startedAt < (ARENA_TIME_LIMIT + 60) * 1000) {
+      while (token === generation && state.status === 'combat' && !state.paused && battleClock - startedAt < limit) {
         const slice = realPerformance.now();
-        while (token === generation && state.status === 'combat' && realPerformance.now() - slice < 40) advanceSkippedBattle(SKIP_STEP);
-        cover.querySelector('span').textContent = '교전 ' + Math.floor(state.elapsed) + '초 지점';
+        while (token === generation && state.status === 'combat' && !state.paused && realPerformance.now() - slice < 60) advanceSkippedBattle(SKIP_STEP);
         if (!document.getElementById('battle')?.classList.contains('active')) break;
         await new Promise(resolve => setTimeout(resolve, 0));
       }
     } finally {
+      unfreeze();
       HTMLMediaElement.prototype.play = mediaPlay;
       battleSkipping = false;
       battleClockRealAt = realPerformance.now();
@@ -14846,12 +14872,14 @@
       const rest = skipTasks.splice(0);
       const frames = skipFrames.splice(0);
       if (token === generation) {
+        if (state.status === 'combat' && !arena) state.frigateAuto = frigateAuto;
         rest.filter(task => task.token === generation).forEach(task => startTaskTimer(task, task.due - battleClock));
         frames.forEach(callback => window.requestAnimationFrame(() => callback(battleNow())));
         if (state.status === 'combat') {
           if (document.getElementById('battle')?.classList.contains('active')) {
             refs.battleForfeit.disabled = false;
-            refs.battleSkip.hidden = false;
+            // 이야기 장면 때문에 멈춘 경우에는 그 장면을 보고 이어서 싸운다(스킵 버튼은 다시 두지 않는다).
+            if (!state.paused) refs.battleSkip.hidden = false;
             state.lastFrame = battleNow();
             frameHandle = requestAnimationFrame(runFrame);
           } else stopRuntime();
