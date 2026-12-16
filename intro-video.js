@@ -226,11 +226,20 @@
 
   // 소리가 막혀 있었다면 첫 터치(인트로 중이든 타이틀이든)에서 시작한다.
   const unlockAudio = () => {
-    if (musicStopped || window.__introActive === false) return;
+    if (musicStopped || window.__introActive === false || window.__endingActive) return;
     if (!started) ensureMusic();
     else layers.forEach(audio => { if (audio.paused && !audio.ended) audio.play().then(() => { if (soundHint) soundHint.hidden = true; }).catch(() => {}); });
   };
   document.addEventListener('pointerdown', unlockAudio, true);
+
+  // 타이틀의 '엔딩 보기': 엔딩 음악이 흐르는 동안 타이틀 음악을 잠시 멈췄다가 다시 튼다.
+  window.setTitleMusicPaused = paused => {
+    if (musicStopped) return;
+    layers.forEach(audio => {
+      if (paused) fadeAudio(audio, 0, .5, () => { try { audio.pause(); } catch {} });
+      else if (!audio.ended) audio.play().then(() => fadeAudio(audio, MUSIC_LEVEL, 1.2)).catch(() => {});
+    });
+  };
 
   // 다시보기(타이틀의 '오프닝 보기'): 음악을 영상에 다시 맞춘다.
   window.playIntroVideo = () => {

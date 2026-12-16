@@ -16,6 +16,15 @@
   };
   syncReplay();
   window.addEventListener('intro-seen', syncReplay);
+  // 엔딩을 본 뒤에는 '엔딩 보기'를 둔다(이야기 저장의 n5EndingSeen).
+  const endingButton = document.getElementById('title-ending');
+  const syncEnding = () => {
+    let seen = false;
+    try { seen = Boolean(JSON.parse(localStorage.getItem('starfleet-mars-scenario-v1') || 'null')?.n5EndingSeen); } catch {}
+    if (endingButton) endingButton.hidden = !seen;
+  };
+  syncEnding();
+  window.addEventListener('ending-seen', syncEnding);
 
   const playClick = () => {
     try {
@@ -100,6 +109,9 @@
     } else if (button?.id === 'title-replay') {
       playClick();
       window.playIntroVideo?.();
+    } else if (button?.id === 'title-ending') {
+      playClick();
+      window.playGameEnding?.({ title: true });
     } else if (button?.id === 'title-info') {
       playClick();
       toggleInfo();

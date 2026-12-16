@@ -1128,7 +1128,7 @@
   // 출격 직후 대화 단계(새로고침하면 준비된 전투가 사라지므로 다음 출격 때 다시 보여줌). 오르트 20관문은 보호막 함선 권고에 따라 편성을 바꿀 수 있게 [전투 개시]를 기다립니다.
   const PREBATTLE_STAGES=[...AUTO_START_STAGES,'oort20'];
   // 대사 중간에 보상을 주는 지점: 해당 줄에서 [계속]을 누르면 지급 + 물자창고 이송 연출 후 다음 줄로 넘어갑니다.
-  const REWARD_ICON={gold:['골드','gold-resource-icon.svg'],precisionScout:['정밀탐색드론','icons/precision-scout-drone.webp'],ssrShipTicket:['SSR 함선 선택 교환권','icons/ssr-ship-ticket.svg?v=3'],frameTicket:['함선골조 교환권','icons/frame-ticket.svg?v=2'],frameCannon:['함포 골조','icons/ship-frame.png'],frameMissile:['미사일 골조','icons/ship-frame.png'],frameLaser:['레이저포 골조','icons/ship-frame.png'],framePiercing:['관통레이저 골조','icons/ship-frame.png'],frameCarrier:['함재기 골조','icons/ship-frame.png'],frameElectric:['전기무기 골조','icons/ship-frame.png'],goldVault:['금고','icons/vault.png'],thoriumBox:['토륨 상자','icons/thorium-box.png'],thorium:['토륨','thorium-crystal-icon.png'],scoutTron:['탐사드론','icons/scout-drone.png'],researchStaff:['연구인력','icons/research-personnel-20261002.png'],journal:['연구일지','icons/research-journal.png'],core:['범용연구코어','icons/research-core.png']};
+  const REWARD_ICON={gold:['골드','gold-resource-icon.svg'],precisionScout:['정밀탐색드론','icons/precision-scout-drone.webp'],ssrShipTicket:['SSR 함선 선택 교환권','icons/ssr-ship-ticket.svg?v=3'],frameTicket:['함선골조 교환권','icons/frame-ticket.svg?v=2'],frameCannon:['함포 골조','icons/ship-frame.png'],frameMissile:['미사일 골조','icons/ship-frame.png'],frameLaser:['레이저포 골조','icons/ship-frame.png'],framePiercing:['관통레이저 골조','icons/ship-frame.png'],frameCarrier:['함재기 골조','icons/ship-frame.png'],frameElectric:['전기무기 골조','icons/ship-frame.png'],captainTicket:['훈련티켓','icons/captain-training-ticket.svg?v=2'],portraitFrame:['초상화 테두리','icons/portrait-frame-part1.svg?v=1'],goldVault:['금고','icons/vault.png'],thoriumBox:['토륨 상자','icons/thorium-box.png'],thorium:['토륨','thorium-crystal-icon.png'],scoutTron:['탐사드론','icons/scout-drone.png'],researchStaff:['연구인력','icons/research-personnel-20261002.png'],journal:['연구일지','icons/research-journal.png'],core:['범용연구코어','icons/research-core.png']};
   const rewardSteps={
     'nep-asman10-supply':{index:0,flag:'nepAsman10SupplyGranted',kicker:'COMMANDER VOLKOV · SORTIE SUPPLY',title:'사령관 보급품',rewards:{precisionScout:30,researchStaff:30,gold:50000}},
     'nep-g5-bridge':{index:3,flag:'nepG5RewardGranted',kicker:'HEADQUARTERS · MERIT SUPPLIES',title:'사령부 공적 치하 물자',rewards:{precisionScout:20,scoutTron:20,researchStaff:20,gold:200000}},
@@ -1625,6 +1625,26 @@
     overlay.querySelector('.mars-scenario-next').focus({preventScroll:true});
   };
   const setStage=(stage,index=0)=>{state.stage=stage;state.index=index;save();preloadScene(stage);paint();};
+  // 1부 완주 기념 보상: 엔딩이 닫히면 한 번 지급한다. 엔딩 중에 앱을 닫았다면 다음 게임 시작 때 지급한다.
+  const PART1_REWARD={flag:'part1CompleteRewardGranted',kicker:'PART I COMPLETE · MEMORIAL',title:'1부 완주 기념 보상',rewards:{portraitFrame:1,scoutTron:10,precisionScout:10,researchStaff:10,captainTicket:10,gold:100000,thorium:1000}};
+  const grantPart1Reward=()=>{
+    if(state[PART1_REWARD.flag]||!state.n5EndingSeen)return;
+    window.grantPortraitFrame?.('part1');
+    if(!grantStepRewards(PART1_REWARD))return;
+    rewardPlaying=true;
+    playRewardFlight({kicker:PART1_REWARD.kicker,title:PART1_REWARD.title,items:stepRewardItems(PART1_REWARD)}).finally(()=>{rewardPlaying=false;});
+  };
+  // 엔딩(game-ending.js)은 한 번만 자동으로 튼다. 다시 보기는 타이틀의 '엔딩 보기'.
+  const playEndingOnce=(delay=500)=>{
+    if(state.n5EndingSeen||!window.playGameEnding)return;
+    state.n5EndingSeen=true;save();
+    window.dispatchEvent(new Event('ending-seen'));
+    setTimeout(()=>window.playGameEnding({onClose:grantPart1Reward}),delay);
+  };
+  window.addEventListener('title-start',()=>setTimeout(()=>{
+    if(state.n5Done?.['n5-gs5-farewell']&&!state.n5EndingSeen&&!state.stage)playEndingOnce(0);
+    else if(state.n5EndingSeen&&!state[PART1_REWARD.flag]&&!window.__endingActive)grantPart1Reward();
+  },1600));
   const grantMarsClearReward=()=>{
     if(state.marsClearRewardGranted)return;
     const count=value=>Math.max(0,Math.floor(Number(value)||0));
@@ -1703,7 +1723,7 @@
     const count=value=>Math.max(0,Math.floor(Number(value)||0));
     const loot=read(LOOT_KEY)||{},research=read(RESEARCH_KEY)||{};
     const balances={gold:0,thorium:0,...(read(RESOURCE_KEY)||{}),...(window.gameResources||{})};
-    for(const key of ['scoutTron','precisionScout','researchStaff','goldVault','thoriumBox','ssrShipTicket','frameTicket','frameCannon','frameMissile','frameLaser','framePiercing','frameCarrier','frameElectric'])if(step.rewards[key])loot[key]=count(loot[key])+step.rewards[key];
+    for(const key of ['scoutTron','precisionScout','researchStaff','captainTicket','goldVault','thoriumBox','ssrShipTicket','frameTicket','frameCannon','frameMissile','frameLaser','framePiercing','frameCarrier','frameElectric'])if(step.rewards[key])loot[key]=count(loot[key])+step.rewards[key];
     if(step.rewards.journal)research.researchJournal=count(research.researchJournal)+step.rewards.journal;
     if(step.rewards.core)research.researchCore=count(research.researchCore)+step.rewards.core;
     for(const key of ['gold','thorium'])if(step.rewards[key])balances[key]=count(balances[key])+step.rewards[key];
@@ -1849,6 +1869,7 @@
         if(N5_SCENES[next].screen===N5_SCENES[stage].screen)setStage(next);else setStage(next+'-pending');
         return;
       }
+      if(stage==='n5-gs5-farewell'){state.pendingTitanIntro=false;setStage('');playEndingOnce();return;}
     }
     // 타파오 통 도입부: 케플러 연구실 장면 → 함교 → 격납고 → 함교(제독) → 연구실 순서로, 각 장면이 끝나면 다음 화면으로 이동할 때까지 기다린다.
     const TAPAO_FLOW={'nep-asman10-clear':'nep-asman10-bridge-pending','nep-asman10-bridge':'nep-asman10-lab-pending','nep-asman10-lab':'nep-asman10-admiral-pending','nep-asman10-admiral':'nep-asman10-supply-pending','nep-asman5-clear':'nep-asman5-bridge-pending','nep-g5-clear':'nep-g5-bridge-pending','tapao-g10-clear':'tapao-g10-bridge-pending','tapao-col10-clear':'tapao-col10-bridge-pending','tapao-orb10-hangar':'tapao-orb10-bridge-pending','tapao-orb10-bridge':'tapao-orb10-lab-pending','tapao-near10-known-a':'tapao-eva-lab-pending','tapao-near10-known-b':'tapao-eva-lab-pending','tapao-near10-unknown-a':'tapao-eva-lab-pending','tapao-near10-unknown-b':'tapao-eva-lab-pending','tapao-near10-hangar':'tapao-near10-lab-pending','tapao-near10-lab':'tapao-near10-bridge-pending','kb10-lab':'tapao-bridge-pending','tapao-bridge':'tapao-hangar-pending','tapao-hangar':'tapao-admiral-pending','tapao-admiral':'tapao-lab-pending'};

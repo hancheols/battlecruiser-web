@@ -6,6 +6,9 @@
   const LOOT_KEY='starfleet-exploration-loot-v1';
   const RESEARCH_KEY='starfleet-tactical-weapon-research-v1';
   const MAIL_KEY='starfleet-captain-mail-v1';
+  // 초상화 테두리: {owned:['part1'],equipped:'part1'|''}. 1부 완주 기념으로 처음 생겼다.
+  const FRAME_KEY='starfleet-portrait-frame-v1';
+  const FRAMES={part1:'1부 완주 기념'};
   const PRECISION_SCOUT_DRONE_ICON='icons/precision-scout-drone.png';
   window.PRECISION_SCOUT_DRONE_ICON=PRECISION_SCOUT_DRONE_ICON;
   const characters={Jake:'icons/captain-jake-portrait.webp?v=20261212-12',Donna:'icons/captain-donna-portrait.webp?v=20261212-12'};
@@ -264,7 +267,13 @@
   const persistTotal=()=>{try{localStorage.setItem(TOTAL_KEY,JSON.stringify({earned:total}));}catch{}};
   // Only successful acquisitions count; refunds and spending do not change the lifetime total.
   window.recordLionTokensEarned=amount=>{total+=count(amount);persistTotal();render();};
-  const portrait=(character)=>`<span class="captain-portrait"><img src="${characters[character]}" alt="${character} 초상화" /></span>`;
+  const readFrames=()=>{const value=read(FRAME_KEY)||{};const owned=Array.isArray(value.owned)?value.owned.filter(id=>FRAMES[id]):[];return {owned,equipped:owned.includes(value.equipped)?value.equipped:''};};
+  const frameMarkup=()=>{const id=readFrames().equipped;return id?`<span class="portrait-frame portrait-frame-${id}" aria-hidden="true"></span>`:'';};
+  const saveFrames=value=>{try{localStorage.setItem(FRAME_KEY,JSON.stringify(value));return true;}catch{return false;}};
+  window.grantPortraitFrame=id=>{if(!FRAMES[id])return false;const frames=readFrames();if(!frames.owned.includes(id))frames.owned.push(id);frames.equipped=id;if(!saveFrames(frames))return false;render();return true;};
+  const syncFrame=node=>{if(!node)return;const id=readFrames().equipped;node.classList.toggle('has-frame',Boolean(id));const current=node.querySelector('.portrait-frame');if(current?.classList.contains(`portrait-frame-${id}`))return;current?.remove();if(id)node.insertAdjacentHTML('beforeend',frameMarkup());};
+  window.addEventListener('storage',event=>{if(event.key===FRAME_KEY)render();});
+  const portrait=(character)=>`<span class="captain-portrait${readFrames().equipped?' has-frame':''}"><img src="${characters[character]}" alt="${character} 초상화" />${frameMarkup()}</span>`;
   function render(){
     if(!hud)return;
     const character=profile.character;
@@ -289,6 +298,7 @@
     profileButton.disabled=false;
     profileButton.classList.remove('is-locked');
     const portraitNode=profileButton.querySelector('.captain-portrait');
+    syncFrame(portraitNode);
     window.ClaimDots?.soon();
     const rank={R:1,SR:2,SSR:3,L:4};
     const owned=window.getOwnedFleetVariants?.()||[];
@@ -345,9 +355,10 @@
     const resourceCount=count((window.gameResources||{}).lionToken);
     const content=view==='mail'?mailListMarkup()
       :view==='membership'?`<div class="captain-info-view"><span class="captain-info-icon">✦</span><strong>Membership</strong><p class="captain-membership-state">${resourceCount>0?'거래 자격 보유':'사자증표가 있어야 거래할 수 있습니다.'}</p><div class="captain-membership-balance"><img src="icons/lion-token.png" alt="" />사자증표 <b>${format(resourceCount)}개</b></div><button type="button" class="captain-save" data-open-membership>Membership Service 열기</button></div>`
-      :`<div class="captain-profile-summary">${portrait(character)}<div><small>COMMANDER DOSSIER</small><div class="captain-edit-name"><strong>${fullName}</strong><button type="button" class="captain-pencil" data-edit-name aria-label="이름 변경">✎</button></div><span>연합 함대 · 함장</span><em class="captain-clearance">UNITED STAR FLEET</em></div></div><div class="captain-profile-stats"><div><small>보유 함선</small><b>${format((window.getOwnedFleetVariants?.()||[]).length)}<em>척</em></b></div><div><small>누적 획득 사자증표</small><b>${format(total)}<em>개</em></b></div></div><div class="captain-profile-actions"><button type="button" data-profile-view="settings"><span>⚙</span><b>설정</b><small>SYSTEM</small></button><button type="button" class="captain-profile-mail-button" data-profile-view="mail" ${unreadMailCount()?`aria-label="메일 · 읽지 않은 메일 ${format(unreadMailCount())}건"`:''}><span>✉</span><b>메일</b><small>INBOX</small></button><button type="button" data-profile-view="membership"><span>✦</span><b>Membership</b><small>MEMBER SERVICE</small></button></div>`;
+      :`<div class="captain-profile-summary">${portrait(character)}<div><small>COMMANDER DOSSIER</small><div class="captain-edit-name"><strong>${fullName}</strong><button type="button" class="captain-pencil" data-edit-name aria-label="이름 변경">✎</button></div><span>연합 함대 · 함장</span><em class="captain-clearance">UNITED STAR FLEET</em>${readFrames().owned.length?`<button type="button" class="captain-frame-toggle" data-frame-toggle aria-pressed="${readFrames().equipped?'true':'false'}"><b>${FRAMES[readFrames().owned[0]]} 테두리</b><small>${readFrames().equipped?'사용 중':'꺼짐'}</small></button>`:''}</div></div><div class="captain-profile-stats"><div><small>보유 함선</small><b>${format((window.getOwnedFleetVariants?.()||[]).length)}<em>척</em></b></div><div><small>누적 획득 사자증표</small><b>${format(total)}<em>개</em></b></div></div><div class="captain-profile-actions"><button type="button" data-profile-view="settings"><span>⚙</span><b>설정</b><small>SYSTEM</small></button><button type="button" class="captain-profile-mail-button" data-profile-view="mail" ${unreadMailCount()?`aria-label="메일 · 읽지 않은 메일 ${format(unreadMailCount())}건"`:''}><span>✉</span><b>메일</b><small>INBOX</small></button><button type="button" data-profile-view="membership"><span>✦</span><b>Membership</b><small>MEMBER SERVICE</small></button></div>`;
     overlay.innerHTML=`<section class="captain-select-dialog captain-profile-dialog" role="dialog" aria-modal="true" aria-labelledby="captain-select-title"><header><div><small>UNITED STAR FLEET</small><h2 id="captain-select-title">${view==='profile'?'함장 프로필':view==='settings'?'설정':view==='mail'?'메일함':'Membership'}</h2></div><button type="button" data-captain-close aria-label="닫기">×</button></header>${content}</section>`;
     overlay.querySelector('[data-edit-name]')?.addEventListener('click',()=>paintDialog('edit'));
+    overlay.querySelector('[data-frame-toggle]')?.addEventListener('click',()=>{const frames=readFrames();frames.equipped=frames.equipped?'':frames.owned[0];saveFrames(frames);render();paintDialog('profile');});
     overlay.querySelectorAll('[data-profile-view]').forEach(button=>button.addEventListener('click',()=>paintDialog(button.dataset.profileView)));
     const mailRows=overlay.querySelector('.captain-mail-rows');if(mailRows)mailRows.scrollTop=mailListScroll;
     overlay.querySelectorAll('[data-mail-open]').forEach(button=>button.addEventListener('click',()=>paintMailDetail(button.dataset.mailOpen)));

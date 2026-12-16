@@ -1,0 +1,84 @@
+/* 엔딩(황금첨탑 5관문 · 작별 장면 뒤): 그림 5장 + 자막 → To be continued → TimesWitch 로고와 감사 인사.
+   건너뛰기는 없고, 마지막 감사 화면에서 화면을 누르면 음악과 함께 닫힌다. */
+#game-ending{position:fixed;inset:0;z-index:2147483647;background:#03060c;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;opacity:0;transition:opacity .9s ease}
+#game-ending.on{opacity:1}
+#game-ending.closing{opacity:0;transition:opacity 1.1s ease}
+#game-ending .ge-stage{position:relative;width:min(100vw,56.25vh);height:100%;margin:auto;overflow:hidden;background:#03060c}
+#game-ending .ge-scene{position:absolute;inset:0;opacity:0;transition:opacity 1.4s ease}
+#game-ending .ge-scene.on{opacity:1}
+#game-ending .ge-scene img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+
+/* 1 · 돔이 걷히는 수도 */
+#game-ending .ge-city{transform-origin:50% 42%}
+#game-ending .ge-city.on{animation:ge-pull 9s linear both}
+@keyframes ge-pull{from{transform:scale(1.28)}to{transform:scale(1.04)}}
+#game-ending .ge-city.on .ge-dome{animation:ge-lift 3.2s 1.6s ease-in forwards}
+@keyframes ge-lift{to{opacity:0}}
+
+/* 2 · 세 친구의 옛 사진 */
+#game-ending .ge-photo{background:radial-gradient(ellipse at 50% 38%,#3a2a1a,#0b0a0d 68%)}
+#game-ending .ge-photo figure{position:absolute;left:50%;top:43%;width:78%;margin:0;transform:translate(-50%,-50%) rotate(-3deg)}
+#game-ending .ge-photo figure img{position:static;display:block;width:100%;height:auto;border-radius:6px;box-shadow:0 24px 60px #000d,0 0 0 1px #0008;filter:sepia(.12) contrast(1.03)}
+#game-ending .ge-photo.on figure{animation:ge-near 9s ease-out both}
+@keyframes ge-near{from{transform:translate(-50%,-48%) rotate(-5deg) scale(.94)}to{transform:translate(-50%,-50%) rotate(-2deg) scale(1.1)}}
+#game-ending .ge-photo figcaption{position:absolute;left:0;right:0;top:85%;text-align:center;color:#e9d3ad;font:400 clamp(12px,3.5vmin,16px)/1.5 var(--font-body);opacity:0;text-shadow:0 1px 6px #000}
+#game-ending .ge-photo.on figcaption{animation:ge-show 1.2s 2.2s forwards}
+@keyframes ge-show{to{opacity:.92}}
+
+/* 3 · 남는 사람 */
+#game-ending .ge-stay img{object-position:35% 50%;transform-origin:60% 35%}
+#game-ending .ge-stay.on img{animation:ge-look 9s ease-in-out both}
+@keyframes ge-look{from{object-position:25% 50%;transform:scale(1.07)}to{object-position:100% 50%;transform:scale(1)}}
+
+/* 4 · 떠나는 함대 */
+#game-ending .ge-depart img{transform-origin:48% 30%}
+#game-ending .ge-depart.on img{animation:ge-rise 8.5s ease-out both}
+@keyframes ge-rise{from{transform:scale(1.02) translateY(3%)}to{transform:scale(1.14) translateY(0)}}
+
+/* 5 · 볼코프 */
+#game-ending .ge-volkov{background:#000}
+#game-ending .ge-volkov img{transform-origin:56% 24%;filter:brightness(.85)}
+#game-ending .ge-volkov.on img{animation:ge-creep 9s ease-in both}
+@keyframes ge-creep{from{transform:scale(1);filter:brightness(.55)}to{transform:scale(1.16);filter:brightness(.9)}}
+
+/* 자막이 읽히도록 장면마다 어둡게 깔아 주는 막 */
+#game-ending .ge-city::after,#game-ending .ge-photo::after{content:"";position:absolute;inset:0;background:linear-gradient(#03060c66,#0000 22%,#0000 58%,#03060ce6 88%)}
+#game-ending .ge-stay::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 55%,#03060cb8 78%,#03060cf2 96%)}
+#game-ending .ge-depart::after{content:"";position:absolute;inset:0;background:linear-gradient(#03060cd9,#03060c66 20%,#0000 34%)}
+#game-ending .ge-volkov::after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 60%,#000c 82%,#000 98%)}
+
+#game-ending .ge-sub{position:absolute;z-index:2;left:24px;right:24px;bottom:11%;margin:0;text-align:center;color:#fff;font:400 clamp(17px,5.2vmin,24px)/1.6 var(--font-display);text-shadow:0 2px 12px #000,0 0 2px #000;word-break:keep-all;text-wrap:balance;white-space:pre-line;opacity:0;transition:opacity .7s}
+#game-ending .ge-sub.on{opacity:1}
+#game-ending .ge-sub.ge-top{bottom:auto;top:9%}
+
+/* 마무리 ① 검게 어두워짐 ② To be continued ③ 로고와 감사 인사 */
+#game-ending .ge-black{position:absolute;inset:0;z-index:3;background:#000;opacity:0;transition:opacity 2.5s ease}
+#game-ending .ge-black.on{opacity:1}
+#game-ending .ge-tbc{position:absolute;z-index:4;left:0;right:0;top:50%;margin:0;transform:translateY(-50%);text-align:center;color:#d9e2f2;font:500 clamp(22px,7vmin,32px)/1.2 var(--font-num);letter-spacing:.18em;text-indent:.18em;opacity:0;transition:opacity 1.4s ease}
+#game-ending .ge-tbc.on{opacity:1}
+#game-ending .ge-tbc::after{content:"";display:block;width:42%;height:1px;margin:14px auto 0;background:linear-gradient(90deg,#0000,#9fb3d9aa,#0000)}
+
+#game-ending .ge-thanks{position:absolute;z-index:4;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:clamp(22px,6vh,40px);opacity:0;transition:opacity 1.6s ease;background:radial-gradient(ellipse at 50% 44%,#1a1430 0,#07060f 52%,#000 80%)}
+#game-ending .ge-thanks.on{opacity:1}
+#game-ending .ge-logo{position:relative;display:flex;flex-direction:column;align-items:center;gap:12px}
+#game-ending .ge-mark{width:clamp(74px,22vmin,104px);height:auto;filter:drop-shadow(0 0 12px #b58cff66)}
+#game-ending .ge-thanks.on .ge-mark{animation:ge-mark-in 2.2s ease-out both}
+@keyframes ge-mark-in{from{opacity:0;transform:scale(.86) rotate(-14deg)}to{opacity:1;transform:none}}
+#game-ending .ge-mark .ge-hand{transform-origin:50px 50px;animation:ge-hand 9s linear infinite}
+@keyframes ge-hand{to{transform:rotate(360deg)}}
+#game-ending .ge-word{position:relative;margin:0;font:600 clamp(34px,11vmin,52px)/1 var(--font-num);letter-spacing:.04em;white-space:nowrap}
+#game-ending .ge-word b{font-weight:inherit;background:linear-gradient(100deg,#e9f1ff 0%,#9fc3ff 38%,#ffffff 50%,#9fc3ff 62%,#e9f1ff 100%);background-size:260% 100%;-webkit-background-clip:text;background-clip:text;color:transparent}
+#game-ending .ge-word b.w{background-image:linear-gradient(100deg,#c9a8ff 0%,#8f6bff 36%,#ffe6a8 50%,#8f6bff 64%,#c9a8ff 100%)}
+#game-ending .ge-thanks.on .ge-word b{animation:ge-shine 5.5s 1.2s ease-in-out infinite}
+@keyframes ge-shine{0%{background-position:100% 0}55%,100%{background-position:0 0}}
+#game-ending .ge-rule{display:flex;align-items:center;gap:10px;width:min(64vw,250px)}
+#game-ending .ge-rule::before,#game-ending .ge-rule::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#0000,#cdb6ff99)}
+#game-ending .ge-rule::after{background:linear-gradient(90deg,#cdb6ff99,#0000)}
+#game-ending .ge-rule i{width:7px;height:7px;transform:rotate(45deg);background:#ffe6a8;box-shadow:0 0 8px #ffe6a8}
+#game-ending .ge-thank-text{margin:0;color:#eee7ff;font:400 clamp(17px,5vmin,22px)/1.6 var(--font-display);text-align:center;opacity:0}
+#game-ending .ge-thanks.on .ge-thank-text{animation:ge-show-full 1.4s 1.6s ease forwards}
+@keyframes ge-show-full{to{opacity:1}}
+#game-ending .ge-tap{position:absolute;left:0;right:0;bottom:calc(7% + env(safe-area-inset-bottom,0px));margin:0;text-align:center;color:#ffffff8c;font:400 clamp(12px,3.4vmin,14px)/1.4 var(--font-body);opacity:0;transition:opacity 1.2s}
+#game-ending .ge-tap.on{opacity:1;animation:ge-blink 2.6s 1.2s ease-in-out infinite}
+@keyframes ge-blink{50%{opacity:.35}}
+@media (prefers-reduced-motion:reduce){#game-ending .ge-scene.on,#game-ending .ge-scene.on *,#game-ending .ge-mark .ge-hand,#game-ending .ge-thanks.on .ge-word b{animation:none!important}}
