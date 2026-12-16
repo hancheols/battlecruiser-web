@@ -241,6 +241,10 @@
   const scienceSounds={};
   [['launch','science_drone_launch.wav',.4],['emp','science_emp_shock.wav',.6],['radiation','science_radiation_cast.wav',.45],['shield','science_shield_charge.wav',.5]].forEach(([key,file,volume])=>{const audio=window.createGameAudio('sound/'+file);audio.preload='auto';audio.volume=volume;const voices=Array.from({length:2},()=>audio.cloneNode());registerBattleAudioPool(voices,volume,2);scienceSounds[key]={voices,index:0};});
   function playScienceSound(key){const pool=scienceSounds[key];if(!pool)return;const audio=pool.voices[pool.index++%pool.voices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
+  // 방패선: 출격(Danger piano 앞부분), 보호막 시전(AHHHH 합창).
+  const shieldShipSounds={};
+  [['piano','shield_ship_piano.wav',.5],['choir','shield_cast_choir.wav',.45]].forEach(([key,file,volume])=>{const audio=window.createGameAudio('sound/'+file);audio.preload='auto';audio.volume=volume;const voices=Array.from({length:2},()=>audio.cloneNode());registerBattleAudioPool(voices,volume,2);shieldShipSounds[key]={voices,index:0};});
+  function playShieldShipSound(key){const pool=shieldShipSounds[key];if(!pool)return;const audio=pool.voices[pool.index++%pool.voices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
   const planetDestroyerLaserAudio=window.createGameAudio('sound/planet_destroyer_laser.wav');planetDestroyerLaserAudio.preload='auto';planetDestroyerLaserAudio.volume=.42;
   const planetDestroyerLaserVoices=Array.from({length:5},()=>planetDestroyerLaserAudio.cloneNode());registerBattleAudioPool(planetDestroyerLaserVoices,.42);
   let planetDestroyerLaserVoiceIndex=0,lastPlanetDestroyerLaserAt=-Infinity;
@@ -2615,6 +2619,8 @@
     announce(`상대 ${ship.name} · ${skill.name}`, 'danger');
     if (science) { playScienceSound('launch'); later(skill.delay || 950, () => playScienceSound(skill.kind)); }
     if (skill.kind === 'celestial-shield') {
+      playShieldShipSound('piano');
+      later(1200, () => playShieldShipSound('choir'));
       friends().forEach(enemy => setArenaEnemyShield(enemy, (Number(enemy.enemyShield) || 0) + 3000 * power));
     } else if (skill.kind === 'repair') {
       for (let pulse = 1; pulse <= 5; pulse += 1) later(pulse * 400, () => friends().forEach(enemy => {
@@ -13208,6 +13214,8 @@
     guard.el = ship;
     state.celestialShield = guard;
     refs.effects.append(ship);
+    playShieldShipSound('piano');
+    schedule(() => { if (state?.celestialShield === guard && state.status === 'combat') playShieldShipSound('choir'); }, entryDuration);
     requestAnimationFrame(() => {
       ship.classList.add('entered');
       ship.style.left = percent(guard.x);
