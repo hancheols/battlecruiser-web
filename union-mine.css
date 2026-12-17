@@ -169,3 +169,15 @@
 .mine-raid-stats{display:flex;flex-direction:column;gap:6px;width:100%}
 .mine-raid-stats span{display:flex;align-items:baseline;justify-content:space-between;gap:16px;border-radius:10px;font-family:var(--font-body)}
 .mine-raid-stats b{font-family:var(--font-num)}
+
+/* 접어 둔 잠긴 광산, 일정 설명, 연동 안내 띠 */
+.tm-locked{margin:0 0 10px;border:1px dashed #ffffff26;border-radius:10px;background:#0a122480}
+.tm-locked>summary{display:flex;align-items:baseline;gap:8px;padding:11px 14px;cursor:pointer;list-style:none;font-family:var(--font-body);color:#c9d8ea}
+.tm-locked>summary::-webkit-details-marker{display:none}
+.tm-locked>summary::after{content:"펼치기 ▾";margin-left:auto;font-size:11px;color:#8fb7d6}
+.tm-locked[open]>summary::after{content:"접기 ▴"}
+.tm-locked>summary b{font-family:var(--font-display);font-size:13px;color:#eef8ff}
+.tm-locked>summary small{font-size:11px;color:#f0b77a}
+.tm-locked>.tm-list{padding:0 10px 10px;opacity:.75}
+.tm-step-help{margin:8px 0 4px;font-family:var(--font-body);font-size:12px;line-height:1.5;color:#c9d8ea;word-break:keep-all}
+.tm-link-note{margin:0 0 10px;padding:8px 12px;border-radius:8px;border:1px solid #f0b77a55;background:#2a1d1080;font-family:var(--font-body);font-size:12px;color:#f3d1a8}

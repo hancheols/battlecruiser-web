@@ -136,7 +136,7 @@
   function fleetBlock(panel) {
     const locked = data.phase.war, ships = Boolean(data.fleet);
     const count = data.union ? `<span>연합 등록 <b>${num(data.union.fleets)}</b>명 · 도전과 수비 보너스에 ${num(data.rules.minFleets)}명 이상 필요</span>` : '<span>연합에 가입하면 쓸 수 있습니다.</span>';
-    return panel('광산 방어 함대 <small>GUARD FLEET</small>', `${deckCards(data.fleet)}<div class="tm-fleet-foot">${count}<button type="button" class="fac-btn small" data-mine-fleet ${locked ? 'disabled' : ''}>${locked ? '쟁탈 기간 잠김' : ships ? '함대 변경' : '함대 등록'}</button></div>`);
+    return panel('광산 방어 함대 <small class="ko">도전·수비에 쓰는 함대</small>', `${deckCards(data.fleet)}<div class="tm-fleet-foot">${count}<button type="button" class="fac-btn small" data-mine-fleet ${locked ? 'disabled' : ''}>${locked ? '쟁탈 기간 잠김' : ships ? '함대 변경' : '함대 등록'}</button></div>`);
   }
 
   function weekPanel(panel) {
@@ -144,16 +144,39 @@
     const steps = [['신청', '수~토', !war], ['쟁탈전', '일~화', war], ['정산', '수 0시', false]].map(([name, when, on]) => `<li class="${on ? 'on' : ''}"><b>${name}</b><small>${when}</small></li>`).join('');
     const pips = Array.from({ length: data.sorties.max }, (_, index) => `<i class="${index < left ? 'on' : ''}"></i>`).join('');
     const stats = u ? `<div class="tm-stats">${stat('우리 점령', esc(u.heldMine) || '없음')}${stat('주간 생산', `${crystal}${num(u.production)}`)}${stat('오늘 출격', `<span class="tm-pips">${pips}</span>${left}/${data.sorties.max}`)}</div>` : '<p class="union-hint">연합에 가입하면 토벌과 도전전에 참여할 수 있습니다.</p>';
-    return panel(`이번 주 전황 <small>${war ? `정산까지 ${data.phase.daysLeft}일` : `쟁탈전까지 ${data.phase.daysLeft}일`}</small>`, `<ol class="tm-steps">${steps}</ol>${stats}`);
+    const help = war ? '쟁탈전 기간: 광산을 가진 연합과 도전한 연합이 서로의 방어 함대를 공격해 점수를 겨룹니다.' : '신청 기간: 해적을 토벌해 빈 광산을 차지하거나, 점령된 광산에 도전 신청을 합니다.';
+    return panel(`이번 주 일정 <small class="ko">${war ? `정산까지 ${data.phase.daysLeft}일` : `쟁탈전까지 ${data.phase.daysLeft}일`}</small>`, `<ol class="tm-steps">${steps}</ol><p class="tm-step-help">${help}</p>${stats}`);
+  }
+
+  // 맨 위 '지금 할 일': 지금 상황에서 가장 먼저 할 일 하나와 버튼 하나.
+  function todo() {
+    const card = window.unionTodoCard || ((text, sub = '', button = '') => `<section class="fac-todo"><small>지금 할 일</small><b>${text}</b><span>${sub}</span>${button}</section>`);
+    const u = data.union, left = data.sorties.max - data.sorties.used, btn = (attrs, label) => `<button type="button" class="fac-btn fac-todo-btn" ${attrs}>${label}</button>`;
+    if (!u) return '';
+    if (!data.linked) return card('구글 계정을 연동하면 광산에 참여할 수 있습니다', '설정 › 계정연동에서 연동한 뒤 다시 들어오면 참여할 수 있습니다.');
+    const warMine = data.mines.find(mine => mine.war?.mySide);
+    if (warMine) return card(`${esc(warMine.name)} 쟁탈전 진행 중`, `상대 함장의 방어 함대를 공격해 점수를 올릴 차례입니다 · 남은 출격 ${left}회`, btn(`data-mine-open="${esc(warMine.id)}"`, '쟁탈전으로'));
+    if (!data.fleet && !data.phase.war) return card('방어 함대를 먼저 등록해야 합니다', `광산 도전과 수비에 쓰입니다. 연합원 ${num(data.rules.minFleets)}명 이상이 등록해야 도전할 수 있습니다(지금 ${num(u.fleets)}명).`, btn('data-mine-fleet', '함대 등록'));
+    const open = mine => u.level >= mine.minLevel && mine.canTake !== false;
+    const raids = data.mines.filter(mine => !mine.holder && !mine.war && open(mine)).sort((a, b) => b.myTotal / b.pirate.hp - a.myTotal / a.pirate.hp);
+    if (left > 0 && !u.inWar && raids.length) return card(`오늘 출격 ${left}회 남았습니다`, `${esc(raids[0].name)} 해적을 토벌하면 CREDIT을 받고, 연합 합계 피해가 해적 체력을 넘으면 광산을 점령합니다.`, btn(`data-mine-open="${esc(raids[0].id)}"`, '토벌하러 가기'));
+    const target = data.mines.find(mine => mine.holder && !mine.holder.mine && !mine.war && open(mine));
+    if (target && !data.phase.war && u.canChallenge && !u.appliedMine) return card('점령된 광산에 도전할 수 있습니다', `${esc(target.name)} · 도전 신청은 토요일까지, 쟁탈전은 일~화요일입니다.`, btn(`data-mine-open="${esc(target.id)}"`, '도전 신청하러 가기'));
+    if (u.heldMine) return card(`우리 연합이 ${esc(u.heldMine)}을 점령 중입니다`, '매주 수요일 0시에 이번 주 CREDIT 비율대로 토륨을 나눠 받습니다.', btn('data-mine-tab="share"', '분배 보기'));
+    return card(left > 0 ? '지금은 출격할 광산이 없습니다' : '오늘 출격을 모두 마쳤습니다', left > 0 ? '쟁탈전이 끝나면 다시 토벌할 수 있습니다.' : '출격 횟수는 매일 0시에 다시 채워집니다.');
   }
 
   function minesTab(panel) {
+    const level = data.union?.level || 0;
     const groups = SIZE_ORDER.map(size => {
       const list = data.mines.filter(mine => mine.size === size);
       if (!list.length) return '';
-      return `<section class="tm-group size-${size}"><h4><b>${esc(list[0].sizeLabel)} 광산</b><small>연합 Lv.${num(list[0].minLevel)}부터</small></h4><div class="tm-list">${list.map(mineCard).join('')}</div></section>`;
+      const title = `<b>${esc(list[0].sizeLabel)} 광산</b>`, cards = `<div class="tm-list">${list.map(mineCard).join('')}</div>`;
+      // 아직 못 여는 광산은 한 줄로 접어 둔다(눌러서 펼치기).
+      if (data.union && level < list[0].minLevel && !list.some(mine => mine.holder?.mine || mine.war)) return `<details class="tm-group tm-locked size-${size}"><summary>${title}<small>연합 Lv.${num(list[0].minLevel)}에 열림 · ${list.length}곳</small></summary>${cards}</details>`;
+      return `<section class="tm-group size-${size}"><h4>${title}<small>연합 Lv.${num(list[0].minLevel)}부터</small></h4>${cards}</section>`;
     }).join('');
-    return `${weekPanel(panel)}${fleetBlock(panel)}${groups}`;
+    return `${todo()}${weekPanel(panel)}${fleetBlock(panel)}${groups}`;
   }
 
   function detailHead(mine) {
@@ -200,7 +223,7 @@
     const total = mine.pirate.hp, percent = percentOf(mine.myTotal, total), u = data.union;
     const reason = !u ? '연합 필요' : u.level < mine.minLevel ? `연합 Lv.${mine.minLevel} 필요` : !mine.canTake ? '더 큰 광산만 가능' : u.inWar ? '쟁탈전 진행 중' : left <= 0 ? '오늘 출격 완료' : '';
     const canSweep = !reason && mine.myBest > 0;
-    const main = panel('우주해적 토벌 <small>RAID</small>', `<div class="tm-gauge"><strong>${percentText(percent)}<small>%</small></strong><div><span>우리 연합 합계 피해</span><b>${num(mine.myTotal)} <small>/ ${num(total)}</small></b></div></div>${bar(percent, 'big')}<div class="tm-stats">${stat('제한 시간', `${num(mine.pirate.limit)}초`)}${stat('남은 출격', `${num(left)}회`)}${stat('내 최고', num(mine.myBest))}</div>${bar(percentOf(mine.myBest, mine.recordCap), 'thin')}<p class="tm-note">내 기록은 ${num(mine.recordCap)}까지 합계에 반영됩니다.</p>${u?.heldMine && mine.canTake ? `<p class="tm-warn">점령하면 ${esc(u.heldMine)}은 해적에게 돌아갑니다.</p>` : ''}<div class="tm-actions"><button type="button" class="fac-btn tm-cta" data-mine-raid="${esc(mine.id)}" ${reason ? 'disabled' : ''}>${reason || '토벌 출격'}</button>${canSweep ? `<button type="button" class="tm-sub-btn" data-mine-sweep="${esc(mine.id)}">건너뛰기</button>` : ''}</div>${rules('규칙 보기', `연합원 각자의 최고 피해를 모두 더해 해적 체력에 이르면 점령합니다. 1인 기록은 해적 체력의 ${num(data.rules.recordCapPercent)}%까지 반영하고, 다시 출격하면 더 높은 기록만 남습니다. 건너뛰기는 출격 1회를 쓰고 CREDIT만 받으며 기록은 그대로입니다.`)}`);
+    const main = panel('우주해적 토벌 <small class="ko">연합원이 함께 해적 체력을 깎습니다</small>', `<div class="tm-gauge"><strong>${percentText(percent)}<small>%</small></strong><div><span>우리 연합 합계 피해</span><b>${num(mine.myTotal)} <small>/ ${num(total)}</small></b></div></div>${bar(percent, 'big')}<div class="tm-stats">${stat('제한 시간', `${num(mine.pirate.limit)}초`)}${stat('남은 출격', `${num(left)}회`)}${stat('내 최고', num(mine.myBest))}</div>${bar(percentOf(mine.myBest, mine.recordCap), 'thin')}<p class="tm-note">내 기록은 ${num(mine.recordCap)}까지 합계에 반영됩니다.</p>${u?.heldMine && mine.canTake ? `<p class="tm-warn">점령하면 ${esc(u.heldMine)}은 해적에게 돌아갑니다.</p>` : ''}<div class="tm-actions"><button type="button" class="fac-btn tm-cta" data-mine-raid="${esc(mine.id)}" ${reason ? 'disabled' : ''}>${reason || '토벌 출격'}</button>${canSweep ? `<button type="button" class="tm-sub-btn" data-mine-sweep="${esc(mine.id)}">건너뛰기</button>` : ''}</div>${rules('규칙 보기', `연합원 각자의 최고 피해를 모두 더해 해적 체력에 이르면 점령합니다. 1인 기록은 해적 체력의 ${num(data.rules.recordCapPercent)}%까지 반영하고, 다시 출격하면 더 높은 기록만 남습니다. 건너뛰기는 출격 1회를 쓰고 CREDIT만 받으며 기록은 그대로입니다.`)}`);
     const race = mine.racers.length ? panel('연합 경쟁 <small>RACE</small>', `<ol class="tm-rank">${mine.racers.map((racer, index) => `<li class="${racer.mine ? 'me' : ''}"><span class="tm-rank-no">${index + 1}</span><div><span class="tm-line"><span>${esc(racer.name)}${racer.mine ? ' · 우리' : ''}</span><b>${percentText(percentOf(racer.total, total))}%</b></span>${bar(percentOf(racer.total, total))}</div></li>`).join('')}</ol>`) : '';
     const records = mine.records.length ? panel('우리 연합 최고 기록 <small>상위 5명</small>', `<ol class="tm-rank">${mine.records.map((row, index) => `<li class="${row.me ? 'me' : ''}"><span class="tm-rank-no">${index + 1}</span><div><span class="tm-line"><span>${esc(row.name)}</span><b>${num(row.best)}</b></span>${bar(percentOf(row.best, mine.recordCap))}</div></li>`).join('')}</ol>`) : '';
     return `${main}${race}${records}`;
@@ -256,7 +279,8 @@
     if (mode !== 'server') return `${heroHtml('thorium', '토륨광산 점령')}${panel('토륨광산 점령', `<p class="union-hint">${mode === 'down' ? '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.' : '정식 연합 서비스가 시작되면 이용할 수 있습니다.'}</p>`)}`;
     data = await window.Online.call('/mine');
     const tabs = [['mines', '광산 점령'], ['share', '토륨 분배']].map(([id, label]) => `<button type="button" role="tab" aria-selected="${ui.tab === id}" data-mine-tab="${id}">${label}</button>`).join('');
-    const link = data.linked ? '' : panel('구글 계정 연동 필요', '<p class="union-hint">토륨광산은 구글 계정을 연동한 함장만 참여할 수 있습니다. (설정 > 계정연동)</p>');
+    // 목록 화면은 '지금 할 일' 카드가 안내하므로, 그 밖의 화면에서만 얇은 띠로 알린다.
+    const link = data.linked || (ui.tab === 'mines' && !ui.mineId && !ui.editing) ? '' : '<p class="tm-link-note">구글 계정을 연동한 함장만 참여할 수 있습니다 · 설정 › 계정연동</p>';
     const note = ui.note ? `<p class="mine-note" role="status">${esc(ui.note)}</p>` : '';
     ui.note = '';
     const mine = ui.tab === 'mines' && !ui.editing ? data.mines.find(item => item.id === ui.mineId) : null;

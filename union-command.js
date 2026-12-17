@@ -333,7 +333,15 @@
     return `--wanted-a:${first}${second ? `;--wanted-b:${second}` : ''}`;
   };
   function menuView(state) {
-    return panel('연합 임무', `<div class="cmd-menu">
+    const card = window.unionTodoCard || (() => '');
+    const btn = (attrs, label) => `<button type="button" class="fac-btn fac-todo-btn" ${attrs}>${label}</button>`;
+    let todo = '';
+    if (!state.active) todo = card('함대를 파견할 수 있습니다', '함선 3척을 보내면 8시간 뒤 토륨·골드와 CREDIT을 받습니다. 한 번에 한 지역만 보낼 수 있습니다.', btn('data-cmd="dispatch"', '파견 지역 고르기'));
+    else if (state.active.status !== 'pending') {
+      const pirate = piratesToday()[0], bounty = pirate && readBounty(pirate);
+      if (bounty && !bounty.cleared.length) todo = card(`오늘의 현상수배: ${esc(pirate.title)}`, `단계를 깨면 보상과 CREDIT을 받습니다 · 무료 도전 ${Math.max(0, FREE_ATTEMPTS - bounty.attempts)}회 남음`, btn('data-cmd="bounty"', '도전하러 가기'));
+    }
+    return todo + panel('연합 임무', `<div class="cmd-menu">
       <button type="button" class="cmd-cell cmd-dispatch${state.active ? ' live' : ''}" style="--cell-img:url('battle-scene-background.png')" data-cmd="dispatch"><b>함대파견</b><small>의뢰 ${REGIONS.length}건</small></button>
       <button type="button" class="cmd-cell cmd-wanted live${piratesToday().length > 1 ? ' two' : ''}" style="${wantedShips()}" data-cmd="bounty"><b>현상수배</b><small>${piratesToday().length > 1 ? piratesToday().map(pirate => pirate.title.replace('우주해적 ', '')).join(' · ') : piratesToday()[0].title}</small></button>
       <button type="button" class="cmd-cell cmd-soon" style="--cell-img:url('mystery-weapon-outline.png')" disabled><b>COMING SOON</b></button>
@@ -346,9 +354,9 @@
       const pending = mine && state.active.status === 'pending';
       const badge = mine ? `<em class="cmd-inline">${pending ? '보상 대기' : '파견 중'}</em>` : '';
       const right = mine && !pending ? `<span class="cmd-timer" data-cmd-remaining data-ends="${state.active.endsAt}">${fmt(state.active.endsAt - now())}</span>` : (state.active && !mine ? '<span class="cmd-tag">잠김</span>' : '');
-      return `<button type="button" class="cmd-cell cmd-region${mine ? ' live' : ''}" data-cmd="region" data-region="${region.id}"><div><div class="cmd-row-title"><b>${esc(region.name)}</b>${badge}</div>${pips(index + 1, REGIONS.length)}</div>${right}</button>`;
+      return `<button type="button" class="cmd-cell cmd-region${mine ? ' live' : ''}" data-cmd="region" data-region="${region.id}"><div><div class="cmd-row-title"><b>${esc(region.name)}</b>${badge}</div>${pips(index + 1, REGIONS.length)}<span class="cmd-row-info">${esc(reqText(region))}</span><span class="cmd-row-reward">보상 ${esc(fixedRewardText(region))} · 골조 ${Math.round(region.frameChance * 100)}%</span></div>${right}</button>`;
     }).join('');
-    return `<div class="cmd-back-row"><button type="button" class="fac-back cmd-back" data-cmd="menu">‹ 임무 메뉴</button></div>${panel('함대파견', `<p class="cmd-intro">연방함대 의뢰 : 잔당 소탕</p><div class="cmd-menu">${rows}</div>`)}`;
+    return `<div class="cmd-back-row"><button type="button" class="fac-back cmd-back" data-cmd="menu">‹ 임무 메뉴</button></div>${panel('함대파견', `<p class="cmd-intro">함선 3척을 8시간 동안 보내 잔당을 소탕합니다. 한 번에 한 지역만 보낼 수 있습니다.</p><div class="cmd-menu">${rows}</div>`)}`;
   }
 
   function pirateBlock(pirate) {

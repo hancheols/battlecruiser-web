@@ -246,6 +246,10 @@ ${wings ? `<path d="${wing}" fill="url(#${k}w)" stroke="#2c4f86" stroke-width=".
     return `<header class="fac-hero" style="background-position:${h.pos}"><button type="button" class="fac-back" data-view="hub" aria-label="연합 광장으로 돌아가기">‹ 연합 광장</button><div class="fac-hero-text"><small>${h.en}</small><h2>${esc(title)}</h2><span>${h.sub}</span></div>${extra}</header>`;
   };
   const panel = (title, body, cls = '') => `<section class="fac-panel ${cls}"><h3><i></i>${title}</h3>${body}</section>`;
+  // 시설 맨 위의 '지금 할 일' 카드: 지금 할 일 한 줄 + 짧은 설명 + 버튼 하나. 광산·사령부 화면도 같이 쓴다.
+  const todoCard = (text, sub = '', button = '') => `<section class="fac-todo" role="status"><small>지금 할 일</small><b>${text}</b>${sub ? `<span>${sub}</span>` : ''}${button}</section>`;
+  window.unionTodoCard = todoCard;
+  const ko = text => `<small class="ko">${text}</small>`;
   const soonBtn = label => `<button type="button" class="fac-btn" disabled>${label}<small>준비 중</small></button>`;
 
   async function run(action, success) {
@@ -549,14 +553,18 @@ ${windowLights}
     const tier = name ? DEV_TIERS.find(item => dev.rules.ships[type][item].includes(name)) : '';
     return { type, stat, name, tier, label: `${name || typeLabel} ${DEV_STAT_LABEL[stat]}`, open: !name || tierOpen(dev, type, tier), cost: next => (name ? dev.rules.shipStep[tier] : dev.rules.classStep) * next };
   }
-  function devDetail(union, node, canManage) {
+  function devGiveState(union, node) {
     const dev = union.dev, info = devNode(dev, node), level = devLevel(dev, node), next = level + 1;
     const maxed = level >= dev.rules.maxLevel, cost = info.cost(next), have = maxed ? 0 : Number(dev.invested[node]) || 0;
     const left = maxed ? 0 : Math.min(dev.credit, dev.dailyCap - dev.today, cost - have);
     const reason = maxed ? '최고 단계' : next > union.level ? `연합 Lv.${next} 필요` : !info.open ? `${info.tier} 등급 개방 필요` : dev.today >= dev.dailyCap ? '오늘 기여 상한 도달' : dev.credit <= 0 ? 'CREDIT 부족' : '';
+    return { info, level, next, maxed, cost, have, left, reason };
+  }
+  function devDetail(union, node, canManage) {
+    const dev = union.dev, { info, level, next, maxed, cost, have, left, reason } = devGiveState(union, node);
     const amounts = [10, 50].filter(amount => amount < left);
     const give = reason ? `<button type="button" class="cannon-tech-action" disabled><span>${reason}</span></button>`
-      : `${amounts.map(amount => `<button type="button" class="cannon-tech-action" data-dev-give="${esc(node)}" data-amount="${amount}"><span>${amount} 기여</span></button>`).join('')}<button type="button" class="cannon-tech-action" data-dev-give="${esc(node)}" data-amount="${left}"><span>최대 ${num(left)}</span></button>`;
+      : `${amounts.map(amount => `<button type="button" class="cannon-tech-action" data-dev-give="${esc(node)}" data-amount="${amount}"><span>CREDIT ${amount} 기여</span></button>`).join('')}<button type="button" class="cannon-tech-action" data-dev-give="${esc(node)}" data-amount="${left}"><span>${amounts.length ? `${num(left)} 모두 기여` : `CREDIT ${num(left)} 기여`}</span></button>`;
     const focus = canManage ? `<button type="button" class="fac-btn small" data-dev-focus="${dev.focus === node ? '' : esc(node)}">${dev.focus === node ? '연구 목표 해제' : '연구 목표로 지정'}</button>` : '';
     const progress = maxed ? '' : `<div class="mine-bar"><i style="width:${Math.min(100, have * 100 / cost)}%"></i><span>${next}단계 ${num(have)} / ${num(cost)} CREDIT</span></div>`;
     return `<div class="cannon-tech-detail" aria-live="polite"><small>UNION DEVELOPMENT</small><div><strong>${esc(info.label)}</strong><span>${level}/${dev.rules.maxLevel}</span></div><p>현재 ${devValue(info.stat, level)}${maxed ? '' : ` → 다음 ${devValue(info.stat, next)}`}</p>${progress}</div><div class="dev-give-row">${give}</div>${focus ? `<div class="dev-focus-row">${focus}</div>` : ''}`;
@@ -601,25 +609,36 @@ ${windowLights}
   }
   function rndScreen(union, me) {
     if (!union?.dev) return serverOnly('rnd', '연합 R&D센터', '정식 연합에서 이용할 수 있습니다.');
-    const dev = union.dev, type = ui.devType || 'dreadnought', scope = ui.devScope || 'class', stats = dev.rules.stats[type];
+    const dev = union.dev;
+    // 처음 들어오면 연합 연구 목표 항목을 바로 열어 둔다(고르는 단계를 줄인다).
+    if (ui.devType === undefined && dev.focus) { const parts = dev.focus.split(':'); ui.devType = parts[1]; ui.devScope = parts[0]; ui.devShip = parts[0] === 'ship' ? parts[2] : ''; ui.devStat = parts.at(-1); }
+    const type = ui.devType || 'dreadnought', scope = ui.devScope || 'class', stats = dev.rules.stats[type];
     const canManage = ['leader', 'officer'].includes(union.members.find(m => m.playerId === me?.playerId)?.role);
     const owned = new Set((window.getOwnedFleetVariants?.() || []).filter(ship => !ship.isFrame && ship.type === type).map(ship => ship.name));
     const allShips = DEV_TIERS.flatMap(tier => dev.rules.ships[type][tier]);
     const typeTabs = DEV_TYPES.map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === type}" data-dev-type="${id}">${label}</button>`).join('');
-    const scopeTabs = [['class', '함종 개발'], ['ship', '함선 개발']].map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === scope}" data-dev-scope="${id}">${label}</button>`).join('');
+    const scopeTabs = [['class', '함종 전체 강화'], ['ship', '함선별 강화']].map(([id, label]) => `<button type="button" role="tab" aria-selected="${id === scope}" data-dev-scope="${id}">${label}</button>`).join('');
     const stat = stats.includes(ui.devStat) ? ui.devStat : stats[0];
     let body;
     if (scope === 'class') {
-      body = `${classTree(union, type, stat)}${devDetail(union, `class:${type}:${stat}`, canManage)}`;
+      body = `<p class="union-hint">고른 함종의 모든 함선에 적용됩니다.</p>${classTree(union, type, stat)}${devDetail(union, `class:${type}:${stat}`, canManage)}`;
     } else {
       const ship = allShips.includes(ui.devShip) ? ui.devShip : allShips[0], node = `ship:${type}:${ship}:${stat}`;
       const chips = stats.map(item => `<button type="button" aria-pressed="${item === stat}" data-dev-stat="${item}">${DEV_STAT_LABEL[item]} ${devLevel(dev, `ship:${type}:${ship}:${item}`)}</button>`).join('');
       const gates = Object.entries(dev.rules.gate).map(([tier, need]) => `${tier} ${need}회`).join(' · ');
-      body = `<p class="union-hint">아래 등급의 개발 횟수를 채우면 다음 등급이 열립니다(${gates}). 어느 함선에 CREDIT을 쓸지는 연합이 정합니다.</p>${shipTree(union, type, ship, owned)}<div class="dev-ships">${chips}</div>${devDetail(union, node, canManage)}`;
+      body = `<p class="union-hint">고른 함선 하나에만 적용됩니다. 아래 등급을 정해진 횟수만큼 개발하면 다음 등급이 열립니다(${gates}).</p>${shipTree(union, type, ship, owned)}<div class="dev-ships">${chips}</div>${devDetail(union, node, canManage)}`;
     }
     const focusInfo = dev.focus ? devNode(dev, dev.focus) : null;
+    let todo;
+    if (dev.today >= dev.dailyCap) todo = todoCard('오늘 기여를 모두 마쳤습니다', `한 사람이 하루 CREDIT ${num(dev.dailyCap)}까지 기여할 수 있습니다. 내일 다시 기여할 수 있습니다.`);
+    else if (dev.credit <= 0) todo = todoCard('기여할 CREDIT이 없습니다', '출석·아레나·현상수배·함대파견·광산 출격으로 CREDIT을 모을 수 있습니다.');
+    else if (focusInfo) {
+      const give = devGiveState(union, dev.focus);
+      todo = give.reason ? todoCard(`연구 목표: ${esc(focusInfo.label)}`, `지금은 기여할 수 없습니다 · ${give.reason}`)
+        : todoCard('연합 연구 목표에 CREDIT을 기여할 수 있습니다', `${esc(focusInfo.label)} · ${give.level}/${dev.rules.maxLevel}단계 · 연합원 모두의 함선이 강해집니다`, `<button type="button" class="fac-btn fac-todo-btn" data-dev-give="${esc(dev.focus)}" data-amount="${give.left}">CREDIT ${num(give.left)} 기여하기</button>`);
+    } else todo = todoCard('강화할 항목을 골라 CREDIT을 기여합니다', canManage ? `아래에서 항목을 고른 뒤 '연구 목표로 지정'하면 연합원 모두에게 표시됩니다. 내 CREDIT ${num(dev.credit)}` : `연합장이 연구 목표를 정하면 여기서 바로 기여할 수 있습니다. 내 CREDIT ${num(dev.credit)}`);
     const focusBody = focusInfo ? `<div class="dev-focus"><div><b>${esc(focusInfo.label)}</b><small>${devLevel(dev, dev.focus)}/${dev.rules.maxLevel}단계 · 다음 단계 ${num(Number(dev.invested[dev.focus]) || 0)} / ${num(focusInfo.cost(devLevel(dev, dev.focus) + 1))} CREDIT</small></div><button type="button" class="fac-btn small" data-dev-goto="${esc(dev.focus)}">바로가기</button></div>` : `<p class="union-hint">${canManage ? '항목을 고른 뒤 연구 목표로 지정하면 연합원에게 표시됩니다.' : '연합장과 부연합장이 연구 목표를 정하면 여기에 표시됩니다.'}</p>`;
-    return `${heroHtml('rnd', '연합 R&D센터')}${panel('연합 CREDIT 개발 <small>UNION CREDIT</small>', `<div class="fac-claim"><div><span>내 CREDIT</span><b>${num(dev.credit)}</b></div><div><span>오늘 기여</span><b>${num(dev.today)}<small> / ${num(dev.dailyCap)}</small></b></div><div><span>단계 상한</span><b>${union.level}<small>단계</small></b></div></div><p class="union-hint">활동으로 얻은 CREDIT을 연합 개발에 기여합니다. 개발은 연합 전체에 적용되고, 한 사람이 하루에 기여할 수 있는 양이 정해져 있어 함께하는 연합원이 많을수록 빨리 오릅니다. 아레나 전투 제외.</p>`)}${panel('연구 목표 <small>TARGET</small>', focusBody)}<nav class="union-tabs fac-tabs" role="tablist">${typeTabs}</nav>${panel(scope === 'class' ? '함종 개발 <small>CLASS</small>' : '함선 개발 <small>SHIP</small>', `<nav class="union-tabs dev-scope-tabs" role="tablist">${scopeTabs}</nav>${body}`)}`;
+    return `${heroHtml('rnd', '연합 R&D센터')}${todo}${panel(`연합 개발 ${ko('CREDIT을 모아 연합 함선 강화')}`, `<div class="fac-claim"><div><span>내 CREDIT</span><b>${num(dev.credit)}</b></div><div><span>오늘 기여</span><b>${num(dev.today)}<small> / ${num(dev.dailyCap)}</small></b></div><div><span>최대 단계</span><b>${union.level}<small>단계</small></b></div></div><p class="union-hint">기여한 CREDIT으로 연합원 모두의 함선이 강해집니다(아레나 제외). 최대 단계는 연합 레벨과 같습니다.</p>`)}${panel(`연구 목표 ${ko('연합이 함께 올리는 항목')}`, focusBody)}<nav class="union-tabs fac-tabs" role="tablist">${typeTabs}</nav>${panel(`강화 항목 고르기 ${ko(scope === 'class' ? '함종 전체' : '함선별')}`, `<nav class="union-tabs dev-scope-tabs" role="tablist">${scopeTabs}</nav>${body}`)}`;
   }
 
   const FACILITY_SCREENS = {
@@ -689,7 +708,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     // 둘째 줄에는 함선·무기 단계·최고 함장이 이어지므로, 비어 있는 셋째 줄(증표 오른쪽)에 작게 둔다.
     const token = hud?.querySelector('.captain-lifetime b')?.getBoundingClientRect(), low = Boolean(balance && token && token.right + 92 <= balance.left);
     const place = low ? `top:${Math.round(token.top) - 5}px;right:${Math.round(innerWidth - balance.left + 4)}px` : balance && shipLine && balance.left - 116 >= 96 ? `top:${Math.round(shipLine.top)}px;right:${Math.round(innerWidth - balance.left + 5)}px` : `top:${Math.round(hud?.getBoundingClientRect().bottom || 96) + 6}px;right:8px`;
-    return `<div class="union-credit${low ? ' is-low' : ''}" style="${place}" role="status" aria-label="내 CREDIT"><b>CREDIT</b><strong>${num(dev?.credit)}</strong><small>${dev ? `오늘 기여 ${num(dev.today)}/${num(dev.dailyCap)}` : '정식 연합부터 적립'}</small></div>`;
+    return `<div class="union-credit${low ? ' is-low' : ''}" style="${place}" role="button" tabindex="0" data-credit-help aria-label="내 CREDIT · 눌러서 설명 보기"><b>CREDIT</b><strong>${num(dev?.credit)}</strong><small>${dev ? `오늘 기여 ${num(dev.today)}/${num(dev.dailyCap)}` : '정식 연합부터 적립'}</small></div>`;
   }
 
   let rendering = false, again = false;
@@ -714,6 +733,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
       else if (ui.view === "hall") host.innerHTML = memberHtml(union, me);
       else if (ui.view === 'thorium' && window.UnionMine) host.innerHTML = `<div class="fac fac-thorium">${await window.UnionMine.html({ heroHtml, panel })}</div>`;
       else host.innerHTML = facilityHtml(facility(ui.view) || FACILITIES[1], union, me);
+      if (ui.creditHelp) host.insertAdjacentHTML('afterbegin', `<section class="fac-panel union-credit-help"><h3><i></i>CREDIT이란? <button type="button" class="union-credit-close" data-credit-help aria-label="닫기">✕</button></h3><p class="union-hint">연합 활동으로 쌓는 기여 점수입니다.</p><ul class="union-credit-list"><li><span>얻는 곳</span><b>출석 +5 · 아레나 +5 · 현상수배 +10~20 · 함대파견 +10~40 · 광산 출격 +10</b></li><li><span>쓰는 곳</span><b>연합 R&D센터에 기여 → 연합원 모두의 함선 강화 (하루 100까지)</b></li><li><span>토륨 분배</span><b>이번 주에 모은 CREDIT이 많을수록 광산 토륨을 많이 받습니다</b></li></ul></section>`);
       host.insertAdjacentHTML('afterbegin', creditChip(union));
       bind(host, union, me);
       if (ui.view === 'thorium') window.UnionMine?.bind(host, render);
@@ -753,6 +773,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
       ui.devType = parts[1]; ui.devScope = parts[0]; ui.devShip = parts[0] === 'ship' ? parts[2] : ''; ui.devStat = parts.at(-1); ui.devTreeScroll = null;
       render();
     });
+    on('[data-credit-help]', () => { ui.creditHelp = !ui.creditHelp; render(); });
     on('[data-view]', e => { ui.view = e.currentTarget.dataset.view; ui.tab = 'hall'; ui.menuFor = ''; render(); });
     on('[data-tab]', e => { ui.tab = e.currentTarget.dataset.tab; ui.menuFor = ''; render(); });
     on('[data-mode]', e => { ui.mode = e.currentTarget.dataset.mode; render(); });
