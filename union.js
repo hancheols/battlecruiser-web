@@ -737,6 +737,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
       host.insertAdjacentHTML('afterbegin', creditChip(union));
       bind(host, union, me);
       if (ui.view === 'thorium') window.UnionMine?.bind(host, render);
+      showGuide(ui.view, union);
       const devTree = host.querySelector('.union-dev-tree');
       if (devTree) devTree.scrollTop = ui.devTreeScroll ?? devTree.scrollHeight;
       if (keep) { if (screenEl) screenEl.scrollTop = keep.y; window.scrollTo(0, keep.wy); }
@@ -816,6 +817,49 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
   window.renderUnionScreen = () => render();
   // 신고·차단으로 차단 목록이 바뀌면 연합 화면을 다시 그려 이름·공지를 가린다.
   window.addEventListener('moderation-changed', () => { if (document.getElementById('earth-union')?.classList.contains('active')) render(); });
+
+  // ───────── 첫 방문 안내 (EVA-9) ─────────
+  // 광장과 각 시설에 처음 들어오면 EVA-9가 한 번만 설명한다. 본 시설은 저장소에 기억한다.
+  const GUIDE_KEY = 'starfleet-union-guide-v1';
+  const GUIDES = {
+    hub: ['함장님, 지구연합 광장입니다. 연합원과 함께 시설을 이용하면 혼자서는 얻기 어려운 보상을 받을 수 있습니다.', '건물을 누르면 각 시설로 이동합니다. 시설마다 맨 위에 있는 \'지금 할 일\'을 따라가시면 됩니다.', '연합 활동을 하면 CREDIT이 쌓입니다. 위쪽 CREDIT 표시를 누르면 얻는 곳과 쓰는 곳을 확인할 수 있습니다.'],
+    hall: ['회의장입니다. 연합원 목록과 가입 신청, 연합 기록을 이곳에서 확인할 수 있습니다.', '연합장과 부연합장은 이곳에서 연합원 등급과 가입 신청을 관리합니다.'],
+    thorium: ['토륨광산은 연합이 함께 점령하는 시설입니다. 점령한 광산의 토륨은 매주 수요일 0시에 이번 주 CREDIT 비율대로 연합원에게 지급됩니다.', '수요일부터 토요일까지는 해적을 토벌해 빈 광산을 차지하거나, 다른 연합이 점령한 광산에 도전 신청을 합니다.', '일요일부터 화요일까지는 쟁탈전입니다. 방어 함대를 등록해 두시면 도전과 수비에 함께 참여하게 됩니다.', '출격 횟수는 매일 0시에 다시 채워집니다. 맨 위의 \'지금 할 일\'을 따라가시면 됩니다.'],
+    command: ['연합사령부입니다. 이곳에서 연방함대의 의뢰를 받아 임무를 수행합니다.', '함대파견은 함선 3척을 8시간 동안 보내는 임무입니다. 지역마다 요구 조건과 보상이 다르며, 한 번에 한 지역만 보낼 수 있습니다.', '파견한 함선은 돌아올 때까지 전투와 아레나에 쓸 수 없습니다.', '현상수배에서는 요일마다 나타나는 우주해적을 단계별로 토벌합니다. 해적마다 하루 5회는 무료로 도전할 수 있습니다.'],
+    rnd: ['연합 R&D센터입니다. CREDIT을 기여해 연합원 모두의 함선을 강화합니다. 아레나 전투에는 적용되지 않습니다.', '함종 전체 강화는 고른 함종의 모든 함선에, 함선별 강화는 고른 함선 하나에만 적용됩니다. 최대 단계는 연합 레벨과 같습니다.', '한 사람이 하루에 기여할 수 있는 CREDIT은 100입니다. 연합장이 정한 연구 목표에 함께 기여하면 더 빨리 강해집니다.']
+  };
+  const guideSeen = () => { try { return JSON.parse(localStorage.getItem(GUIDE_KEY) || '{}') || {}; } catch { return {}; } };
+  let guideBox = null;
+  function closeGuide(view) {
+    if (view) { try { localStorage.setItem(GUIDE_KEY, JSON.stringify({ ...guideSeen(), [view]: 1 })); } catch {} }
+    guideBox?.remove(); guideBox = null;
+  }
+  function showGuide(view, union) {
+    const pages = GUIDES[view];
+    if (guideBox && guideBox.dataset.view !== view) closeGuide();
+    if (!union || !pages || guideBox || guideSeen()[view]) return;
+    // 다른 EVA-9 안내(튜토리얼 등)가 떠 있으면 겹치지 않게 다음 기회로 미룬다.
+    if ([...document.querySelectorAll('.eva9-tutorial')].some(el => !el.hidden && el.offsetParent !== null)) return;
+    let index = 0;
+    guideBox = document.createElement('aside');
+    guideBox.className = 'eva9-tutorial union-guide';
+    guideBox.dataset.view = view;
+    guideBox.setAttribute('role', 'dialog');
+    guideBox.setAttribute('aria-label', 'EVA-9 연합 안내');
+    guideBox.innerHTML = '<img src="eva9-tutorial-bust.webp?v=20261124-1" alt="EVA-9 흉상"/><div class="eva9-dialogue"><div class="eva9-dialogue-head"><small>SYNTHETIC OPERATOR · EVA-9</small><button type="button" data-guide-close>닫기</button></div><p data-guide-text></p><div class="eva9-actions union-guide-actions"><small data-guide-count></small><button type="button" data-guide-next></button></div></div>';
+    const paint = () => {
+      guideBox.querySelector('[data-guide-text]').textContent = pages[index];
+      guideBox.querySelector('[data-guide-count]').textContent = `${index + 1} / ${pages.length}`;
+      guideBox.querySelector('[data-guide-next]').textContent = index < pages.length - 1 ? '다음' : '확인';
+    };
+    guideBox.querySelector('[data-guide-next]').addEventListener('click', () => { if (index < pages.length - 1) { index += 1; paint(); } else closeGuide(view); });
+    guideBox.querySelector('[data-guide-close]').addEventListener('click', () => closeGuide(view));
+    paint();
+    document.body.append(guideBox);
+  }
+  // 연합 화면을 떠나면 안내를 닫는다(본 것으로 치지 않아 다음에 다시 나온다).
+  setInterval(() => { if (guideBox && !document.getElementById('earth-union')?.offsetParent) closeGuide(); }, 800);
+
   window.openUnionFacility = id => { ui.view = id; ui.tab = 'hall'; ui.menuFor = ''; render(); };
   window.unlockTrialUnion = () => Local.__unlockTrial();
   window.UnionLocal = Local; // 서버 어댑터(online.js)가 체험 연합과 기기 저장 모드에 쓴다

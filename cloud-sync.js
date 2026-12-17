@@ -237,7 +237,7 @@
   const parseValue = value => { try { return JSON.parse(value); } catch (_) { return null; } };
   const numberOf = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
   // 켜기만 해도 바뀌거나 화면 표시에만 쓰는 값. 이것만 다르면 같은 저장으로 본다(보상을 받았다면 재화·물자 쪽이 달라진다).
-  const MINOR_KEYS = new Set(['starfleet-preferences-v1', 'starfleet-battle-speed-v1', 'starfleet-farah-dialogue-collapsed-v1', 'starfleet-card-swipe-hint-v1', 'starfleet-intro-seen-v1', 'starfleet-chat-v1', 'planet-unlock-seen-v1', 'starfleet-shop-featured-v2', 'starfleet-missions-v2']);
+  const MINOR_KEYS = new Set(['starfleet-preferences-v1', 'starfleet-battle-speed-v1', 'starfleet-farah-dialogue-collapsed-v1', 'starfleet-card-swipe-hint-v1', 'starfleet-intro-seen-v1', 'starfleet-chat-v1', 'planet-unlock-seen-v1', 'starfleet-shop-featured-v2', 'starfleet-missions-v2', 'starfleet-union-guide-v1']);
   const sorted = value => (Array.isArray(value) ? value.map(sorted) : value && typeof value === 'object' ? Object.fromEntries(Object.keys(value).sort().map(key => [key, sorted(value[key])])) : value);
   const canonical = text => { const value = parseValue(text ?? null); return value === null ? String(text ?? '') : JSON.stringify(sorted(value)); };
   function differingKeys(a, b) {
