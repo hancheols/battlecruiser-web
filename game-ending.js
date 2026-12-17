@@ -64,7 +64,7 @@
     el.setAttribute('aria-label', '엔딩');
     el.innerHTML = `<div class="ge-stage">
       <div class="ge-scene ge-city"><img src="golden-spire-nodome.webp" alt="돔이 걷힌 아스만 수도"><img class="ge-dome" src="golden-spire-bg.webp" alt=""></div>
-      <div class="ge-scene ge-photo"><figure><img src="ending-friends.webp" alt="세 친구의 옛 사진"><figcaption>한성민 · 레온 · 유키히사</figcaption></figure></div>
+      <div class="ge-scene ge-photo"><figure><img src="ending-friends.webp?v=20261217-1" alt="세 친구의 옛 사진"><figcaption>한성민 · 레온 · 유키히사</figcaption></figure></div>
       <div class="ge-scene ge-stay"><img src="${stay[0]}" alt="${stay[1]}"></div>
       <div class="ge-scene ge-depart"><img src="ending-fleet.webp" alt="구름바다를 뚫고 우주로 오르는 함대"></div>
       <div class="ge-scene ge-volkov"><img src="ending-volkov.webp" alt="함대를 등지고 선 볼코프"></div>
