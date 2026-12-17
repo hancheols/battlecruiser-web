@@ -140,15 +140,27 @@
     if (value === 'server') dropLocalUnions();
     return value;
   }
-  async function fetchMine() {
-    if (mineCache && Date.now() - mineCache.at < 1500) return mineCache.data;
-    const data = await call('/union');
-    mineCache = { at: Date.now(), data };
+  // 연합 정보: 받은 지 2분 안이면 받아 둔 값으로 화면을 바로 그리고, 1.5초가 지났으면 뒤에서 새로 받아 바뀐 경우에만 다시 그리게 알린다.
+  // (예전에는 버튼을 누를 때마다 서버 답을 기다려 화면 이동이 0.3~0.8초씩 늦었다.) 연합을 바꾸는 요청(post) 뒤에는 꼭 새로 받는다.
+  let refreshing = null;
+  async function loadMine() {
+    const data = await call('/union'), json = JSON.stringify(data), changed = Boolean(mineCache) && mineCache.json !== json;
+    mineCache = { at: Date.now(), data, json };
     rememberDev(data);
-    return data;
+    return changed;
+  }
+  async function fetchMine() {
+    const age = mineCache ? Date.now() - mineCache.at : Infinity;
+    if (age < 1500) return mineCache.data;
+    if (age < 120000) {
+      refreshing ||= loadMine().then(changed => { if (changed) window.dispatchEvent(new Event('union-data-updated')); }).catch(() => {}).finally(() => { refreshing = null; });
+      return mineCache.data;
+    }
+    await loadMine();
+    return mineCache.data;
   }
   const inTrial = async () => Boolean((await Local().getMyUnion())?.trial);
-  const post = async (action, extra = {}) => { const data = await call('/union', { method: 'POST', body: { action, ...extra } }); mineCache = null; return data; };
+  const post = async (action, extra = {}) => { const data = await call('/union', { method: 'POST', body: { action, ...extra } }); mineCache = null; if (['contribute', 'dev', 'devFocus'].includes(action)) window.UnionMine?.stale?.(); else window.UnionMine?.invalidate?.(); return data; };
   // 체험 연합 안에서 하는 일은 기기에서, 나머지는 서버에서 처리한다.
   const routed = (localMethod, serverCall) => async (...args) => {
     if ((await unionMode()) === 'local' || await inTrial()) return Local()[localMethod](...args);

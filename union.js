@@ -712,13 +712,14 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
   }
 
   let rendering = false, again = false;
-  async function render() {
+  async function render(soft = false) {
     const host = root(); if (!host) return;
     if (rendering) { again = true; return; }
+    if (soft) ui.restoreScroll = { y: document.getElementById('earth-union')?.scrollTop || 0, wy: window.scrollY || 0 };
     rendering = true;
     try {
       const api = adapter(), me = await api.me(), union = await api.getMyUnion();
-      host.className = 'union-panel union-live';
+      host.className = `union-panel union-live${soft ? ' union-soft' : ''}`;
       const myRole = union?.members.find(m => m.playerId === me.playerId)?.role;
       // 화면 전환 때 남아 있는 스크롤 위치를 맨 위로 되돌려, 광장 화면이 위로 밀리지 않게 한다.
       const screenEl = document.getElementById("earth-union");
@@ -738,6 +739,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
       bind(host, union, me);
       if (ui.view === 'thorium') window.UnionMine?.bind(host, render);
       showGuide(ui.view, union);
+      if (ui.view === 'hub') window.UnionMine?.prefetch?.();
       const devTree = host.querySelector('.union-dev-tree');
       if (devTree) devTree.scrollTop = ui.devTreeScroll ?? devTree.scrollHeight;
       if (keep) { if (screenEl) screenEl.scrollTop = keep.y; window.scrollTo(0, keep.wy); }
@@ -754,7 +756,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     on('[data-nz]', e => {
       const id = e.currentTarget.dataset.nz;
       host.querySelector(`.nz[data-fac="${id}"]`)?.classList.add('on');
-      setTimeout(() => { ui.view = id; ui.tab = 'hall'; ui.menuFor = ''; render(); }, 480);
+      setTimeout(() => { ui.view = id; ui.tab = 'hall'; ui.menuFor = ''; render(); }, 160);
     });
     const keepDevTree = () => { rememberScroll(); ui.devTreeScroll = host.querySelector('.union-dev-tree')?.scrollTop ?? null; };
     on('[data-dev-type]', e => { rememberScroll(); ui.devType = e.currentTarget.dataset.devType; ui.devShip = ''; ui.devStat = ''; ui.devTreeScroll = null; render(); });
@@ -815,6 +817,12 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
   // 연합 활동 보상 배율: 체험 연합은 50%, 정식 연합은 100%. 화성 10관문 뒤 에바-9 안내가 끝나면 체험 연합을 연다.
   window.unionRewardRate = () => { try { return Local.__rewardRate(); } catch { return 1; } };
   window.renderUnionScreen = () => render();
+  // 뒤에서 새로 받은 연합·광산 정보가 바뀌었으면 보고 있는 자리 그대로 다시 그린다. 글을 쓰는 중이면 건드리지 않는다.
+  window.addEventListener('union-data-updated', () => {
+    const screen = document.getElementById('earth-union'), active = document.activeElement;
+    if (!screen?.offsetParent || (active && screen.contains(active) && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName))) return;
+    render(true);
+  });
   // 신고·차단으로 차단 목록이 바뀌면 연합 화면을 다시 그려 이름·공지를 가린다.
   window.addEventListener('moderation-changed', () => { if (document.getElementById('earth-union')?.classList.contains('active')) render(); });
 

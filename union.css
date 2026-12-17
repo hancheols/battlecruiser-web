@@ -617,3 +617,5 @@ body #earth-union.screen:has(.union-scene){padding:0!important}
 .union-guide .union-guide-actions span{display:flex;gap:6px}
 .union-guide .union-guide-actions .union-guide-prev{min-width:60px;background:#1c2740;border-color:#a8baff88}
 .union-guide .union-guide-actions .union-guide-prev[hidden]{display:none}
+/* 뒤에서 받은 정보로 다시 그릴 때는 나타나는 연출을 하지 않는다 */
+.union-soft .fac-panel,.union-soft .fac-panel *{animation:none!important}

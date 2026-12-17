@@ -42,6 +42,7 @@
   const backToMine = () => { window.battleArenaMatch = null; window.show?.('earth-union'); window.openUnionFacility?.('thorium'); };
 
   async function startRaid(mine) {
+    invalidate();
     if (!(window.getFleetAssignments?.() || []).slice(0, 3).some(Boolean)) throw new Error('함대관리에서 주력 함선을 먼저 편성하세요.');
     const res = await api('raid', { mine: mine.id });
     const operation = { chapter: 1, region: 'bounty', regionName: '토륨광산', regionEn: 'THORIUM MINE', gate: 1, bounty: { stage: 1, reward: 0, gold: 0, ...res.pirate, mine: { battleId: res.battleId, name: res.mine.name } } };
@@ -51,10 +52,12 @@
   }
   // 토벌 전투가 끝나면 엔진이 부른다. 결과는 서버가 반영하고, 점령 여부를 돌려준다.
   async function finishBattle(battleId, win, damage = 0, skipped = false) {
+    invalidate();
     try { return await api('finish', { battleId, win, damage, skipped }); }
     catch (error) { return { error: error.message }; }
   }
   async function startWar(mine, targetId, skip = false) {
+    invalidate();
     const fleet = rehydrate(data.fleet);
     if (!fleet) throw new Error('방어 함대를 먼저 등록해 주세요.');
     const res = await api('war', { mine: mine.id, target: targetId });
@@ -79,6 +82,7 @@
   }
   // 쟁탈 전투 결과: 아레나 결과 화면이 쓰는 형식으로 돌려준다.
   async function completeWar(match) {
+    invalidate();
     const win = match.forfeited ? false : match.result.win === true;
     const res = await finishBattle(match.mineWar.battleId, win);
     // 무승부는 이기지 못한 것으로 보고하되, 결과 화면에는 무승부로 보여 준다.
@@ -274,10 +278,28 @@
     const top = Math.round(document.querySelector('#persistent-hud .fixed-top')?.getBoundingClientRect().bottom || 96);
     return `<header class="tm-top" style="top:${top}px"><div class="tm-top-row"><button type="button" class="tm-back" ${back[0]}>‹ ${back[1]}</button><div class="tm-top-title"><small>THORIUM MINES</small><b>토륨광산 점령</b></div></div><nav class="tm-tabs" role="tablist">${tabs}</nav></header>`;
   }
+  // 광산 정보는 받아 둔 값을 쓴다. 탭·광산·편성 칸을 누를 때마다 서버를 기다리지 않게 하기 위해서다.
+  // 출격·신청 같은 행동을 하면(dirty) 새로 받고, 3초가 지난 뒤 다시 그릴 때는 뒤에서 새로 받아 바뀐 경우에만 다시 그린다.
+  let fetchedAt = 0, dirty = true, refreshing = null;
+  const invalidate = () => { dirty = true; ui.targets = null; };
+  // 광산과 상관없는 연합 일(CREDIT 적립·기여)은 받아 둔 값을 그대로 보여 주고 뒤에서만 새로 받게 한다.
+  const stale = () => { fetchedAt = 0; };
+  async function loadData() {
+    const next = await window.Online.call('/mine'), changed = Boolean(data) && JSON.stringify(next) !== JSON.stringify(data);
+    data = next; fetchedAt = Date.now(); dirty = false;
+    return changed;
+  }
+  async function mineData() {
+    if (!data || dirty) return loadData();
+    if (Date.now() - fetchedAt > 3000) refreshing ||= loadData().then(changed => { if (changed) window.dispatchEvent(new Event('union-data-updated')); }).catch(() => {}).finally(() => { refreshing = null; });
+  }
+  // 연합 광장에 있을 때 미리 받아 두면 광산에 처음 들어갈 때도 바로 열린다.
+  async function prefetch() { try { if ((!data || dirty) && (await window.Online?.mode?.()) === 'server') refreshing ||= loadData().catch(() => {}).finally(() => { refreshing = null; }); } catch {} }
+
   async function html({ heroHtml, panel }) {
     const mode = await window.Online?.mode?.();
     if (mode !== 'server') return `${heroHtml('thorium', '토륨광산 점령')}${panel('토륨광산 점령', `<p class="union-hint">${mode === 'down' ? '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.' : '정식 연합 서비스가 시작되면 이용할 수 있습니다.'}</p>`)}`;
-    data = await window.Online.call('/mine');
+    await mineData();
     const tabs = [['mines', '광산 점령'], ['share', '토륨 분배']].map(([id, label]) => `<button type="button" role="tab" aria-selected="${ui.tab === id}" data-mine-tab="${id}">${label}</button>`).join('');
     // 목록 화면은 '지금 할 일' 카드가 안내하므로, 그 밖의 화면에서만 얇은 띠로 알린다.
     const link = data.linked || (ui.tab === 'mines' && !ui.mineId && !ui.editing) ? '' : '<p class="tm-link-note">구글 계정을 연동한 함장만 참여할 수 있습니다 · 설정 › 계정연동</p>';
@@ -288,7 +310,7 @@
     if (ui.tab === 'share') body = shareTab(panel);
     else if (ui.editing) body = fleetEditor(panel);
     else {
-      if (mine?.war?.mySide) { try { ui.targets = (await api('targets', { mine: mine.id })).targets; } catch { ui.targets = []; } }
+      if (mine?.war?.mySide && !ui.targets) { try { ui.targets = (await api('targets', { mine: mine.id })).targets; } catch { ui.targets = []; } }
       body = mine ? mineDetail(panel, mine) : minesTab(panel);
     }
     return `${topBar(tabs, mine)}${link}${note}${body}`;
@@ -297,7 +319,7 @@
   function bind(host, render) {
     const on = (selector, handler) => host.querySelectorAll(selector).forEach(el => el.addEventListener('click', handler));
     const keep = () => window.rememberUnionScroll?.();
-    const act = fn => async event => { const el = event.currentTarget; el.disabled = true; try { await fn(el); } catch (error) { ui.note = error.message || '처리하지 못했습니다.'; } render(); };
+    const act = fn => async event => { const el = event.currentTarget; el.disabled = true; invalidate(); try { await fn(el); } catch (error) { ui.note = error.message || '처리하지 못했습니다.'; } render(); };
     on('[data-mine-tab]', e => { ui.tab = e.currentTarget.dataset.mineTab; ui.mineId = ''; ui.editing = null; ui.picking = -1; render(); });
     on('[data-mine-open]', e => { ui.mineId = e.currentTarget.dataset.mineOpen; ui.targets = null; render(); });
     on('[data-mine-back]', () => { ui.mineId = ''; render(); });
@@ -340,5 +362,5 @@
     });
   }
 
-  window.UnionMine = { html, bind, finishBattle, completeWar, back: backToMine };
+  window.UnionMine = { html, bind, finishBattle, completeWar, back: backToMine, invalidate, stale, prefetch };
 })();
