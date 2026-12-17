@@ -44,15 +44,6 @@
     music.addEventListener('ended', () => { if (!root || closing) return; try { music.currentTime = MUSIC_START; } catch {} music.play().catch(() => {}); });
   }
 
-  const LOGO = `<svg class="ge-mark" viewBox="0 0 100 100" aria-hidden="true">
-      <defs><linearGradient id="ge-g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#eef4ff"/><stop offset=".55" stop-color="#a685ff"/><stop offset="1" stop-color="#ffe6a8"/></linearGradient></defs>
-      <circle cx="50" cy="50" r="45" fill="none" stroke="url(#ge-g1)" stroke-width="2"/>
-      ${Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6, r1 = i % 3 ? 39 : 36, r2 = 42; return `<line x1="${(50 + Math.sin(a) * r1).toFixed(2)}" y1="${(50 - Math.cos(a) * r1).toFixed(2)}" x2="${(50 + Math.sin(a) * r2).toFixed(2)}" y2="${(50 - Math.cos(a) * r2).toFixed(2)}" stroke="#d9c8ff" stroke-width="${i % 3 ? 1 : 1.8}" stroke-linecap="round" opacity=".85"/>`; }).join('')}
-      <path d="M57 24 A27 27 0 1 0 57 76 A31 31 0 0 1 57 24 Z" fill="url(#ge-g1)" opacity=".92"/>
-      <path d="M67 33 l1.6 4.4 4.4 1.6 -4.4 1.6 -1.6 4.4 -1.6 -4.4 -4.4 -1.6 4.4 -1.6 z" fill="#ffe6a8"/>
-      <g class="ge-hand"><line x1="50" y1="50" x2="50" y2="17" stroke="#ffe6a8" stroke-width="1.4" stroke-linecap="round" opacity=".9"/></g>
-      <circle cx="50" cy="50" r="2.4" fill="#ffe6a8"/>
-    </svg>`;
 
   function build() {
     const jake = heroIsJake();
@@ -72,7 +63,7 @@
       <i class="ge-black" aria-hidden="true"></i>
       <p class="ge-tbc">To be continued</p>
       <div class="ge-thanks">
-        <div class="ge-logo" role="img" aria-label="TimesWitch">${LOGO}<p class="ge-word"><b>Times</b><b class="w">Witch</b></p><span class="ge-rule"><i></i></span></div>
+        <div class="ge-logo" role="img" aria-label="TimesWitch"><p class="ge-word"><b>Times</b><b class="w">Witch</b></p><span class="ge-rule"><i></i></span></div>
         <p class="ge-thank-text">플레이해 주셔서 감사합니다.</p>
         <p class="ge-tap">화면을 누르면 돌아갑니다</p>
       </div>
