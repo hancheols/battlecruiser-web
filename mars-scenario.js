@@ -1620,6 +1620,7 @@
     const choiceBox=overlay.querySelector('.mars-scenario-choices');
     if(choiceBox){choiceBox.hidden=!line.choices;choiceBox.innerHTML=line.choices?line.choices.map((choice,index)=>`<button type="button" class="mars-scenario-choice" data-choice="${index}">${typeof choice.text==='function'?choice.text():choice.text}</button>`).join(''):'';}
     overlay.querySelector('.mars-scenario-next').hidden=!!line.choices;
+    const prev=overlay.querySelector('.mars-scenario-prev');if(prev)prev.hidden=!(state.index>backFloor());
     const lineCount=multiLine[state.stage]?.length||1;
     overlay.querySelector('.mars-scenario-next').textContent=state.stage==='call'||state.stage==='titan-call'||state.stage==='titan-call2'||state.stage==='magenta9-call'?'함교':line.incoming?'수신':state.index<lineCount-1?'계속':state.stage==='titan-report'?'연구실':'확인';
     overlay.querySelector('.mars-scenario-next').focus({preventScroll:true});
@@ -1890,6 +1891,15 @@
     window.show?.('home');
     setStage(state.marsClearDone?'titan-briefing':'mars-clear');
   };
+  // [이전]: 같은 장면 안에서 한 줄 뒤로 돌아간다. 보상을 받은 줄·주인공이 바뀐 줄 앞으로는 돌아가지 않는다(다시 넘길 때 효과가 겹치지 않게).
+  const backFloor=()=>{
+    const lines=multiLine[state.stage];if(!lines)return Infinity;
+    let floor=0;const step=rewardSteps[state.stage];
+    if(step&&step.index<state.index)floor=step.index+1;
+    for(let i=0;i<state.index;i++)if(lines[i]?.swap)floor=Math.max(floor,i+1);
+    return floor;
+  };
+  const goBack=()=>{if(rewardPlaying||!(state.index>backFloor()))return;setStage(state.stage,state.index-1);};
   const advance=()=>{
     if(rewardPlaying)return;
     if(current()?.swap)swapProtagonist();
@@ -2282,9 +2292,10 @@
     overlay=document.createElement('div');
     overlay.className='mars-scenario';overlay.hidden=true;
     overlay.setAttribute('role','dialog');overlay.setAttribute('aria-modal','true');overlay.setAttribute('aria-label','화성 작전 시나리오');
-    overlay.innerHTML='<div class="mars-scenario-card"><img class="mars-scenario-portrait" alt=""/><div class="mars-scenario-dialogue"><small class="mars-scenario-kicker"></small><strong class="mars-scenario-name"></strong><p class="mars-scenario-text"></p><div class="mars-scenario-actions"><button type="button" class="mars-scenario-next"></button></div></div></div>';
+    overlay.innerHTML='<div class="mars-scenario-card"><img class="mars-scenario-portrait" alt=""/><div class="mars-scenario-dialogue"><small class="mars-scenario-kicker"></small><strong class="mars-scenario-name"></strong><p class="mars-scenario-text"></p><div class="mars-scenario-actions"><button type="button" class="mars-scenario-prev" hidden>이전</button><button type="button" class="mars-scenario-next"></button></div></div></div>';
     document.body.append(overlay);
     overlay.querySelector('.mars-scenario-next').addEventListener('click',advance);
+    overlay.querySelector('.mars-scenario-prev').addEventListener('click',goBack);
     const choiceBox=document.createElement('div');
     choiceBox.className='mars-scenario-choices';
     choiceBox.hidden=true;

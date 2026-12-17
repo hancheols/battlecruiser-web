@@ -614,3 +614,6 @@ body #earth-union.screen:has(.union-scene){padding:0!important}
 .union-guide .union-guide-actions{align-items:center;justify-content:space-between;gap:8px}
 .union-guide .union-guide-actions small{font:700 11px/1 var(--font-num);color:#a8baff}
 .union-guide .union-guide-actions button{min-width:76px}
+.union-guide .union-guide-actions span{display:flex;gap:6px}
+.union-guide .union-guide-actions .union-guide-prev{min-width:60px;background:#1c2740;border-color:#a8baff88}
+.union-guide .union-guide-actions .union-guide-prev[hidden]{display:none}

@@ -93,3 +93,9 @@
 
 /* 초상화 그림이 아직 도착하지 않았으면 이전 인물 얼굴이 남아 보이지 않게 숨긴다(도착하면 바로 나타남). */
 .mars-scenario-portrait.portrait-loading{opacity:0}
+
+/* 이전 버튼: 계속 버튼 왼쪽, 한 단계 약하게 */
+.mars-scenario-actions{gap:8px;align-items:center}
+.mars-scenario-prev{min-width:72px;padding:9px 14px;border:1px solid #ffdc8180;border-radius:5px 12px 5px 12px;background:#1d1608cc;color:#f1e2b8;font:800 12px/1.2 var(--font-body);letter-spacing:.04em;cursor:pointer}
+.mars-scenario-prev:hover,.mars-scenario-prev:focus-visible{filter:brightness(1.25);outline:2px solid #fff0b080;outline-offset:2px}
+.mars-scenario-prev[hidden]{display:none}

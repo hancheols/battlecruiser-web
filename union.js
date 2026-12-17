@@ -846,14 +846,16 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     guideBox.dataset.view = view;
     guideBox.setAttribute('role', 'dialog');
     guideBox.setAttribute('aria-label', 'EVA-9 연합 안내');
-    guideBox.innerHTML = '<img src="eva9-tutorial-bust.webp?v=20261124-1" alt="EVA-9 흉상"/><div class="eva9-dialogue"><div class="eva9-dialogue-head"><small>SYNTHETIC OPERATOR · EVA-9</small><button type="button" data-guide-close>닫기</button></div><p data-guide-text></p><div class="eva9-actions union-guide-actions"><small data-guide-count></small><button type="button" data-guide-next></button></div></div>';
+    guideBox.innerHTML = '<img src="eva9-tutorial-bust.webp?v=20261124-1" alt="EVA-9 흉상"/><div class="eva9-dialogue"><div class="eva9-dialogue-head"><small>SYNTHETIC OPERATOR · EVA-9</small><button type="button" data-guide-close>닫기</button></div><p data-guide-text></p><div class="eva9-actions union-guide-actions"><small data-guide-count></small><span><button type="button" class="union-guide-prev" data-guide-prev hidden>이전</button><button type="button" data-guide-next></button></span></div></div>';
     const paint = () => {
       guideBox.querySelector('[data-guide-text]').textContent = pages[index];
       guideBox.querySelector('[data-guide-count]').textContent = `${index + 1} / ${pages.length}`;
       guideBox.querySelector('[data-guide-next]').textContent = index < pages.length - 1 ? '다음' : '확인';
+      guideBox.querySelector('[data-guide-prev]').hidden = index === 0;
     };
     guideBox.querySelector('[data-guide-next]').addEventListener('click', () => { if (index < pages.length - 1) { index += 1; paint(); } else closeGuide(view); });
     guideBox.querySelector('[data-guide-close]').addEventListener('click', () => closeGuide(view));
+    guideBox.querySelector('[data-guide-prev]').addEventListener('click', () => { if (index > 0) { index -= 1; paint(); } });
     paint();
     document.body.append(guideBox);
   }
