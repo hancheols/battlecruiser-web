@@ -66,7 +66,7 @@
   // ── 함장 이름·최고 함선 보고 ───────────────────────────────────────────────────
   const commanderName = () => {
     const profile = read(PROFILE_KEY, {});
-    return profile.lastName ? `${profile.character || ''} ${profile.lastName}`.trim() : undefined;
+    return String(profile.lastName || '').trim() || undefined;
   };
   // 랭킹 보고: 함종별(프리깃 제외) 최고 함선 1척. 희귀도 → 성급 → 무기 개발 레벨 순으로 비교한다.
   const RARITY_RANK = { R: 1, SR: 2, SSR: 3, L: 4 };

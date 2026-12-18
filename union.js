@@ -47,7 +47,7 @@
     };
     const playerName = () => {
       const profile = read(PROFILE_KEY, {});
-      return profile.lastName ? `${profile.character || ''} ${profile.lastName}`.trim() : '신임 함장';
+      return String(profile.lastName || '').trim() || '신임 함장';
     };
     const npc = (unionIndex, count, names) => Array.from({ length: count }, (_, i) => ({
       playerId: `npc-${unionIndex}-${i}`,

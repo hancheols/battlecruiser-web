@@ -19,6 +19,8 @@
   let profileLocked=Boolean(characters[profile.character]&&profile.lastName?.trim());
   if(!characters[profile.character])profile.character='Jake';
   if(typeof profile.lastName!=='string')profile.lastName='';
+  // 처음 고른 주인공. 1부 결말의 각성 함장 카드가 이 캐릭터로 나온다. 예전 프로필은 시나리오 주인공 교체 여부로 되짚는다.
+  if(profileLocked&&!characters[profile.firstCharacter]){const swapped=Boolean(read('starfleet-mars-scenario-v1')?.kb10Swapped);profile.firstCharacter=swapped?(profile.character==='Donna'?'Jake':'Donna'):profile.character;try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profile));}catch{}}
   let total=count(read(TOTAL_KEY)?.earned);
   let hud,overlay;
   const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -410,7 +412,7 @@
       let selected=character;const input=overlay.querySelector('input');input.value=profile.lastName;
       const preview=()=>{overlay.querySelector('.captain-name-preview').textContent=`Capt. ${selected} ${input.value.trim()||'플레이어 네임'}`;};preview();input.addEventListener('input',preview);
       overlay.addEventListener('click',event=>{const candidate=event.target.closest('[data-character]');if(candidate){selected=candidate.dataset.character;overlay.querySelectorAll('[data-character]').forEach(button=>button.setAttribute('aria-pressed',String(button===candidate)));preview();}});
-      overlay.querySelector('form').addEventListener('submit',event=>{event.preventDefault();const lastName=input.value.trim().replace(/\s+/g,' ');if(!/^[\p{L}\p{N} '-]{1,16}$/u.test(lastName)){overlay.querySelector('.captain-form-error').textContent='성을 1~16자로 입력해주세요.';input.focus();return;}const next={character:selected,lastName};try{localStorage.setItem(PROFILE_KEY,JSON.stringify(next));}catch{overlay.querySelector('.captain-form-error').textContent='설정을 저장할 수 없습니다. 다시 시도해주세요.';return;}profile=next;profileLocked=true;render();paintDialog('profile');window.dispatchEvent(new Event('captain-profile-created'));});
+      overlay.querySelector('form').addEventListener('submit',event=>{event.preventDefault();const lastName=input.value.trim().replace(/\s+/g,' ');if(!/^[\p{L}\p{N} '-]{1,16}$/u.test(lastName)){overlay.querySelector('.captain-form-error').textContent='성을 1~16자로 입력해주세요.';input.focus();return;}const next={character:selected,firstCharacter:selected,lastName};try{localStorage.setItem(PROFILE_KEY,JSON.stringify(next));}catch{overlay.querySelector('.captain-form-error').textContent='설정을 저장할 수 없습니다. 다시 시도해주세요.';return;}profile=next;profileLocked=true;render();paintDialog('profile');window.dispatchEvent(new Event('captain-profile-created'));});
       input.focus();
     }
   }

@@ -65,22 +65,22 @@
     { id: 'luca', name: '루카 레예스', en: 'Luca Reyes', grade: 'standard', type: 'destroyer', portrait: 'captain-card-luca.webp?v=20261116-3', heroLevel: 15,
       bio: '구축함 기관 전문가. 출항 전에 주포를 미리 달궈 둔다.',
       skill: { id: 'energyStart', name: '과충전 출격', en: 'OVERCHARGE START', range: [.20, .80], text: v => `전투 시작 시 스킬 에너지 ${pct(v)} 충전` } },
-    { id: 'moreau', name: '이자벨 모로', en: 'Isabelle Moreau', grade: 'elite', type: 'battlecruiser', portrait: 'captain-card-moreau.webp?v=20261116-3', rank: 4, fee: 40000,
+    { id: 'moreau', name: '이자벨 모로', en: 'Isabelle Moreau', grade: 'elite', type: 'battlecruiser', portrait: 'captain-card-moreau.webp?v=20261116-3', fee: 40000,
       bio: '궤도 방위대 포술 장교 출신. 정확한 박자로 일제사격을 지휘한다.',
       skill: { id: 'surge', name: '섬광 일제사격', en: 'FLASH VOLLEY', range: [.20, .60], every: 20, seconds: 6, text: v => `20초마다 6초 동안 주는 피해 +${pct(v)}` } },
-    { id: 'holm', name: '라그나르 홀름', en: 'Ragnar Holm', grade: 'elite', type: 'battlecruiser', portrait: 'captain-card-holm.webp?v=20261116-3', rank: 5, fee: 80000,
+    { id: 'holm', name: '라그나르 홀름', en: 'Ragnar Holm', grade: 'elite', type: 'battlecruiser', portrait: 'captain-card-holm.webp?v=20261116-3', fee: 80000,
       bio: '외곽 항로 호위 함대 출신. 거대한 표적을 노리는 데 이골이 났다.',
       skill: { id: 'boss', name: '거함 사냥', en: 'GIANT HUNTER', range: [.15, .55], text: v => `보스에게 주는 피해 +${pct(v)}` } },
-    { id: 'weiss', name: '콘라트 바이스', en: 'Konrad Weiss', grade: 'elite', type: 'dreadnought', portrait: 'captain-card-weiss.webp?v=20261116-3', rank: 4, fee: 40000,
+    { id: 'weiss', name: '콘라트 바이스', en: 'Konrad Weiss', grade: 'elite', type: 'dreadnought', portrait: 'captain-card-weiss.webp?v=20261116-3', fee: 40000,
       bio: '조선소 감독관 출신. 포화 속에서도 선체를 고쳐 낸다.',
       skill: { id: 'regen', name: '요새 정비', en: 'FORTRESS REPAIR', range: [.04, .14], every: 25, text: v => `25초마다 최대 내구도의 ${pct(v)} 회복` } },
-    { id: 'hassan', name: '타리크 알하산', en: 'Tariq Al-Hassan', grade: 'elite', type: 'dreadnought', portrait: 'captain-card-hassan.webp?v=20261116-3', rank: 5, fee: 80000,
+    { id: 'hassan', name: '타리크 알하산', en: 'Tariq Al-Hassan', grade: 'elite', type: 'dreadnought', portrait: 'captain-card-hassan.webp?v=20261116-3', fee: 80000,
       bio: '사막 행성 방어전의 생존자. 마지막 순간에 더 단단해진다.',
       skill: { id: 'lastStand', name: '최후의 방벽', en: 'LAST BULWARK', range: [.20, .60], threshold: .35, text: v => `내구도 35% 이하로 처음 떨어지면 최대 내구도의 ${pct(v)} 즉시 회복` } },
-    { id: 'chen', name: '미라 첸', en: 'Mira Chen', grade: 'elite', type: 'destroyer', portrait: 'captain-card-chen.webp?v=20261116-3', rank: 4, fee: 40000,
+    { id: 'chen', name: '미라 첸', en: 'Mira Chen', grade: 'elite', type: 'destroyer', portrait: 'captain-card-chen.webp?v=20261116-3', fee: 40000,
       bio: '고속 구축함 경주 우승자. 포탑 회전까지 박자를 맞춘다.',
       skill: { id: 'speed', name: '속사 지휘', en: 'RAPID FIRE', range: [.08, .32], text: v => `공격 속도 +${pct(v)}` } },
-    { id: 'lima', name: '소피아 리마', en: 'Sofia Lima', grade: 'elite', type: 'destroyer', portrait: 'captain-card-lima.webp?v=20261116-3', rank: 5, fee: 80000,
+    { id: 'lima', name: '소피아 리마', en: 'Sofia Lima', grade: 'elite', type: 'destroyer', portrait: 'captain-card-lima.webp?v=20261116-3', fee: 80000,
       bio: '소행성대 정찰 함장 출신. 적의 조준선을 읽고 비켜 난다.',
       skill: { id: 'evasion', name: '회피 기동', en: 'EVASIVE MANEUVER', range: [.06, .24], text: v => `받는 피해 -${pct(v)}` } }
   ];
@@ -150,8 +150,10 @@
   const heroName = () => { const p = profile(); return [p.character || 'Jake', p.lastName].filter(Boolean).join(' '); };
   const heroPortrait = () => profile().character === 'Donna' ? 'captain-card-donna.webp?v=20261212-13' : 'captain-card-jake.webp?v=20261212-13';
   const isDonna = () => profile().character === 'Donna';
-  const partnerName = () => (isDonna() ? 'Jake' : 'Donna');
-  const partnerPortrait = () => (isDonna() ? 'captain-card-jake-awakened.webp?v=20261212-13' : 'captain-card-donna-awakened.webp?v=20261212-13');
+  // 각성 함장은 처음 고른 주인공이다. 다른 주인공의 각성 카드는 다음 시나리오에서 얻는다.
+  const firstCharacter = () => { const p = profile(); if (p.firstCharacter === 'Jake' || p.firstCharacter === 'Donna') return p.firstCharacter; const swapped = Boolean(read('starfleet-mars-scenario-v1')?.kb10Swapped); return swapped === isDonna() ? 'Jake' : 'Donna'; };
+  const partnerName = () => firstCharacter();
+  const partnerPortrait = () => (firstCharacter() === 'Jake' ? 'captain-card-jake-awakened.webp?v=20261212-13' : 'captain-card-donna-awakened.webp?v=20261212-13');
   const nameOf = c => c.hero ? heroName() : c.partner ? partnerName() : c.name;
   const enOf = c => c.hero ? `${RANKS[state.rank].name} · Flagship` : c.partner ? 'Awakened Captain' : c.en;
 
@@ -783,7 +785,7 @@
     closeModal();
     const modal = document.createElement('div');
     modal.className = 'ct-modal ct-ceremony';
-    modal.innerHTML = `<div class="ct-modal-backdrop"></div><article class="ct-join ct-discovery" data-grade="${c.grade}" data-type="${c.type}" role="dialog" aria-modal="true" aria-label="고급 함장 발견"><small>ELITE CAPTAIN DISCOVERED</small><h3>고급 함장 발견</h3>${cardMarkup(c)}<p>${esc(d.text(nameOf(byId.hero)))}</p><p class="ct-discovery-hint">${RANKS[c.rank].name} 이상 · 골드 ${fmt(c.fee)}로 영입할 수 있습니다.</p><button type="button" class="ct-action" data-ct-discovery-ok="${id}">함장 카드 보기</button></article>`;
+    modal.innerHTML = `<div class="ct-modal-backdrop"></div><article class="ct-join ct-discovery" data-grade="${c.grade}" data-type="${c.type}" role="dialog" aria-modal="true" aria-label="고급 함장 발견"><small>ELITE CAPTAIN DISCOVERED</small><h3>고급 함장 발견</h3>${cardMarkup(c)}<p>${esc(d.text(nameOf(byId.hero)))}</p><p class="ct-discovery-hint">골드 ${fmt(c.fee)}로 영입할 수 있습니다.</p><button type="button" class="ct-action" data-ct-discovery-ok="${id}">함장 카드 보기</button></article>`;
     document.body.append(modal);
   }
   function recruit(id) {

@@ -78,7 +78,7 @@
   }
   window.ArenaGhost={make:makeGhost};
   function initial(){const deck=(window.getFleetAssignments?.()||[]);while(deck.length<4)deck.push(null);return {version:1,botVersion:4,score:0,wins:0,losses:0,draws:0,tickets:0,freeUsed:0,freeDay:C.day(Date.now()),settledDay:C.day(Date.now()),attack:deck.map(ident),defense:deck.map(ident),defenseSnapshot:complete(deck)?snapshot(deck):null,bots:makeBots(),inbox:[],history:[],pending:null};}
-  const playerName=()=>{const p=read('starfleet-commander-profile-v1',{});return p.lastName?`${p.character||''} ${p.lastName}`:'나의 함대';};
+  const playerName=()=>{const p=read('starfleet-commander-profile-v1',{});return String(p.lastName||'').trim()||'나의 함대';};
   const tierOfScore=score=>C.standings([{id:'x',score}])[0].tier;
   const board=state=>{
     if(!online?.me?.id)return C.standings([{id:SELF,name:playerName(),score:state.score,deck:state.defenseSnapshot},...state.bots]);
