@@ -180,12 +180,26 @@
   window.addEventListener('load',ensureSeasonNotice);
   // 2026-12-19 공고: 유료 재화(사자증표) 판매 조항(시행 2026-12-28). 시행일(0시 KST) 전까지 접속한 모든 이용자에게 한 번 보낸다.
   const PAID_NOTICE_UNTIL=Date.UTC(2026,11,27,15);
+  const PAID_RECALL_TEXT='■ 증표 회수\n결제가 취소되거나 환불되면 해당 사자증표는 즉시 회수(삭제)됩니다.\n\n■ 부정사용\n해킹, 결제수단이나 계정 도용 등으로 얻은 사자증표와 교환한 상품은 삭제하고, 행위자에게 손해배상을 청구합니다. 정당한 환불 요청은 부정사용이 아닙니다.';
   function ensurePaidNotice(){
     if(Date.now()>=PAID_NOTICE_UNTIL)return;
-    const sent=window.deliverCaptainMail({id:'notice-paid-20261228',title:'이용약관·개인정보 처리방침 변경 안내(유료 재화)',sender:'TimesWitch 운영팀',body:`지휘관님, 사자증표 판매를 준비하면서 이용약관과 개인정보 처리방침을 바꿉니다. 시행일은 2026년 12월 28일이며, 그 전에는 판매하지 않습니다.
+    // 첫 공고 우편을 이미 받은 이용자에게는 같은 날 더한 내용(회수·부정사용)만 따로 보낸다.
+    if(readMails().some(mail=>mail.id==='notice-paid-20261228')){
+      const added=window.deliverCaptainMail({id:'notice-paid-20261228-add',title:'이용약관 추가 안내(증표 회수·부정사용)',sender:'TimesWitch 운영팀',body:`지휘관님, 앞서 안내드린 유료 재화 약관에 다음 내용을 더합니다. 시행일은 2026년 12월 28일로 같습니다.
+
+${PAID_RECALL_TEXT}
+
+전문: game.timeswitch.co.kr/terms.html
+문의: hansryan19@gmail.com`});
+      if(added)window.notice?.('우편함에 약관 추가 안내가 도착했습니다.');
+      return;
+    }
+    const sent=window.deliverCaptainMail({id:'notice-paid-20261228-v2',title:'이용약관·개인정보 처리방침 변경 안내(유료 재화)',sender:'TimesWitch 운영팀',body:`지휘관님, 사자증표 판매를 준비하면서 이용약관과 개인정보 처리방침을 바꿉니다. 시행일은 2026년 12월 28일이며, 그 전에는 판매하지 않습니다.
 
 ■ 구매와 환불
 사용하지 않은 유료 사자증표는 7일 이내에 청약을 철회할 수 있습니다. 이미 사용한 사자증표는 철회가 제한됩니다. 구매한 사자증표의 유효기간은 5년입니다.
+
+${PAID_RECALL_TEXT}
 
 ■ 미성년자 결제
 만 19세 미만이 보호자 동의 없이 결제하면 본인 또는 보호자가 취소할 수 있습니다.
@@ -215,6 +229,28 @@
     window.dispatchEvent(new Event('game-resources-updated'));
     return true;
   }
+  // 환불·취소된 구매의 사자증표 회수. 받지 않은 우편은 지우고, 이미 받았으면 보유량에서 뺀다(모자라면 남은 만큼만).
+  // 결과는 안내 우편으로 남기며, 같은 회수를 두 번 처리하지 않는다. 돌려주는 값: {short:회수하지 못한 수량} 또는 저장 실패면 null.
+  window.recallCaptainTokens=recall=>{
+    const mails=readMails(),noticeId=`recall-${recall.id}`,done=mails.find(mail=>mail.id===noticeId);
+    if(done)return {short:count(done.recallShort)};
+    const mailId=`grant-${recall.grantId}`,mail=mails.find(entry=>entry.id===mailId);
+    if(!mail&&!recall.delivered)return {short:0};
+    const taken=!mail||Boolean(mail.claimedAt),amount=count(recall.amount);
+    const resources={...(window.gameResources||{}),...(read(RESOURCE_KEY)||{})},removed=taken?Math.min(amount,count(resources.lionToken)):0,short=taken?amount-removed:0;
+    resources.lionToken=count(resources.lionToken)-removed;
+    const result=taken?`회수한 사자증표 ${format(removed)}개${short?`\n이미 사용해 회수하지 못한 사자증표 ${format(short)}개`:''}`:`받지 않은 사자증표 ${format(amount)}개 우편을 삭제했습니다.`;
+    const next=[{id:noticeId,title:String(recall.title||'사자증표 회수 안내').slice(0,80),sender:'TimesWitch 운영팀',body:`${String(recall.body||'').slice(0,1500)}\n${result}\n\n문의: hansryan19@gmail.com`,createdAt:Date.now(),rewards:{},readAt:null,claimedAt:null,recallShort:short},...mails.filter(entry=>taken||entry.id!==mailId)];
+    const entries=[[RESOURCE_KEY,resources],[MAIL_KEY,next]],previous=entries.map(([key])=>[key,localStorage.getItem(key)]);
+    try{for(const [key,value] of entries)localStorage.setItem(key,JSON.stringify(value));}
+    catch{for(const [key,value] of previous){try{if(value===null)localStorage.removeItem(key);else localStorage.setItem(key,value);}catch{}}return null;}
+    Object.assign(window.gameResources||(window.gameResources={}),resources);
+    window.updateGameResourceHud?.();
+    window.dispatchEvent(new Event('game-resources-updated'));
+    window.dispatchEvent(new Event('captain-mail-updated'));
+    window.notice?.('환불된 구매의 사자증표를 회수했습니다.');
+    return {short};
+  };
   const claimMailReward=id=>{
     const mails=readMails(),mail=mails.find(entry=>entry.id===id),rewards=mailRewards(mail||{});
     if(!mail||mail.claimedAt||!Object.keys(rewards).length)return false;

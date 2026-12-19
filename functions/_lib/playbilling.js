@@ -102,7 +102,8 @@ export async function claimPurchase(env, userId, token, playFetch = fetch) {
   return { status: 'granted', amount: row.tokens, consumed };
 }
 
-// 최근 30일의 환불·취소를 구글에서 받아 온다. 아직 우편으로 나가지 않은 지급은 막고, 이미 나간 것은 표시해 둔다.
+// 최근 30일의 환불·취소를 구글에서 받아 온다. 아직 우편으로 나가지 않은 지급은 막고, 회수 기록(order_id = 'recall-' || token_hash)을 만든다.
+// 회수는 게임이 /api/grants 에서 받아 처리한다: 받지 않은 우편은 지우고, 이미 받은 사자증표는 보유량에서 뺀다.
 export async function syncVoided(env, playFetch = fetch) {
   let next = '', changed = 0;
   for (let page = 0; page < 5; page += 1) {
@@ -115,6 +116,7 @@ export async function syncVoided(env, playFetch = fetch) {
       if (!row || row.voided_at) continue;
       const now = Date.now();
       const stopped = await env.DB.prepare('UPDATE grants SET revoked_at = ?1 WHERE order_id = ?2 AND delivered_at IS NULL AND revoked_at IS NULL').bind(now, `play-${hash}`).run();
+      await createRecall(env, hash);
       const result = await env.DB.prepare('UPDATE play_purchases SET voided_at = ?1, voided_delivered = ?2 WHERE token_hash = ?3 AND voided_at IS NULL').bind(Number(item.voidedTimeMillis) || now, stopped?.meta?.changes ? 0 : 1, hash).run();
       changed += Number(result?.meta?.changes) || 0;
     }
@@ -124,5 +126,29 @@ export async function syncVoided(env, playFetch = fetch) {
   return changed;
 }
 
-// 환불 확인은 전체에서 한 시간에 한 번만 한다(구글 요청 한도 보호).
-export const voidedDue = env => allow(env, 'play-voided-sync', 1, 3600000);
+async function createRecall(env, hash) {
+  const row = await env.DB.prepare('SELECT user_id, order_id, tokens FROM play_purchases WHERE token_hash = ?1').bind(hash).first();
+  const alive = await env.DB.prepare('SELECT id FROM users WHERE id = ?1').bind(row.user_id).first();
+  if (!alive) return;   // 이미 삭제된 계정: 거래 기록에만 남긴다
+  await createGrant(env, {
+    userId: row.user_id, orderId: `recall-${hash}`, title: '사자증표 회수 안내',
+    body: `결제가 취소되거나 환불되어 해당 결제로 지급한 사자증표를 회수했습니다.${row.order_id ? `\n주문번호 ${row.order_id}` : ''}`,
+    items: { lionToken: row.tokens }
+  });
+}
+
+// 구글에 환불을 물어볼 때인지: 확인할 구매가 있고, 전체에서 10분에 한 번만(구글 요청 한도 보호).
+export async function voidedDue(env) {
+  if (!serviceAccount(env)) return false;
+  try {
+    if (!(await env.DB.prepare('SELECT token_hash FROM play_purchases WHERE voided_at IS NULL LIMIT 1').bind().first())) return false;
+  } catch (_) { return false; }   // 표(0009)가 아직 없다
+  return allow(env, 'play-voided-sync', 1, 600000);
+}
+
+// 때가 됐으면 환불을 확인한다. 응답을 늦추지 않도록 뒤에서 돌린다.
+export async function checkVoided(env, waitUntil, playFetch) {
+  if (!(await voidedDue(env))) return;
+  const job = syncVoided(env, playFetch).catch(error => console.error('play-voided', error.code || 'error', error.status || 0));
+  if (waitUntil) waitUntil(job); else await job;
+}

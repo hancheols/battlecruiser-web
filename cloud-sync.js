@@ -178,7 +178,7 @@
     try {
       const response = await request('/grants', { headers: authHeaders() });
       if (!response.ok) return 0;
-      const { grants = [] } = await response.json();
+      const { grants = [], recalls = [] } = await response.json();
       const ready = [];
       let arrived = 0;
       for (const grant of grants) {
@@ -186,10 +186,18 @@
         if (window.deliverCaptainMail({ id, sender: grant.sender, title: grant.title, body: grant.body, createdAt: grant.createdAt, rewards: grant.items })) arrived += 1;
         if (hasMail(id)) ready.push(grant.id);
       }
+      // 환불·취소된 구매의 사자증표 회수. 처리한 결과가 서버 저장에 올라간 뒤에 확인을 보낸다.
+      const shortages = {};
+      for (const recall of recalls) {
+        const result = window.recallCaptainTokens?.(recall);
+        if (!result) continue;
+        ready.push(recall.id);
+        if (result.short) shortages[recall.id] = result.short;
+      }
       if (!ready.length) return 0;
       await push();
       if (JSON.stringify(snapshot()) !== lastPushed) return arrived;   // 아직 서버 저장에 안 올라갔다 → 확인은 다음 번에
-      const ack = await request('/grants', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ ids: ready }) });
+      const ack = await request('/grants', { method: 'POST', headers: authHeaders(), body: JSON.stringify({ ids: ready, shortages }) });
       if (!ack.ok) lastError = `grants ${ack.status}`;
       if (arrived) {
         window.notice?.('우편함에 새 보급품이 도착했습니다.');

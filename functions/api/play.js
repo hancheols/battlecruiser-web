@@ -3,7 +3,7 @@
 // POST /api/play — 구매 확인과 지급: { purchaseToken }. 판매를 닫아 둔 때라도 이미 결제된 구매는 항상 처리한다.
 // 환경 변수: PLAY_BILLING_OPEN='on' 이면 모두에게, 아니면 PLAY_TESTERS(게임 계정 번호를 쉼표로)에만 구매 버튼이 열린다.
 import { json, authenticate, allow, tooMany } from '../_lib/util.js';
-import { PLAY_PRODUCTS, serviceAccount, claimPurchase, syncVoided, voidedDue } from '../_lib/playbilling.js';
+import { PLAY_PRODUCTS, serviceAccount, claimPurchase, syncVoided, checkVoided } from '../_lib/playbilling.js';
 
 const isTester = (env, userId) => String(env.PLAY_TESTERS || '').split(',').map(id => id.trim()).includes(userId);
 
@@ -21,10 +21,7 @@ export async function onRequestGet({ request, env, waitUntil, playFetch }) {
     if (!serviceAccount(env)) out.check = 'not-configured';
     else if (!tableReady) out.check = 'no-table';
     else { try { await syncVoided(env, playFetch); out.check = 'ok'; } catch (error) { out.check = `${error.code || 'error'}${error.status ? `-${error.status}` : ''}`; } }
-  } else if (ready && await voidedDue(env)) {
-    const job = syncVoided(env, playFetch).catch(error => console.error('play-voided', error.code || 'error', error.status || 0));
-    if (waitUntil) waitUntil(job); else await job;
-  }
+  } else if (ready) await checkVoided(env, waitUntil, playFetch);
   return json(out);
 }
 
