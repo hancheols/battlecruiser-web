@@ -178,6 +178,29 @@
     if(sent)window.notice?.('우편함에 아레나 안내가 도착했습니다.');
   }
   window.addEventListener('load',ensureSeasonNotice);
+  // 2026-12-19 공고: 유료 재화(사자증표) 판매 조항(시행 2026-12-28). 시행일(0시 KST) 전까지 접속한 모든 이용자에게 한 번 보낸다.
+  const PAID_NOTICE_UNTIL=Date.UTC(2026,11,27,15);
+  function ensurePaidNotice(){
+    if(Date.now()>=PAID_NOTICE_UNTIL)return;
+    const sent=window.deliverCaptainMail({id:'notice-paid-20261228',title:'이용약관·개인정보 처리방침 변경 안내(유료 재화)',sender:'TimesWitch 운영팀',body:`지휘관님, 사자증표 판매를 준비하면서 이용약관과 개인정보 처리방침을 바꿉니다. 시행일은 2026년 12월 28일이며, 그 전에는 판매하지 않습니다.
+
+■ 구매와 환불
+사용하지 않은 유료 사자증표는 7일 이내에 청약을 철회할 수 있습니다. 이미 사용한 사자증표는 철회가 제한됩니다. 구매한 사자증표의 유효기간은 5년입니다.
+
+■ 미성년자 결제
+만 19세 미만이 보호자 동의 없이 결제하면 본인 또는 보호자가 취소할 수 있습니다.
+
+■ 개인정보
+구매한 경우에만 주문번호, 상품, 구매 시각 등 거래 기록을 저장하고 법령에 따라 최대 5년 보관합니다. 카드 번호는 받지 않습니다.
+
+■ 동의하지 않으시면
+시행일 전에 설정에서 계정을 삭제하실 수 있습니다. 시행일 이후에도 계속 이용하시면 변경에 동의한 것으로 봅니다.
+
+전문: game.timeswitch.co.kr/privacy.html , game.timeswitch.co.kr/terms.html
+문의: hansryan19@gmail.com`});
+    if(sent)window.notice?.('우편함에 약관 변경 안내가 도착했습니다.');
+  }
+  window.addEventListener('load',ensurePaidNotice);
   // 이름 변경 비용: 처음 100 토륨, 바꿀 때마다 100 토륨씩 오른다. 첫 이름 정하기는 무료다.
   const RENAME_STEP=100;
   const renameCost=()=>(count(profile.renameCount)+1)*RENAME_STEP;

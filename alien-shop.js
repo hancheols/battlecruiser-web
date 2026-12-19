@@ -712,7 +712,7 @@
     if (info.state !== 'ready') { [button.textContent, note.textContent] = CASH_STATES[info.state] || CASH_STATES.offline; return; }
     const label = `${info.price} 구매하기`;
     purchase.querySelector('.alien-shop-purchase-item span').textContent = `총 결제 금액 ${info.price}`;
-    note.innerHTML = '구매한 사자증표는 우편함으로 지급됩니다. 미성년자가 법정대리인의 동의 없이 결제하면 본인 또는 법정대리인이 취소할 수 있습니다. <a href="terms.html" target="_blank" rel="noopener">이용약관</a>';
+    note.innerHTML = '구매한 사자증표는 우편함으로 지급됩니다. 7일 이내에 청약을 철회할 수 있으며, <b>이미 사용한 사자증표는 철회가 제한됩니다.</b> 미성년자가 법정대리인의 동의 없이 결제하면 본인 또는 법정대리인이 취소할 수 있습니다. <a href="terms.html#paid" target="_blank" rel="noopener">이용약관</a>';
     button.textContent = label;
     button.disabled = false;
     button.addEventListener('click', async () => {
