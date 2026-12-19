@@ -144,3 +144,27 @@
 .captain-select-overlay .captain-profile-summary .captain-frame-toggle small{display:inline-block;margin:0;padding:0;align-self:center;font-family:var(--font-body);font-size:10px;letter-spacing:0;line-height:1;color:#cbb8ff}
 .captain-frame-toggle[aria-pressed="false"]{opacity:.7;border-color:#ffffff33}
 @media (prefers-reduced-motion:reduce){.captain-portrait.has-frame .portrait-frame::after{animation:none;opacity:0}}
+
+/* 프로필 계급 버튼과 계급별 진급 조건 팝업 */
+.captain-select-overlay .captain-rank-info{display:flex;align-items:center;gap:7px;max-width:100%;min-height:36px;margin-top:6px;padding:4px 10px 4px 6px;border:1px solid #d9b25c77;border-radius:8px;background:#0b1828;color:#f6e9c7;font-family:var(--font-body);text-align:left}
+.captain-rank-info i{width:26px;height:26px;flex:none}
+.captain-rank-info b{min-width:0;font-size:12px;font-weight:700;line-height:1.2}
+.captain-rank-info em{flex:none;margin-left:auto;font-size:10px;font-style:normal;color:#8fd9ee;white-space:nowrap}
+.captain-rank-guide{position:fixed;inset:0;z-index:20100;display:grid;place-items:center;padding:14px;background:#01060fcc;font-family:var(--font-body);cursor:pointer;outline:none;animation:captainRankGuide .16s ease-out}
+.captain-rank-guide section{box-sizing:border-box;width:min(100%,370px);max-height:100%;overflow:auto;padding:16px 14px 12px;border:1px solid #d9b25c88;border-radius:12px;background:linear-gradient(165deg,#1b2f48,#0a1524 60%);box-shadow:0 18px 50px #000a;color:#dce8f2}
+.captain-rank-guide h3{margin:0 0 10px;text-align:center;font-family:var(--font-display);font-size:18px;font-weight:400;color:#f6e9c7}
+.captain-rank-guide ol{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.captain-rank-guide li{display:flex;align-items:center;gap:10px;padding:6px 9px;border:1px solid transparent;border-radius:8px;background:#ffffff08}
+.captain-rank-guide li i{width:32px;height:32px;flex:none}
+.captain-rank-guide li div{min-width:0;flex:1}
+.captain-rank-guide li b{display:flex;align-items:center;gap:6px;font-size:13px;line-height:1.3;color:#f1f6fa}
+.captain-rank-guide li em{padding:1px 6px;border-radius:999px;background:#ffd76a;color:#2b1d02;font-size:10px;font-style:normal;font-weight:700}
+.captain-rank-guide li span{display:block;margin-top:1px;font-size:11.5px;line-height:1.35;color:#a9bfd1;word-break:keep-all}
+.captain-rank-guide li strong{flex:none;font-family:var(--font-num);font-size:14px;color:#86efac}
+.captain-rank-guide li.is-now{border-color:#ffd76a;background:#ffd76a1c}
+.captain-rank-guide li.is-done{opacity:.62}
+.captain-rank-guide p{margin:10px 2px 0;font-size:11px;line-height:1.5;color:#a9bfd1;word-break:keep-all}
+.captain-rank-guide small{display:block;margin-top:8px;text-align:center;font-size:11px;color:#8fd9ee}
+@keyframes captainRankGuide{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.captain-rank-guide{animation:none}}
+.captain-rank-abbr{cursor:pointer}

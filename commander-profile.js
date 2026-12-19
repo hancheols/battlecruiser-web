@@ -357,8 +357,9 @@
     const resourceCount=count((window.gameResources||{}).lionToken);
     const content=view==='mail'?mailListMarkup()
       :view==='membership'?`<div class="captain-info-view"><span class="captain-info-icon">✦</span><strong>Membership</strong><p class="captain-membership-state">${resourceCount>0?'거래 자격 보유':'사자증표가 있어야 거래할 수 있습니다.'}</p><div class="captain-membership-balance"><img src="icons/lion-token.png" alt="" />사자증표 <b>${format(resourceCount)}개</b></div><button type="button" class="captain-save" data-open-membership>Membership Service 열기</button></div>`
-      :`<div class="captain-profile-summary">${portrait(character)}<div><small>COMMANDER DOSSIER</small><div class="captain-edit-name"><strong>${fullName}</strong><button type="button" class="captain-pencil" data-edit-name aria-label="이름 변경">✎</button></div><span>연합 함대 · 함장</span><em class="captain-clearance">UNITED STAR FLEET</em>${readFrames().owned.length?`<button type="button" class="captain-frame-toggle" data-frame-toggle aria-pressed="${readFrames().equipped?'true':'false'}"><b>${FRAMES[readFrames().owned[0]]} 테두리</b><small>${readFrames().equipped?'사용 중':'꺼짐'}</small></button>`:''}</div></div><div class="captain-profile-stats"><div><small>보유 함선</small><b>${format((window.getOwnedFleetVariants?.()||[]).length)}<em>척</em></b></div><div><small>누적 획득 사자증표</small><b>${format(total)}<em>개</em></b></div></div><div class="captain-profile-actions"><button type="button" data-profile-view="settings"><span>⚙</span><b>설정</b><small>SYSTEM</small></button><button type="button" class="captain-profile-mail-button" data-profile-view="mail" ${unreadMailCount()?`aria-label="메일 · 읽지 않은 메일 ${format(unreadMailCount())}건"`:''}><span>✉</span><b>메일</b><small>INBOX</small></button><button type="button" data-profile-view="membership"><span>✦</span><b>Membership</b><small>MEMBER SERVICE</small></button></div>`;
+      :`<div class="captain-profile-summary">${portrait(character)}<div><small>COMMANDER DOSSIER</small><div class="captain-edit-name"><strong>${fullName.replace(/^\S+(?: \S+\.)?/,abbr=>`<span class="captain-rank-abbr" data-rank-info>${abbr}</span>`)}</strong><button type="button" class="captain-pencil" data-edit-name aria-label="이름 변경">✎</button></div>${rankButtonMarkup()}<em class="captain-clearance">UNITED STAR FLEET</em>${readFrames().owned.length?`<button type="button" class="captain-frame-toggle" data-frame-toggle aria-pressed="${readFrames().equipped?'true':'false'}"><b>${FRAMES[readFrames().owned[0]]} 테두리</b><small>${readFrames().equipped?'사용 중':'꺼짐'}</small></button>`:''}</div></div><div class="captain-profile-stats"><div><small>보유 함선</small><b>${format((window.getOwnedFleetVariants?.()||[]).length)}<em>척</em></b></div><div><small>누적 획득 사자증표</small><b>${format(total)}<em>개</em></b></div></div><div class="captain-profile-actions"><button type="button" data-profile-view="settings"><span>⚙</span><b>설정</b><small>SYSTEM</small></button><button type="button" class="captain-profile-mail-button" data-profile-view="mail" ${unreadMailCount()?`aria-label="메일 · 읽지 않은 메일 ${format(unreadMailCount())}건"`:''}><span>✉</span><b>메일</b><small>INBOX</small></button><button type="button" data-profile-view="membership"><span>✦</span><b>Membership</b><small>MEMBER SERVICE</small></button></div>`;
     overlay.innerHTML=`<section class="captain-select-dialog captain-profile-dialog" role="dialog" aria-modal="true" aria-labelledby="captain-select-title"><header><div><small>UNITED STAR FLEET</small><h2 id="captain-select-title">${view==='profile'?'함장 프로필':view==='settings'?'설정':view==='mail'?'메일함':'Membership'}</h2></div><button type="button" data-captain-close aria-label="닫기">×</button></header>${content}</section>`;
+    overlay.querySelectorAll('[data-rank-info]').forEach(node=>node.addEventListener('click',openRankGuide));
     overlay.querySelector('[data-edit-name]')?.addEventListener('click',()=>paintDialog('edit'));
     overlay.querySelector('[data-frame-toggle]')?.addEventListener('click',()=>{const frames=readFrames();frames.equipped=frames.equipped?'':frames.owned[0];saveFrames(frames);render();paintDialog('profile');});
     overlay.querySelectorAll('[data-profile-view]').forEach(button=>button.addEventListener('click',()=>paintDialog(button.dataset.profileView)));
@@ -372,6 +373,26 @@
     });
     overlay.querySelector('[data-open-membership]')?.addEventListener('click',()=>{close();window.openAlienShop?.('featured');setTimeout(()=>document.querySelector('.alien-shop-token-stall')?.scrollIntoView({behavior:'smooth',block:'center'}),80);});
     overlay.querySelector('[data-captain-close]')?.focus();
+  }
+  // 프로필의 계급을 누르면 계급별 진급 조건을 보여 준다. 아무 곳이나 누르면 닫힌다.
+  function rankButtonMarkup(){
+    const training=window.CaptainTraining,rank=training?.rank?.();
+    if(!rank||!training.ranks)return '<span>연합 함대 · 함장</span>';
+    return `<button type="button" class="captain-rank-info" data-rank-info aria-haspopup="dialog" aria-label="계급 ${rank.name} · 진급 조건 보기"><i>${training.insignia(training.rankIndex())}</i><b>${rank.name}</b><em aria-hidden="true">진급 조건 ›</em></button>`;
+  }
+  function openRankGuide(){
+    const training=window.CaptainTraining;
+    if(!training?.ranks||document.querySelector('.captain-rank-guide'))return;
+    const now=training.rankIndex(),opener=document.activeElement;
+    const pop=document.createElement('div');
+    pop.className='captain-rank-guide';pop.tabIndex=-1;
+    pop.setAttribute('role','dialog');pop.setAttribute('aria-modal','true');pop.setAttribute('aria-label','계급별 진급 조건');
+    pop.innerHTML=`<section><h3>계급별 진급 조건</h3><ol>${training.ranks().map((rank,index)=>`<li class="${index===now?'is-now':index<now?'is-done':''}"${index===now?' aria-current="true"':''}><i>${training.insignia(index)}</i><div><b>${rank.name}${index===now?'<em>현재</em>':''}</b><span>${rank.need}</span></div><strong>${rank.bonus?`+${Math.round(rank.bonus*100)}%`:'-'}</strong></li>`).join('')}</ol><p>조건을 채우면 자동으로 진급합니다. 오른쪽 수치는 캠페인 전투의 함대 공격력·내구도 증가량입니다.</p><small>아무 곳이나 누르면 닫힙니다</small></section>`;
+    const closeGuide=()=>{document.removeEventListener('keydown',onKey,true);pop.remove();if(opener?.isConnected)opener.focus({preventScroll:true});};
+    const onKey=event=>{event.preventDefault();event.stopPropagation();if(['Escape','Enter',' '].includes(event.key))closeGuide();};
+    pop.addEventListener('click',closeGuide);
+    document.addEventListener('keydown',onKey,true);
+    document.body.append(pop);pop.focus({preventScroll:true});
   }
   function open(){
     if(overlay)return;

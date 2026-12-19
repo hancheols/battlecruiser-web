@@ -930,6 +930,8 @@
     rank: () => RANKS[state.rank],
     rankAbbr: () => RANKS[state.rank].abbr,
     rankIndex: () => state.rank,
+    // 프로필 창의 계급 안내 팝업용 목록
+    ranks: () => RANKS.map(({ name, abbr, bonus, need, detail }) => ({ name, abbr, bonus, need: detail ? `${detail} · Membership 개방` : need })),
     sync
   };
 
