@@ -493,7 +493,7 @@
       <div class="alien-shop-good-art">${tokenPileMarkup(amount)}</div>
       <span class="alien-shop-good-badge">암시장 · 현금 상품</span>
       <h3>사자증표 <small>× ${format(amount)}</small></h3>
-      <p>${tokenUnitText(amount)} · 결제 연동 준비 중</p>
+      <p>${tokenUnitText(amount)}</p>
       <div class="alien-shop-good-bottom"><span class="alien-shop-owned">₩${format(tokenPackPrice(amount))}</span><button type="button" data-cash-pack="${amount}">상품 보기</button></div>
     </article>`;
   }
@@ -686,14 +686,53 @@
       <button type="button" class="alien-shop-purchase-close" data-shop-cancel aria-label="상품 정보 닫기">×</button>
       <small>BLACK MARKET · CASH ITEM</small><h3 id="alien-shop-purchase-title">상품 정보</h3>
       <div class="alien-shop-purchase-item"><img src="icons/lion-token.png" alt="" /><div><strong>사자증표 × ${format(amount)}</strong><span>${tokenUnitText(amount)} · 총 결제 금액 ₩${format(price)}</span></div></div>
-      <p class="alien-shop-payment-note">현재 원화 결제 시스템이 연결되지 않아 구매는 아직 진행할 수 없습니다.</p>
-      <div class="alien-shop-purchase-actions"><button type="button" data-shop-cancel>닫기</button><button type="button" class="alien-shop-confirm" disabled>결제 연결 준비 중</button></div>
+      <p class="alien-shop-payment-note" role="status">구매할 수 있는지 확인하고 있습니다.</p>
+      <div class="alien-shop-purchase-actions"><button type="button" data-shop-cancel>닫기</button><button type="button" class="alien-shop-confirm" data-cash-buy disabled>확인 중</button></div>
     </section>`;
     purchase.addEventListener('click', event => {
       if (event.target === purchase || event.target.closest('[data-shop-cancel]')) closePurchase();
     });
     overlay.append(purchase);
     purchase.querySelector('.alien-shop-purchase-close').focus();
+    prepareCashBuy(purchase, amount);
+  }
+
+  // 구글 플레이 결제를 쓸 수 있는지 확인해 버튼을 연다. 결제와 지급은 play-billing.js 와 서버가 맡는다.
+  const CASH_STATES = {
+    closed: ['결제 연결 준비 중', '아직 판매를 시작하지 않았습니다.'],
+    'not-app': ['앱에서 구매 가능', '사자증표는 구글 플레이에서 설치한 게임 앱에서 구매할 수 있습니다.'],
+    offline: ['연결 안 됨', '서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.'],
+    'no-item': ['구매 불가', '지금은 구매할 수 없는 상품입니다.']
+  };
+  async function prepareCashBuy(purchase, amount) {
+    const button = purchase.querySelector('[data-cash-buy]'), note = purchase.querySelector('.alien-shop-payment-note');
+    const info = await (window.PlayBilling?.info(amount) ?? Promise.resolve({ state: 'closed' }));
+    if (!purchase.isConnected) return;
+    if (info.state === 'problem') { button.textContent = '점검 필요'; note.textContent = `시험 계정 점검 결과: ${info.detail}`; return; }
+    if (info.state !== 'ready') { [button.textContent, note.textContent] = CASH_STATES[info.state] || CASH_STATES.offline; return; }
+    const label = `${info.price} 구매하기`;
+    purchase.querySelector('.alien-shop-purchase-item span').textContent = `총 결제 금액 ${info.price}`;
+    note.innerHTML = '구매한 사자증표는 우편함으로 지급됩니다. 미성년자가 법정대리인의 동의 없이 결제하면 본인 또는 법정대리인이 취소할 수 있습니다. <a href="terms.html" target="_blank" rel="noopener">이용약관</a>';
+    button.textContent = label;
+    button.disabled = false;
+    button.addEventListener('click', async () => {
+      if (button.disabled) return;
+      button.disabled = true;
+      button.textContent = '결제 진행 중';
+      const result = await window.PlayBilling.buy(amount);
+      if (result.status === 'granted') {
+        playPurchaseThankyou();
+        if (purchase.isConnected) closePurchase();
+        showToast(result.message);
+        return;
+      }
+      if (!purchase.isConnected) { showToast(result.message); return; }
+      note.textContent = result.message;
+      // 결제가 이미 접수된 상태에서는 두 번 결제하지 않도록 버튼을 다시 열지 않는다.
+      const retry = result.status === 'cancelled' || result.status === 'failed';
+      button.disabled = !retry;
+      button.textContent = retry ? label : '지급 확인 중';
+    });
   }
 
   function closeShop() {
