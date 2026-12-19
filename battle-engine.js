@@ -5975,9 +5975,9 @@
     return true;
   }
 
-  // 야마토 주포: 두 포신이 번갈아 뱃머리 끝(그림 가운데에서 약 58px, 좌우 7px)에서 불을 뿜는다.
+  // 야마토 주포: 앞갑판의 두 포탑이 번갈아 포신 끝에서 불을 뿜는다(그림 가운데에서 앞으로 45px, 27px).
   function yamatoCannonMuzzle(ally, turret = 0) {
-    return shipModelPoint(ally, 'yamato', turret ? 7 : -7, YAMATO_BOW_Y);
+    return shipModelPoint(ally, 'yamato', 0, YAMATO_TURRET_Y[turret ? 1 : 0]);
   }
 
   function fireYamatoCannon(ally, turret = 0, randomTarget = false) {
@@ -5985,7 +5985,7 @@
     const target = randomTarget ? targets[Math.floor(Math.random() * targets.length)] : targets[0];
     if (!target) return false;
     const muzzle = yamatoCannonMuzzle(ally, turret);
-    drawIowaMuzzleFlash(muzzle, 'yamato-cannon', ally.facingAngle);
+    drawIowaMuzzleFlash(muzzle, 'yamato-cannon', Number(ally.facingAngle ?? (ally.isArenaShip ? Math.PI : 0)) || 0);
     ally.el?.classList.add('yamato-cannon-firing');
     schedule(() => ally.el?.classList.remove('yamato-cannon-firing'), 180);
     schedule(() => {
@@ -6015,10 +6015,10 @@
   }
 
   function yamatoMissileMuzzle(ally, side) {
-    return orientedAllyPoint(ally, side * .09, .005);
+    return shipModelPoint(ally, 'yamato', side * 11, 23);
   }
 
-  // 야마토: 광선은 뱃머리에서 나가므로, 함체 방향을 "뱃머리에서 목표를 바라보는 방향"으로 맞춘다(몇 번 반복하면 수렴한다).
+  // 야마토: 광선은 앞 포탑에서 나가므로, 함체 방향을 "포탑에서 목표를 바라보는 방향"으로 맞춘다(몇 번 반복하면 수렴한다).
   function alignYamatoBowToTarget(ally, target) {
     if (!ally || !target || target.dead) return;
     const field = refs.field?.getBoundingClientRect();
@@ -6045,10 +6045,10 @@
     return { x: x / field.width, y: y / field.height };
   }
 
-  // 야마토 광선: 그림의 뱃머리 끝(가운데에서 약 62px)보다 살짝 안쪽에서 나간다.
-  const YAMATO_BOW_Y = -58;
+  // 야마토 앞갑판 포탑 2기의 포신 끝 위치. 광선은 맨 앞 포탑에서 나간다.
+  const YAMATO_TURRET_Y = [-45, -27];
   function yamatoBeamMuzzle(ally) {
-    return shipModelPoint(ally, 'yamato', 0, YAMATO_BOW_Y);
+    return shipModelPoint(ally, 'yamato', 0, YAMATO_TURRET_Y[0]);
   }
 
   function launchYamatoMissile(ally, from, target) {
@@ -6069,7 +6069,7 @@
     const initialTarget = shooterTargetsFor(ally)[0];
     if (!initialTarget) return false;
     ally.charging = true;
-    // 전집중을 쏘기 전에 목표 쪽으로 먼저 돌고, 뱃머리에서 목표를 바라보도록 함체 방향을 맞춘 뒤 잠근다.
+    // 전집중을 쏘기 전에 목표 쪽으로 먼저 돌고, 앞 포탑에서 목표를 바라보도록 함체 방향을 맞춘 뒤 잠근다.
     faceAllyTowardTarget(ally, initialTarget);
     alignYamatoBowToTarget(ally, initialTarget);
     ally.facingLockUntil = performance.now() + YAMATO_FULL_BARRAGE.duration + YAMATO_FULL_BARRAGE.cooldown + 120;
@@ -7313,7 +7313,7 @@
     beam.className = `fx-line ${className}`;
     refs.effects.append(beam);
     const initialTarget = targetForBeam();
-    const initialMuzzle = ally.isYamato ? yamatoBeamMuzzle(ally) : bladeMuzzlePoint(ally, lane);
+    const initialMuzzle = (ally.isYamato || ally.ship?.name === '야마토') ? yamatoBeamMuzzle(ally) : bladeMuzzlePoint(ally, lane);
     const geometry = { from: initialMuzzle, to: initialMuzzle };
     if (initialTarget && keepAfterTargetDeath) geometry.to = bladeBeamEnd(geometry.from, initialTarget);
     let active = true;
@@ -14750,7 +14750,7 @@
       return `<div class="ship-topview brown-bess-topview" style="--rarity-color:${color}"><img src="brown-bess-battle-topview.png?v=20260924-2" alt="" /><span class="battlecruiser-fx brown-bess-twin-thrusters" aria-hidden="true"><i class="bc-thruster"></i><i class="bc-thruster"></i></span></div>`;
     }
     if (ship?.name === '야마토') {
-      return `<div class="ship-topview yamato-topview" style="--rarity-color:${color}"><img src="yamato-battle-topview.png" alt="" />${battlecruiserFx}</div>`;
+      return `<div class="ship-topview yamato-topview" style="--rarity-color:${color}"><img src="yamato-battle-topview.webp" alt="" />${battlecruiserFx}</div>`;
     }
     if (ship?.name === '스타 크루저') {
       return `<div class="ship-topview star-cruiser-topview" style="--rarity-color:${color}"><img src="star-cruiser-battle-topview-20261007.png" alt="" />${battlecruiserFx}</div>`;

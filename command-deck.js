@@ -414,7 +414,7 @@ function initializeFleetFormation(){
       ['아이기스','공성 지원 · 방어 810','aegis-codex.png','R']
     ],
     battlecruiser:[
-      ['야마토','전집중! · 내구 2,900','yamato-codex.png','L'],
+      ['야마토','전집중! · 내구 2,900','yamato-codex.webp','L'],
       ['퓨리','미사일 포화 · 내구 1,250','fury-codex.png','SR'],
       ['브라운베스','저격 레이저 · 내구 2,500','brown-bess-codex.png','SSR'],
       ['돌격 거북선','중장갑 돌격','battlecruiser-assault-turtle-ship-codex.png','L'],

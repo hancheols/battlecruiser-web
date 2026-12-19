@@ -10,7 +10,7 @@
     'gungnir-codex.png': { rot: 54 },
     'dreadnought-nimitz-codex.png': { rot: 19 },
     'dreadnought-angela-codex.png': { rot: 3 },
-    'yamato-codex.png': { rot: 24 },
+    'yamato-codex.webp': { rot: 24 },
     'battlecruiser-assault-turtle-ship-codex.png': { rot: 11 },
     'lionheart-codex.png': { rot: 22, flip: true },
     'varyag-codex.png': { rot: 7 },
