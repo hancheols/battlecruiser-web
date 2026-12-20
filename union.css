@@ -619,3 +619,52 @@ body #earth-union.screen:has(.union-scene){padding:0!important}
 .union-guide .union-guide-actions .union-guide-prev[hidden]{display:none}
 /* 뒤에서 받은 정보로 다시 그릴 때는 나타나는 연출을 하지 않는다 */
 .union-soft .fac-panel,.union-soft .fac-panel *{animation:none!important}
+
+/* 광장: 명패 바로 아래 줄(왼쪽 CREDIT 상자, 오른쪽 격려 버튼) */
+.union-panel.union-live:has(.union-scene) .union-hub-bar{position:absolute;z-index:3;top:calc(var(--hud,96px) + var(--banner,104px) + 14px);left:10px;right:10px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
+.union-hub-bar>*{pointer-events:auto}
+.hub-credit{display:grid;gap:1px;padding:6px 12px;border:1px solid #6be2ff99;border-radius:8px;background:#061225e0;box-shadow:0 0 12px #39b6e055;text-align:left;cursor:pointer}
+.hub-credit span{display:flex;align-items:baseline;gap:8px}
+.hub-credit b{font:400 11px var(--font-display);letter-spacing:.1em;color:#8fe7ff}
+.hub-credit strong{font:700 16px var(--font-num);color:#fff}
+.hub-credit small{font:400 11px var(--font-body);color:#b9d0e6}
+.union-hub-bar .hub-cheer{position:relative;min-width:76px;min-height:44px;border:1px solid #ffd27a;border-radius:8px;background:linear-gradient(120deg,#a86a14,#5a3409);box-shadow:0 0 12px #ffbe5a66;color:#fff6df;font-size:15px}
+
+/* 연합 격려 창 */
+.cheer-back{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:16px;background:#020814a6}
+.cheer-box{box-sizing:border-box;width:min(340px,100%);padding:12px 14px 14px;border:1px solid #6be2ffaa;border-radius:12px;background:linear-gradient(160deg,#0d2450,#061126 70%);box-shadow:0 0 26px #1fa2ff66}
+.cheer-box header{display:flex;align-items:center}
+.cheer-box header b{font:400 17px var(--font-display);color:#eaf7ff}
+.cheer-body{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px;margin-top:10px}
+.cheer-actions{display:grid;gap:8px}
+.cheer-btn{display:flex;align-items:center;gap:8px;min-height:54px;padding:6px 10px;border:1px solid #6be2ff88;border-radius:9px;background:linear-gradient(120deg,#17498c,#0c2450);color:#fff;text-align:left;cursor:pointer}
+.cheer-btn.gold{border-color:#ffd27a99;background:linear-gradient(120deg,#6b4a16,#2b1d0c)}
+.cheer-btn img{flex:none;width:28px;height:28px;object-fit:contain}
+.cheer-btn span{display:grid;gap:2px;min-width:0}
+.cheer-btn b{font:700 14px var(--font-num);white-space:nowrap}
+.cheer-btn small{font:500 12px var(--font-body);color:#d5e9fb;word-break:keep-all}
+.cheer-btn:disabled{filter:saturate(.35);opacity:.65;cursor:default}
+.cheer-total{display:grid;align-content:center;gap:8px;padding:8px 10px;border:1px solid #aee6ff33;border-radius:9px;background:#02081a99}
+.cheer-total>small{font:500 12px var(--font-body);color:#9fc6e0}
+.cheer-total div{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:0 6px}
+.cheer-total span{font:500 12px var(--font-body);color:#dcecfb}
+.cheer-total b{font:700 17px var(--font-num);color:#8ff0c4}
+.cheer-total div small{grid-column:1/-1;font:400 11px var(--font-num);color:#8fa9c6;text-align:right}
+.cheer-box p{margin:10px 0 0;font:400 12px/1.5 var(--font-body);color:#b4cbe2;word-break:keep-all}
+
+/* 기술협력소 */
+.help-list,.help-rules{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.help-card{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid rgba(174,230,255,.18);border-left:3px solid #6be2ff;border-radius:6px;background:rgba(4,12,34,.6)}
+.help-card.help-dev{border-left-color:#ffd27a}.help-card.help-dispatch{border-left-color:#8ff0c4}
+.help-main{display:grid;gap:3px;flex:1;min-width:0}
+.help-main small{font:500 11px var(--font-body);color:#9fc6e0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.help-main>b{font:600 14px var(--font-body);color:#fff;word-break:keep-all}
+.help-main span{font:400 12px var(--font-body);color:#b4cbe2}
+.help-main span b{font-family:var(--font-num);color:#fff}
+.help-card .fac-btn{flex:none;min-width:60px;min-height:42px}
+.help-state{flex:none;font:500 12px var(--font-body);color:#9fb6d6}.help-state.done{color:#8ff0c4}
+.help-rules li{display:grid;grid-template-columns:1fr auto auto;align-items:baseline;gap:12px;font:500 13px var(--font-body);color:#dcecfb}
+.help-rules b{color:#8ff0c4}.help-rules em{font-style:normal;font-size:12px;color:#9fb6d6}
+.help-rules+.union-hint{margin-top:10px}
+.dev-working{margin:8px 0 0;font:500 13px var(--font-body);color:#ffe2a6;word-break:keep-all}
+.dev-working b{font-family:var(--font-num)}

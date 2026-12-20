@@ -1148,6 +1148,9 @@
   // 아스만 사령부는 적의 심장부: 기본 1.7배(이전 1.4)에 관문마다 4%씩 더 강해진다(10관문 약 2.3배).
   const TAPAO_ALIEN_SCALES = { 'tapao-near': 1.1, 'tapao-orbit': 1.1, 'tapao-colony': 1.15, 'tapao-gate': 1.2, 'neptune-gate': 1.2, 'asman-supply': 1.2, 'asman-hq': 1.7 };
   const ASMAN_HQ_GATE_GROWTH = .04;
+  // 후반부(아스만 사령부부터) 난이도 완화: 적 내구도·공격력에 마지막으로 곱한다. 악몽 난이도 배율에도 함께 곱해진다.
+  const LATE_REGION_EASE = { 'asman-hq': { hp: .4, attack: .35 }, 'golden-road': { hp: .8, attack: .8 }, 'golden-spire': { hp: .7, attack: .6 } };
+  const lateRegionEase = (key, operation = state?.operation) => (Number(operation?.chapter) === 5 && !operation?.arenaMatch && !operation?.bounty && LATE_REGION_EASE[String(operation?.region || '').toLowerCase()]?.[key]) || 1;
   const tapaoAlienScale = (operation = state?.operation) => {
     const region = String(operation?.region || '').toLowerCase();
     const base = TAPAO_ALIEN_SCALES[region] || 1.1;
@@ -11257,9 +11260,9 @@
     const roundedPackets = Math.round(scaledPackets);
     if (source && (statFactor !== 1 || researchDamage || fleetDamage !== 1)) source.starDamageRemainder = scaledPackets - roundedPackets;
     const boostedPackets = Math.max(1, roundedPackets);
-    const toughness = Number(state.operation?.mode?.hp) || 1;
+    const toughness = (Number(state.operation?.mode?.hp) || 1) * lateRegionEase('hp');
     let takenPackets = boostedPackets;
-    if (toughness > 1) {
+    if (toughness !== 1) {
       const share = boostedPackets / toughness + (target.modeRemainder || 0);
       takenPackets = Math.floor(share);
       target.modeRemainder = share - takenPackets;
@@ -11349,7 +11352,7 @@
     const tutorialDamageFactor = source?.kind === 'boss' ? tutorialEnemyFactor(state.operation) : 1;
     const enemyAttackFactor = source && !source.isArenaShip && !String(source.id || "").startsWith("ally") ? ENEMY_ATTACK_BALANCE : 1;
     const friendlySource = Boolean(source && (source.isArenaShip || String(source.id || '').startsWith('ally')));
-    const modeAttack = friendlySource ? 1 : Number(state.operation?.mode?.attack) || 1;
+    const modeAttack = friendlySource ? 1 : (Number(state.operation?.mode?.attack) || 1) * lateRegionEase('attack');
     packets = Math.max(0, Math.round(Number(packets) * tutorialDamageFactor * enemyAttackFactor * modeAttack));
     const fireDustMultiplier = ally.fireDustActive && source?.kind === 'boss' && source.variant === 'flame-beast' ? 1.5 : 1;
     const tankReduction = Number(ally.tankReducedFrom || 0) <= now && Number(ally.tankReducedUntil || 0) > now ? Number(ally.tankReductionRatio || 1) : 1;

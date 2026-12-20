@@ -795,3 +795,32 @@
 #summon #ship-pool .summon-actions .summon-action.ten.need-shop>span{font-size:min(12px,3.3vw);letter-spacing:0}
 #summon #ship-pool .summon-actions .summon-action.ten.need-shop>em{gap:2px;font-size:min(10px,2.8vw)}
 #summon #ship-pool .summon-actions .summon-action.ten.need-shop>em img{width:min(19px,5.2vw);height:min(19px,5.2vw)}
+
+/* 고급연구인력: 10회 연구 버튼 표시, 결과 안내, 획득 팝업 */
+#summon .tactical-pull-cost .elite-staff-cost,.tactical-result-repeat-cost .elite-staff-cost{color:#ffe08a}
+#summon .tactical-research-actions .tactical-pull-cost .elite-staff-cost small{position:static;transform:none;margin:0 0 0 3px;padding:0;font:700 9px/1 var(--font-body);color:#e9d6a5}
+.tactical-result-repeat-cost [data-elite-cost]{display:contents}
+.tactical-result-repeat-cost .elite-staff-cost,#summon .tactical-pull-cost .elite-staff-cost{display:inline-flex;align-items:center;white-space:nowrap}
+.tactical-result-repeat-cost .elite-staff-cost small{display:none}
+.elite-staff-note{display:flex;align-items:center;justify-content:center;gap:5px;margin:7px 0 0;color:#ffe08a;font:700 11.5px/1.35 var(--font-body);word-break:keep-all}
+.elite-staff-note[hidden]{display:none}
+.elite-staff-note img{width:18px;height:18px;object-fit:contain}
+.elite-staff-pop{position:fixed;z-index:16010;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;padding:20px;background:radial-gradient(circle at 50% 44%,#4a350dcc 0,#0a0d18ee 58%);text-align:center;cursor:pointer;animation:elite-fade .25s ease-out}
+.elite-staff-pop>img{position:relative;width:min(38vw,150px);height:auto;filter:drop-shadow(0 0 16px #ffd66b) drop-shadow(0 8px 12px #000a);animation:elite-rise .7s cubic-bezier(.2,1.5,.4,1) both}
+.elite-staff-pop strong{position:relative;margin-top:20px;color:#fff1c2;font:900 21px/1.3 var(--font-display);text-shadow:0 0 14px #ffbe3b;word-break:keep-all}
+.elite-staff-pop p{position:relative;margin:8px 0 0;color:#f3e7c9;font:600 13.5px/1.55 var(--font-body);word-break:keep-all}
+.elite-rays,.elite-halo{position:absolute;left:50%;top:44%;border-radius:50%;pointer-events:none}
+.elite-rays{width:560px;height:560px;margin:-280px 0 0 -280px;background:repeating-conic-gradient(from 0deg,#ffd97a66 0 7deg,transparent 7deg 22.5deg);-webkit-mask-image:radial-gradient(circle,#000 12%,transparent 66%);mask-image:radial-gradient(circle,#000 12%,transparent 66%);animation:elite-spin 14s linear infinite}
+.elite-halo{width:260px;height:260px;margin:-130px 0 0 -130px;background:radial-gradient(circle,#fff4c7aa 0,#ffc94a55 38%,transparent 70%);animation:elite-pulse 1.5s ease-in-out infinite alternate}
+@keyframes elite-fade{from{opacity:0}}
+@keyframes elite-rise{from{opacity:0;transform:translateY(34px) scale(.4)}}
+@keyframes elite-spin{to{transform:rotate(1turn)}}
+@keyframes elite-pulse{from{opacity:.55;transform:scale(.9)}to{opacity:1;transform:scale(1.08)}}
+@media(prefers-reduced-motion:reduce){.elite-rays,.elite-halo,.elite-staff-pop>img{animation:none}}
+
+/* 진행 중인 무기 개발 한 줄 */
+#summon .weapon-dev-strip{box-sizing:border-box;width:100%;height:auto;min-height:0;margin-top:10px;padding:8px 12px;display:grid;grid-template-rows:auto auto;align-content:center;line-height:1.35;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 10px;border:1px solid #d9a6ff88;border-radius:9px;background:linear-gradient(110deg,#3a2268cc,#150e30cc);color:#fff;text-align:left;cursor:pointer}
+#summon .weapon-dev-strip small{margin:0;font:500 11px var(--font-body);color:#d9b8ff}
+#summon .weapon-dev-strip b{grid-row:2;font:600 13px var(--font-body);word-break:keep-all}
+#summon .weapon-dev-strip em{grid-column:2;grid-row:2;font:700 16px var(--font-num);font-style:normal;color:#ffe2a6}
+#summon .weapon-dev-strip span{grid-column:2;grid-row:1;font:500 11px var(--font-body);color:#cdb9ea;text-align:right}

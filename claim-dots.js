@@ -8,6 +8,7 @@
     mail:()=>safe(()=>window.getCaptainMailPending?.()),
     gift:()=>safe(()=>window.getShopGiftRemaining?.()),
     scan:()=>safe(()=>window.getFreeSearchRemaining?.()),
+    help:()=>safe(()=>window.UnionHelp?.pending?.()),
     dispatch:()=>safe(()=>window.UnionCommand?.claimable?.())
   };
   const always=()=>1;
@@ -33,6 +34,8 @@
     ['.fixed-nav [data-screen="summon"]',PENDING.scan],
     ['.summon-tabs [data-research="ship"]',PENDING.scan],
     ['#ship-pool .summon-actions .summon-action:not(.ten):not(.precision-search)',PENDING.scan],
+    // 기술협력소: 아직 협력하지 않은 요청
+    ['#earth-union .union-plaque[data-view="tech"]',PENDING.help],
     // 연합 함대파견 보상
     ['.fixed-nav [data-screen="earth-union"]',PENDING.dispatch],
     ['#earth-union .union-plaque[data-view="command"]',PENDING.dispatch],

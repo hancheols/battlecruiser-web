@@ -16,6 +16,7 @@ const explorationLootCatalog={
   scoutTron:{name:'탐색드론',icon:'◉',image:'icons/scout-drone.png?v=20260929-2',category:'resource',detail:'탐색 보조 장비'},
   precisionScout:{name:'정밀탐색드론',icon:'◉',image:'icons/precision-scout-drone.webp',category:'resource',detail:'파라가 개량한 정밀 탐색 장비'},
   researchStaff:{name:'연구인력',icon:'♙',image:'icons/research-personnel-20261002.png',category:'resource',detail:'연구 지원 인력'},
+  eliteStaff:{name:'고급연구인력',icon:'♙',image:'icons/elite-research-personnel.webp',category:'resource',detail:'10회 연구를 시작하면 1명이 자동으로 참여합니다. 연구가 반드시 성공하고 연구일지를 50% 더 얻습니다'},
   captainTicket:{name:'훈련티켓',icon:'🎫',image:'icons/captain-training-ticket.svg',category:'resource',detail:'연구실 함장 훈련 1회에 사용하는 티켓'},
   manualBronze:{name:'전술교범(기초)',icon:'📘',image:'icons/captain-manual-bronze.svg',category:'resource',detail:'함장 훈련에서 사용하면 경험치 100'},
   manualSilver:{name:'전술교범(심화)',icon:'📘',image:'icons/captain-manual-silver.svg',category:'resource',detail:'함장 훈련에서 사용하면 경험치 300'},

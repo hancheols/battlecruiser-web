@@ -48,6 +48,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const developmentResetCost = id => Math.min(Number.MAX_SAFE_INTEGER, 100 * (2 ** Math.max(0, Math.floor(Number(tacticalWeaponState.developmentResetCounts?.[id]) || 0))));
   const developmentResetButton = id => `<button type="button" class="tactical-tech-reset cannon-tech-reset" data-tech-reset="${id}" title="이 분야의 개발 단계 초기화">초기화 · <b>${developmentResetCost(id).toLocaleString('ko-KR')}</b> 골드</button>`;
   const resetDevelopment = (id, modal, render) => {
+    if(currentJob()?.id===id){notice('개발이 진행 중일 때는 초기화할 수 없습니다.');return;}
     const cost=developmentResetCost(id);
     const refund=developmentSpend(id);
     let balances=window.gameResources;
@@ -141,6 +142,64 @@ window.addEventListener('DOMContentLoaded', () => {
     tacticalWeaponState.cannonBonuses=cannonBonusesFromLevels(tacticalWeaponState.cannonTree||{});
     saveTacticalState();
   }
+  // ── 무기 연구(개발) 진행 시간 ──
+  // 1단계는 바로 끝나고, 그 뒤로는 단계마다 5분씩 늘어 60분에서 멈춘다. 프리깃은 4단계 묶음마다 5분, 최종 기술은 120분이다. 한 번에 하나만 개발한다.
+  const FINAL_TECHS=['explosiveShell','piercingShell','meltingLaser','explosiveLaser','doubleTarget','thunderCascade'];
+  const developmentMinutes=(id,node,stage)=>stage<=1?0:FINAL_TECHS.includes(node?.key)?120:Math.min(60,id==='frigate'?Math.ceil(stage/4)*5:(stage-1)*5);
+  const minutesText=minutes=>minutes>=60?`${Math.floor(minutes/60)}시간${minutes%60?` ${minutes%60}분`:''}`:`${minutes}분`;
+  const currentJob=()=>tacticalWeaponState.job||null;
+  const jobEndsAt=job=>job.startedAt+(window.UnionHelp?.shorten('weapon',job.minutes*60000,job.helps)??job.minutes*60000);
+  const jobClock=job=>window.UnionHelp?.clock(jobEndsAt(job)-Date.now())||'';
+  const jobHelps=job=>Math.min(window.UnionHelp?.RULES.weapon.max||10,Number(job?.helps)||0);
+  const fieldName=id=>tacticalFields.find(([field])=>field===id)?.[1]||id;
+  let openTree=null;
+  const applyDevelopment=(id,next)=>{
+    tacticalWeaponState[`${id}Tree`]=next;
+    if(id==='cannon')tacticalWeaponState.cannonBonuses=cannonBonusesFromLevels(next);
+    if(id==='frigate')tacticalWeaponState.frigate={...(tacticalWeaponState.frigate||{}),level:Math.max(Number(tacticalWeaponState.frigate?.level)||0,Number(next.firepower1)||0)};
+    saveTacticalState();renderTacticalWeaponResearch();
+    if(id==='frigate')window.dispatchEvent(new CustomEvent('tactical-research-updated',{detail:{field:id,level:tacticalWeaponState.frigate.level}}));
+  };
+  // 비용은 시작할 때 이미 냈다. 단계는 시간이 지나야 오른다.
+  const startDevelopment=(id,node,levels,stage)=>{
+    const level=levels[node.key]+1,minutes=developmentMinutes(id,node,stage);
+    if(!minutes){applyDevelopment(id,{...levels,[node.key]:level});notice(`${fieldName(id)} · ${node.label} ${level}/${node.max} 개발`);return;}
+    tacticalWeaponState[`${id}Tree`]={...levels};
+    tacticalWeaponState.job={id,node:node.key,label:node.label,level,max:node.max,minutes,startedAt:Date.now(),helps:0};
+    saveTacticalState();renderTacticalWeaponResearch();
+    notice(`${fieldName(id)} · ${node.label} 개발을 시작했습니다. (${minutesText(minutes)})`);
+    window.dispatchEvent(new Event('union-help-changed'));
+  };
+  const finishDevelopment=()=>{
+    const job=currentJob();if(!job||Date.now()<jobEndsAt(job))return;
+    delete tacticalWeaponState.job;
+    applyDevelopment(job.id,{...(tacticalWeaponState[`${job.id}Tree`]||{}),[job.node]:job.level});
+    notice(`${fieldName(job.id)} · ${job.label} ${job.level}/${job.max} 개발을 마쳤습니다.`);
+    if(openTree?.modal.isConnected)openTree.render();
+    window.dispatchEvent(new Event('union-help-changed'));
+  };
+  setInterval(()=>{
+    const job=currentJob();if(!job)return;
+    if(Date.now()>=jobEndsAt(job)){finishDevelopment();return;}
+    document.querySelectorAll('[data-weapon-clock]').forEach(el=>{el.textContent=jobClock(job);});
+  },1000);
+  // 기술협력소(union-help.js)가 쓰는 창구: 진행 중인 개발을 알리고, 받은 협력 수를 반영한다.
+  window.WeaponDev={
+    job:()=>{const job=currentJob();return job?{key:String(job.startedAt),field:job.id,tech:`${job.label} ${job.level}`,minutes:job.minutes,elapsed:Math.max(0,Date.now()-job.startedAt)}:null;},
+    applyHelps:(key,helps)=>{
+      const job=currentJob();if(!job||String(job.startedAt)!==String(key)||!(helps>(job.helps||0)))return;
+      job.helps=helps;saveTacticalState();
+      if(Date.now()>=jobEndsAt(job)){finishDevelopment();return;}
+      renderTacticalWeaponResearch();if(openTree?.modal.isConnected)openTree.render();
+    }
+  };
+  const jobOn=(id,node)=>{const job=currentJob();return Boolean(job&&job.id===id&&job.node===node?.key);};
+  // 개발 버튼 글자: 개발 중이면 남은 시간을 보여 준다.
+  const jobActionLabel=(id,node)=>{const job=currentJob();return job?`${jobOn(id,node)?'개발 중':`${fieldName(job.id)} ${job.label} 개발 중`} · <b data-weapon-clock>${jobClock(job)}</b>`:'';};
+  const jobCostMarkup=()=>`<em class="cannon-tech-action-cost"><span>연합원 협력 ${jobHelps(currentJob())}/${window.UnionHelp?.RULES.weapon.max||10} · 1명당 5% 단축</span></em>`;
+  const minutesMarkup=(id,node,stage)=>{const minutes=developmentMinutes(id,node,stage);return `<span>${minutes?`소요 ${minutesText(minutes)}`:'즉시 완료'}</span>`;};
+  // 연구실에 진행 중인 개발을 한 줄로 보여 준다.
+  const jobStrip=()=>{const job=currentJob();return job?`<button type="button" class="weapon-dev-strip" data-tactical-develop="${job.id}"><small>개발 중</small><b>${fieldName(job.id)} · ${job.label} ${job.level}/${job.max}</b><em data-weapon-clock>${jobClock(job)}</em><span>협력 ${jobHelps(job)}/10</span></button>`:'';};
   const openCannonTechTree=(name,icon)=>{
     const modal=document.createElement('div');modal.className='tactical-tech-overlay cannon-tech-overlay';modal.setAttribute('role','presentation');
     let selectedNode=cannonTreeNodes[0]?.key||'firepower1';
@@ -153,13 +212,14 @@ window.addEventListener('DOMContentLoaded', () => {
       cannonTreeNodes.forEach(node=>node.parents.forEach(parent=>{const source=cannonTreeNodes.find(entry=>entry.key===parent);if(source)connectors.push(`<path class="${levels[parent]>=source.max?'active-connector':'pending-connector'}" d="M ${source.x} ${source.y-26} L ${node.x} ${node.y+26}"/>`);}));
       const nodes=cannonTreeNodes.map(node=>{
         const level=levels[node.key],unlocked=isUnlocked(node,levels),status=level>=node.max?'complete':unlocked?'available':'locked';
-        return `<button type="button" class="cannon-tech-node ${status}${selectedNode===node.key?' selected':''}" data-cannon-node="${node.key}" style="--node-x:${node.x}%;--node-y:${node.y}px" aria-pressed="${selectedNode===node.key}"><small>${status==='complete'?'개발 완료':status==='available'?'개발 가능':'선행 개발 필요'}</small><b>${node.label}</b><span>${level}/${node.max}</span></button>`;
+        return `<button type="button" class="cannon-tech-node ${status}${selectedNode===node.key?' selected':''}" data-cannon-node="${node.key}" style="--node-x:${node.x}%;--node-y:${node.y}px" aria-pressed="${selectedNode===node.key}"><small>${jobOn('cannon',node)?'개발 중':status==='complete'?'개발 완료':status==='available'?'개발 가능':'선행 개발 필요'}</small><b>${node.label}</b><span>${level}/${node.max}</span></button>`;
       }).join('');
-      const selected=cannonTreeNodes.find(node=>node.key===selectedNode),selectedLevel=selected?levels[selected.key]:0,developmentCost=selected?cannonDevelopmentCost(selected,selectedLevel):{journal:0,core:0},dedicatedCores=dedicatedCoreCount('cannon'),totalCores=dedicatedCores+researchCore,canDevelop=!!selected&&isUnlocked(selected,levels)&&selectedLevel<selected.max&&researchJournal>=developmentCost.journal&&totalCores>=developmentCost.core;
+      const selected=cannonTreeNodes.find(node=>node.key===selectedNode),selectedLevel=selected?levels[selected.key]:0,developmentCost=selected?cannonDevelopmentCost(selected,selectedLevel):{journal:0,core:0},dedicatedCores=dedicatedCoreCount('cannon'),totalCores=dedicatedCores+researchCore,canDevelop=!currentJob()&&!!selected&&isUnlocked(selected,levels)&&selectedLevel<selected.max&&researchJournal>=developmentCost.journal&&totalCores>=developmentCost.core;
       const selectedComplete=selectedLevel>=selected.max,selectedUnlocked=isUnlocked(selected,levels);
       const detail=cannonDevelopmentDetail[selected.key]||'세부 개발 효과는 추후 설정됩니다.';
-      const actionLabel=selectedComplete?'개발 완료':!selectedUnlocked?'선행 기술 개발 완료 후 개방':!canDevelop?'연구 자원 부족':`${selected.label} 개발`;
-      const actionCostMarkup=selectedComplete?'<em class="cannon-tech-action-cost spent">최대 개발</em>':`<em class="cannon-tech-action-cost"><span><b class="journal-cost-icon">▤</b>연구일지 ${developmentCost.journal}</span>${developmentCost.core?`<span><img src="icons/research-core.png" alt=""/>전용/범용 코어 ${developmentCost.core}</span>`:''}</em>`;
+      const busy=!!currentJob()&&!selectedComplete&&selectedUnlocked,selectedStage=cannonDevelopmentStage[selected.key]||1;
+      const actionLabel=selectedComplete?'개발 완료':!selectedUnlocked?'선행 기술 개발 완료 후 개방':busy?jobActionLabel('cannon',selected):!canDevelop?'연구 자원 부족':`${selected.label} 개발`;
+      const actionCostMarkup=busy?jobCostMarkup():selectedComplete?'<em class="cannon-tech-action-cost spent">최대 개발</em>':`<em class="cannon-tech-action-cost"><span><b class="journal-cost-icon">▤</b>연구일지 ${developmentCost.journal}</span>${developmentCost.core?`<span><img src="icons/research-core.png" alt=""/>전용/범용 코어 ${developmentCost.core}</span>`:''}${minutesMarkup('cannon',selected,selectedStage)}</em>`;
       const cumulative=cumulativeResearchText('cannon',cannonTreeNodes,levels,selected);
       modal.innerHTML=`<section class="tactical-tech-dialog cannon-tech-dialog" role="dialog" aria-modal="true" aria-label="함포 개발 테크트리"><header><div><small>TACTICAL ARMAMENTS · DEVELOPMENT</small><h2><i>${tacticalBadge('cannon',icon,'cannon-tree')}</i>${name} 개발</h2></div><button type="button" class="tactical-tech-close" aria-label="닫기">×</button></header><div class="cannon-tech-resources" aria-label="보유 연구 자원"><span class="journal-inventory-line"><img src="icons/research-journal.png" alt="연구일지"/><strong>연구일지</strong><b>${researchJournal.toLocaleString('ko-KR')}</b></span><span class="core-inventory-line"><img src="icons/research-core.png" alt="연구코어"/><strong>연구코어</strong><span>전용 <b>${dedicatedCores.toLocaleString('ko-KR')}</b></span><i>/</i><span>범용 <b>${researchCore.toLocaleString('ko-KR')}</b></span><i>/</i><span>사용 가능 <b>${totalCores.toLocaleString('ko-KR')}</b></span></span>${developmentResetButton('cannon')}</div><div class="cannon-tech-tree" style="--tech-tree-height:1370px" aria-label="함포 개발 계통도"><svg viewBox="0 0 100 1370" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="cannon-tree-arrow" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0 5 L2.5 0 L5 5"/></marker></defs>${connectors.join('')}</svg>${nodes}</div><div class="cannon-tech-detail" aria-live="polite"><small>${selectedComplete?'DEVELOPMENT COMPLETE':selectedUnlocked?'DEVELOPMENT BRIEF':'RESEARCH LOCKED'}</small><div><strong>${selected.label}</strong><span>${selectedLevel}/${selected.max}</span></div><p>${detail}</p><b class="tech-cumulative">${cumulative}</b></div><button type="button" class="cannon-tech-action" ${canDevelop?'':'disabled'}><span>${actionLabel}</span>${actionCostMarkup}</button></section>`;
       // 개발 버튼을 누르면 창이 다시 그려지므로, 누르기 전 스크롤 위치로 되돌린다(창이 위로 튀지 않게).
@@ -172,16 +232,13 @@ window.addEventListener('DOMContentLoaded', () => {
       modal.querySelectorAll('[data-cannon-node]').forEach(button=>button.onclick=()=>{selectedNode=button.dataset.cannonNode;render();});
       modal.querySelector('.cannon-tech-action').onclick=()=>{
         if(!canDevelop)return;
-        const next={...levels,[selected.key]:selectedLevel+1};
         researchJournal-=developmentCost.journal;if(developmentCost.core&&!consumeCores('cannon',developmentCost.core))return;saveResearchCurrency();
-        tacticalWeaponState.cannonTree=next;
-        tacticalWeaponState.cannonBonuses=cannonBonusesFromLevels(next);
-        saveTacticalState();renderTacticalWeaponResearch();
+        startDevelopment('cannon',selected,levels,selectedStage);
         window.addMissionProgress?.('daily','research',1);window.addMissionProgress?.('weekly','research-50',1);
-        notice(`함포 · ${selected.label} ${next[selected.key]}/${selected.max} 개발`);render();
+        render();
       };
     };
-    document.body.append(modal);render();
+    openTree={modal,render};document.body.append(modal);render();
   };
   const branchedWeaponTrees={
     missile:{
@@ -566,23 +623,23 @@ window.addEventListener('DOMContentLoaded', () => {
       nodes.forEach(node=>node.parents.forEach(parent=>{const source=nodes.find(entry=>entry.key===parent);if(source)connectors.push(`<path class="${parentIsReady(node,parent,levels)?'active-connector':'pending-connector'}" d="M ${source.x} ${source.y-26} L ${node.x} ${node.y+26}"/>`);}));
       const futureUnlocked=id==='frigate'&&levels.firepower2>=1;
       if(config.future==='single')connectors.push(`<path d="M 50 109 L 50 47" class="future-connector${futureUnlocked?' active-connector':''}"/>`);else if(config.future)['28','72'].forEach(x=>connectors.push(`<path d="M 50 109 L ${x} 47" class="future-connector${futureUnlocked?' active-connector':''}"/>`));
-      const nodeMarkup=nodes.map(node=>{const level=levels[node.key],unlocked=isUnlocked(node,levels),status=level>=node.max?'complete':unlocked?'available':'locked';return `<button type="button" class="cannon-tech-node ${status}${selectedNode===node.key?' selected':''}" data-branch-node="${node.key}" style="--node-x:${node.x}%;--node-y:${node.y}px" aria-pressed="${selectedNode===node.key}"><small>${status==='complete'?'개발 완료':status==='available'?'개발 가능':'선행 개발 필요'}</small><b>${node.label}</b><span>${level}/${node.max}</span></button>`;}).join('');
-      const selected=nodes.find(node=>node.key===selectedNode),selectedLevel=selected?levels[selected.key]:0,totalCores=dedicatedCoreCount(id)+researchCore,developmentStage=selected?Math.max(1,Math.min(id==='defense'?11:id==='carrier'?14:id==='frigate'?28:(id==='missile'||id==='laser'||id==='piercing'||id==='electric')?13:5,Math.round((treeBaseY-selected.y)/100)+1)):1,developmentCost=id==='frigate'?frigateDevelopmentCost(selected,selectedLevel,developmentStage):['piercingShell','meltingLaser','explosiveLaser','doubleTarget','thunderCascade'].includes(selected?.key)?{journal:130,core:10}:{journal:developmentStage+selectedLevel,core:id==='defense'?(selected?.key==='materialDevelopment'?1:0):(developmentStage===5||selected?.key==='highEfficiency3'?1:0)},canDevelop=!!selected&&isUnlocked(selected,levels)&&selectedLevel<selected.max&&researchJournal>=developmentCost.journal&&totalCores>=developmentCost.core,complete=selectedLevel>=selected.max,unlocked=selected?isUnlocked(selected,levels):false;
-      const actionLabel=complete?'개발 완료':!unlocked?(id==='frigate'?'선행 기술 개발 후 개방':'선행 기술 개발 완료 후 개방'):!canDevelop?'연구 재료 부족':`${selected.label} 개발`;
+      const nodeMarkup=nodes.map(node=>{const level=levels[node.key],unlocked=isUnlocked(node,levels),status=level>=node.max?'complete':unlocked?'available':'locked';return `<button type="button" class="cannon-tech-node ${status}${selectedNode===node.key?' selected':''}" data-branch-node="${node.key}" style="--node-x:${node.x}%;--node-y:${node.y}px" aria-pressed="${selectedNode===node.key}"><small>${jobOn(id,node)?'개발 중':status==='complete'?'개발 완료':status==='available'?'개발 가능':'선행 개발 필요'}</small><b>${node.label}</b><span>${level}/${node.max}</span></button>`;}).join('');
+      const selected=nodes.find(node=>node.key===selectedNode),selectedLevel=selected?levels[selected.key]:0,totalCores=dedicatedCoreCount(id)+researchCore,developmentStage=selected?Math.max(1,Math.min(id==='defense'?11:id==='carrier'?14:id==='frigate'?28:(id==='missile'||id==='laser'||id==='piercing'||id==='electric')?13:5,Math.round((treeBaseY-selected.y)/100)+1)):1,developmentCost=id==='frigate'?frigateDevelopmentCost(selected,selectedLevel,developmentStage):['piercingShell','meltingLaser','explosiveLaser','doubleTarget','thunderCascade'].includes(selected?.key)?{journal:130,core:10}:{journal:developmentStage+selectedLevel,core:id==='defense'?(selected?.key==='materialDevelopment'?1:0):(developmentStage===5||selected?.key==='highEfficiency3'?1:0)},canDevelop=!currentJob()&&!!selected&&isUnlocked(selected,levels)&&selectedLevel<selected.max&&researchJournal>=developmentCost.journal&&totalCores>=developmentCost.core,complete=selectedLevel>=selected.max,unlocked=selected?isUnlocked(selected,levels):false,busy=!!currentJob()&&!complete&&unlocked;
+      const actionLabel=complete?'개발 완료':!unlocked?(id==='frigate'?'선행 기술 개발 후 개방':'선행 기술 개발 완료 후 개방'):busy?jobActionLabel(id,selected):!canDevelop?'연구 재료 부족':`${selected.label} 개발`;
       const futureMarkup=config.future==='single'?`<div class="cannon-tech-future${futureUnlocked?' unlocked':''}" style="--node-x:50%;--node-y:35px"><small>${futureUnlocked?'OPEN':'NEXT'}</small><b>후속 연구${futureUnlocked?' 개방':''}</b></div>`:config.future?['28','72'].map(x=>`<div class="cannon-tech-future${futureUnlocked?' unlocked':''}" style="--node-x:${x}%;--node-y:35px"><small>${futureUnlocked?'OPEN':'NEXT'}</small><b>후속 연구${futureUnlocked?' 개방':''}</b></div>`).join(''):'';
       const isFirstStage=selected===nodes[0],isFinalStage=selected===nodes[nodes.length-1];
       const detail=config.details?.[selected.key]||(isFirstStage?'개발 1회마다 공격속도와 피해량이 각각 0.2% 상승합니다.':isFinalStage?'개발 1회마다 공격속도와 피해량이 각각 0.2% 상승합니다.':selected.x===28?'개발 1회마다 공격속도가 0.1% 상승합니다.':'개발 1회마다 피해량이 0.1% 상승합니다.');
       const cumulative=cumulativeResearchText(id,nodes,levels,selected);
-      const developmentCostMarkup=complete?'<em class="cannon-tech-action-cost spent">최대 개발</em>':`<em class="cannon-tech-action-cost"><span><img src="icons/research-journal.png" alt=""/>연구일지 ${developmentCost.journal}</span>${developmentCost.core?`<span><img src="icons/research-core.png" alt=""/>전용/범용 코어 ${developmentCost.core}</span>`:''}</em>`;
+      const developmentCostMarkup=busy?jobCostMarkup():complete?'<em class="cannon-tech-action-cost spent">최대 개발</em>':`<em class="cannon-tech-action-cost"><span><img src="icons/research-journal.png" alt=""/>연구일지 ${developmentCost.journal}</span>${developmentCost.core?`<span><img src="icons/research-core.png" alt=""/>전용/범용 코어 ${developmentCost.core}</span>`:''}${minutesMarkup(id,selected,developmentStage)}</em>`;
       const resourceMarkup=`${id==='defense'?'':`<span class="journal-inventory-line"><img src="icons/research-journal.png" alt="연구일지"/><strong>연구일지</strong><b>${researchJournal.toLocaleString('ko-KR')}</b></span>`}${coreInventoryMarkup(id)}${developmentResetButton(id)}`;
       modal.innerHTML=`<section class="tactical-tech-dialog cannon-tech-dialog" role="dialog" aria-modal="true" aria-label="${name} 개발 테크트리"><header><div><small>TACTICAL ARMAMENTS · DEVELOPMENT</small><h2><i>${tacticalBadge(id,icon,`${id}-tree`)}</i>${name} 개발</h2></div><button type="button" class="tactical-tech-close" aria-label="닫기">×</button></header><div class="cannon-tech-resources" aria-label="보유 연구 자원">${resourceMarkup}</div><div class="cannon-tech-tree" aria-label="${name} 개발 계통도" style="--tech-tree-height:${treeHeight}px"><svg viewBox="0 0 100 ${treeHeight}" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="cannon-tree-arrow" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0 5 L2.5 0 L5 5"/></marker></defs>${connectors.join('')}</svg>${nodeMarkup}${futureMarkup}</div><div class="cannon-tech-detail" aria-live="polite"><small>${complete?'DEVELOPMENT COMPLETE':unlocked?'DEVELOPMENT BRIEF':'RESEARCH LOCKED'}</small><div><strong>${selected.label}</strong><span>${selectedLevel}/${selected.max}</span></div><p>${detail}</p><b class="tech-cumulative">${cumulative}</b></div><button type="button" class="cannon-tech-action" ${canDevelop?'':'disabled'}><span>${actionLabel}</span>${developmentCostMarkup}</button></section>`;
       const dialog=modal.querySelector('.tactical-tech-dialog');if(dialog&&dialogScroll!==undefined)dialog.scrollTop=dialogScroll;
       const tree=modal.querySelector('.cannon-tech-tree');tree.scrollTop=previousScroll===undefined?tree.scrollHeight-tree.clientHeight:previousScroll;
       modal.querySelector('.tactical-tech-close').onclick=()=>modal.remove();modal.onclick=event=>{if(event.target===modal)modal.remove();};modal.querySelector('[data-tech-reset]')?.addEventListener('click',()=>resetDevelopment(id,modal,render));
       modal.querySelectorAll('[data-branch-node]').forEach(button=>button.onclick=()=>{selectedNode=button.dataset.branchNode;render();});
-      modal.querySelector('.cannon-tech-action').onclick=()=>{if(!canDevelop)return;if(developmentCost.core&&!consumeCores(id,developmentCost.core))return;const next={...levels,[selected.key]:selectedLevel+1};tacticalWeaponState[treeKey]=next;if(id==='frigate')tacticalWeaponState.frigate={...(tacticalWeaponState.frigate||{}),level:Math.max(Number(tacticalWeaponState.frigate?.level)||0,Number(next.firepower1)||0)};researchJournal-=developmentCost.journal;saveResearchCurrency();saveTacticalState();renderTacticalWeaponResearch();window.addMissionProgress?.('daily','research',1);window.addMissionProgress?.('weekly','research-50',1);if(id==='frigate')window.dispatchEvent(new CustomEvent('tactical-research-updated',{detail:{field:id,level:tacticalWeaponState.frigate.level}}));notice(`${name} · ${selected.label} ${next[selected.key]}/${selected.max} 개발`);render();};
+      modal.querySelector('.cannon-tech-action').onclick=()=>{if(!canDevelop)return;if(developmentCost.core&&!consumeCores(id,developmentCost.core))return;researchJournal-=developmentCost.journal;saveResearchCurrency();startDevelopment(id,selected,levels,developmentStage);window.addMissionProgress?.('daily','research',1);window.addMissionProgress?.('weekly','research-50',1);render();};
     };
-    document.body.append(modal);render();
+    openTree={modal,render};document.body.append(modal);render();
   };
   const openTechTree = id => {
     const field=tacticalFields.find(([fieldId])=>fieldId===id);if(!field)return;
@@ -614,43 +671,83 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   };
   let researchSession={journal:0,core:0,failed:false};
+  // 고급연구인력: 무기 연구 1회마다 5% 확률로 1명을 얻는다. 10회 연구를 시작하면 1명이 자동으로 참여해, 연구일지를 50% 더 얻는다(소수는 올림).
+  const ELITE_ID='eliteStaff',ELITE_IMAGE='icons/elite-research-personnel.webp',ELITE_RATE=.05,ELITE_JOURNAL_BONUS=1.5,ELITE_GUIDE_KEY='starfleet-elite-staff-guide-v1';
+  const eliteOwned=()=>Math.max(0,Math.floor(Number(window.getExplorationLootInventory?.()[ELITE_ID])||0));
+  // 연구실 튜토리얼 중에는 안내가 겹치지 않도록 나오지 않는다.
+  const eva9TutorialActive=()=>{try{const step=JSON.parse(localStorage.getItem('starfleet-eva9-tutorial-v1')||'null')?.step;return Boolean(step)&&step!=='complete';}catch{return false;}};
+  const eliteCostMarkup=()=>{const owned=eliteOwned();return owned?`<span class="elite-staff-cost"><img src="${ELITE_IMAGE}" alt="고급연구인력"/>1<small>보유 ${owned.toLocaleString('ko-KR')}</small></span>`:'';};
+  // 처음 얻었을 때 한 번만 EVA-9가 쓰임새를 설명한다(연구로 얻거나 상점에서 사거나 같다).
+  const ELITE_GUIDE=['함장님, 고급연구인력이 합류했습니다. 무기 연구를 1회 할 때마다 5% 확률로 만날 수 있는 인재입니다.','10회 연구를 시작하면 고급연구인력 1명이 자동으로 참여합니다. 연구는 반드시 성공하고, 연구일지를 50% 더 얻습니다.','보유한 인원은 10회 연구 버튼과 물자창고에서 확인할 수 있습니다. 1회 연구에는 참여하지 않습니다.'];
+  window.introduceEliteStaff=()=>{
+    try{if(localStorage.getItem(ELITE_GUIDE_KEY))return;}catch{return;}
+    if(document.querySelector('.elite-staff-guide'))return;
+    const box=document.createElement('aside');box.className='eva9-tutorial union-guide elite-staff-guide';box.setAttribute('role','dialog');box.setAttribute('aria-label','EVA-9 고급연구인력 안내');
+    box.innerHTML='<img src="eva9-tutorial-bust.webp?v=20261124-1" alt="EVA-9 흉상"/><div class="eva9-dialogue"><div class="eva9-dialogue-head"><small>SYNTHETIC OPERATOR · EVA-9</small><button type="button" data-elite-close>닫기</button></div><p></p><div class="eva9-actions union-guide-actions"><small></small><span><button type="button" class="union-guide-prev" data-elite-prev>이전</button><button type="button" data-elite-next></button></span></div></div>';
+    let index=0;
+    const paint=()=>{box.querySelector('p').textContent=ELITE_GUIDE[index];box.querySelector('.union-guide-actions small').textContent=`${index+1} / ${ELITE_GUIDE.length}`;box.querySelector('[data-elite-next]').textContent=index<ELITE_GUIDE.length-1?'다음':'확인';box.querySelector('[data-elite-prev]').hidden=index===0;};
+    const close=()=>{try{localStorage.setItem(ELITE_GUIDE_KEY,'1');}catch{}box.remove();};
+    box.querySelector('[data-elite-next]').onclick=()=>{if(index<ELITE_GUIDE.length-1){index+=1;paint();}else close();};
+    box.querySelector('[data-elite-prev]').onclick=()=>{if(index>0){index-=1;paint();}};
+    box.querySelector('[data-elite-close]').onclick=close;
+    paint();document.body.append(box);
+  };
+  // 획득 팝업: 광채 속에서 아이콘이 떠오른다. 화면을 누르거나 잠시 지나면 닫히고, 처음이면 안내로 이어진다.
+  const showEliteReward=count=>{
+    document.querySelector('.elite-staff-pop')?.remove();
+    const pop=document.createElement('div');pop.className='elite-staff-pop';pop.setAttribute('role','status');
+    pop.innerHTML=`<i class="elite-rays" aria-hidden="true"></i><i class="elite-halo" aria-hidden="true"></i><img src="${ELITE_IMAGE}" alt=""/><strong>고급연구인력 ${count}명 획득</strong><p>10회 연구에 자동으로 참여해<br/>연구일지를 50% 더 얻습니다.</p>`;
+    let closed=false;const close=()=>{if(closed)return;closed=true;pop.remove();window.introduceEliteStaff();};
+    pop.onclick=close;document.body.append(pop);setTimeout(close,3200);
+  };
   const performWeaponResearch = count => {
     const personnel=Math.max(0,Math.floor(Number(window.getExplorationLootInventory?.().researchStaff)||0)),requiredGold=count===10?9000:1000;
     let balances=window.gameResources;
     if(!balances){try{balances={gold:0,thorium:0,...(JSON.parse(localStorage.getItem('starfleet-game-resources-v1')||'{}')||{})};}catch{balances={gold:0,thorium:0};}window.gameResources=balances;}
     if(!window.__inventoryBalancesHydrated){try{const saved=JSON.parse(localStorage.getItem('starfleet-game-resources-v1')||'null');if(saved&&typeof saved==='object')Object.assign(balances,saved);}catch{}window.__inventoryBalancesHydrated=true;}
     if(personnel<count||Math.max(0,Number(balances.gold)||0)<requiredGold){notice(`연구인력 ${count}개와 골드 ${requiredGold.toLocaleString('ko-KR')}가 필요합니다.`);return false;}
-    if(!window.consumeExplorationLootBatch?.([{itemId:'researchStaff',amount:count}])){notice(`연구인력 ${count}개가 필요합니다.`);return false;}
+    const elite=count===10&&eliteOwned()>0;
+    if(!window.consumeExplorationLootBatch?.([{itemId:'researchStaff',amount:count},...(elite?[{itemId:ELITE_ID,amount:1}]:[])])){notice(`연구인력 ${count}개가 필요합니다.`);return false;}
     balances.gold=Math.max(0,Number(balances.gold)||0)-requiredGold;
     try{localStorage.setItem('starfleet-game-resources-v1',JSON.stringify(balances));}catch{}
-    let coreDrops=0;
+    let coreDrops=0,eliteDrops=0;
+    const eliteChance=eva9TutorialActive()?0:ELITE_RATE;
     for(let index=0;index<count;index+=1){
       const [id]=tacticalFields[Math.floor(Math.random()*tacticalFields.length)],progress=tacticalProgress(id);
       tacticalWeaponState[id]={...progress,materials:progress.materials+1};
       if(Math.random()<.01)coreDrops+=1;
+      if(Math.random()<eliteChance)eliteDrops+=1;
     }
-    const journalDrop=count===10?Math.floor(Math.random()*11)+5:(Math.random()<.5?1:0);
-    const failed=count===1&&journalDrop===0;
-    researchJournal+=journalDrop;researchCore+=coreDrops;researchSession.journal+=journalDrop;researchSession.core+=coreDrops;researchSession.failed=failed;
+    const baseJournal=count===10?Math.floor(Math.random()*11)+5:(Math.random()<.5?1:0);
+    const journalDrop=elite?Math.ceil(baseJournal*ELITE_JOURNAL_BONUS):baseJournal;
+    const failed=count===1&&journalDrop===0&&!eliteDrops;
+    if(eliteDrops)window.grantExplorationLoot?.(ELITE_ID,eliteDrops);
+    researchJournal+=journalDrop;researchCore+=coreDrops;researchSession.journal+=journalDrop;researchSession.core+=coreDrops;researchSession.failed=failed;researchSession.elite=elite;researchSession.eliteDrops=eliteDrops;
     saveResearchCurrency();saveTacticalState();renderTacticalWeaponResearch();window.addMissionProgress?.('daily','research',1);window.addMissionProgress?.('weekly','research-50',count);
-    window.dispatchEvent(new CustomEvent('weapon-research-completed',{detail:{count,journalDrop,coreDrops}}));
-    return {journalDrop,coreDrops,failed};
+    window.dispatchEvent(new CustomEvent('weapon-research-completed',{detail:{count,journalDrop,coreDrops,eliteDrops,elite}}));
+    return {journalDrop,coreDrops,eliteDrops,failed};
   };
   const updateResearchResultText = popup => {
     const summary=popup.querySelector('.tactical-research-result-summary');
     summary.textContent=`연구일지 ${researchSession.journal}개 획득${researchSession.core?`, 범용연구코어 ${researchSession.core}개 획득`:''}`;
+    const note=popup.querySelector('.elite-staff-note');note.hidden=!researchSession.elite;
+    const cost=popup.querySelector('[data-elite-cost]');if(cost)cost.innerHTML=eliteCostMarkup();
   };
   const openResearchResult = count => {
     document.getElementById('tactical-research-result-overlay')?.remove();
     const popup=document.createElement('div');popup.id='tactical-research-result-overlay';popup.className='tactical-research-result-overlay';
     const requiredGold=count===10?9000:1000;
-    const costMarkup=`<em class="tactical-result-repeat-cost"><span data-cost-resource="personnel"><img src="icons/research-personnel-20261002.png" alt="연구인력"/>${count}</span><span data-cost-resource="gold"><img src="gold-resource-icon.svg" alt="골드"/>${requiredGold.toLocaleString('ko-KR')}</span></em>`;
-    popup.innerHTML=`<section class="tactical-research-result" role="dialog" aria-modal="true" aria-label="전술무기 연구 결과"><div class="tactical-research-animation"><img src="tactical-research-chip.png" alt=""/><i class="research-circuit-node node-one"></i><i class="research-circuit-node node-two"></i><i class="research-circuit-node node-three"></i><i class="research-circuit-node node-four"></i><i class="research-circuit-node node-five"></i><b class="research-circuit-core"></b></div><div class="tactical-research-result-copy" hidden><h2>연구성공</h2><p class="tactical-research-result-summary"></p><div class="tactical-research-result-actions"><button type="button" class="tactical-research-again"><span>${count}회 연구</span>${costMarkup}</button><button type="button" class="tactical-research-finish">확인</button></div></div></section>`;
+    const costMarkup=`<em class="tactical-result-repeat-cost"><span data-cost-resource="personnel"><img src="icons/research-personnel-20261002.png" alt="연구인력"/>${count}</span><span data-cost-resource="gold"><img src="gold-resource-icon.svg" alt="골드"/>${requiredGold.toLocaleString('ko-KR')}</span>${count===10?'<span data-elite-cost></span>':''}</em>`;
+    popup.innerHTML=`<section class="tactical-research-result" role="dialog" aria-modal="true" aria-label="전술무기 연구 결과"><div class="tactical-research-animation"><img src="tactical-research-chip.png" alt=""/><i class="research-circuit-node node-one"></i><i class="research-circuit-node node-two"></i><i class="research-circuit-node node-three"></i><i class="research-circuit-node node-four"></i><i class="research-circuit-node node-five"></i><b class="research-circuit-core"></b></div><div class="tactical-research-result-copy" hidden><h2>연구성공</h2><p class="tactical-research-result-summary"></p><p class="elite-staff-note" hidden><img src="${ELITE_IMAGE}" alt=""/>고급연구인력 1명 참여 · 연구일지 50% 증가</p><div class="tactical-research-result-actions"><button type="button" class="tactical-research-again"><span>${count}회 연구</span>${costMarkup}</button><button type="button" class="tactical-research-finish">확인</button></div></div></section>`;
     document.body.append(popup);updateResearchResultText(popup);
     const animation=popup.querySelector('.tactical-research-animation'),copy=popup.querySelector('.tactical-research-result-copy');
     const applyOutcome=()=>{const failed=researchSession.failed;animation.classList.toggle('failed',failed);animation.classList.toggle('success',!failed);copy.classList.toggle('failed',failed);const label=failed?'연구 실패':'연구성공';copy.querySelector('h2').textContent=label;animation.querySelector('.research-circuit-core').textContent=failed?'':label;};
     requestAnimationFrame(()=>animation.classList.add('scanning'));
-    const successTimer=setTimeout(()=>{if(!popup.isConnected)return;applyOutcome();copy.hidden=false;},2000);
+    let elitePending=researchSession.eliteDrops||0;
+    const revealElite=()=>{const found=elitePending;elitePending=0;if(found)showEliteReward(found);};
+    const successTimer=setTimeout(()=>{if(!popup.isConnected)return;applyOutcome();copy.hidden=false;revealElite();},2000);
+    // 연구 연출이 끝나기 전에 창을 닫아도 획득 안내는 보여 준다.
+    const closeResult=()=>{clearTimeout(successTimer);popup.remove();revealElite();};
     const againButton=popup.querySelector('.tactical-research-again');let shortageTimer;
     againButton.onclick=()=>{
       const personnel=Math.max(0,Math.floor(Number(window.getExplorationLootInventory?.().researchStaff)||0));
@@ -664,10 +761,10 @@ window.addEventListener('DOMContentLoaded', () => {
         warning.hidden=false;clearTimeout(shortageTimer);shortageTimer=setTimeout(()=>{warning.hidden=true;},2200);return;
       }
       const warning=againButton.querySelector('.tactical-result-shortage');if(warning)warning.hidden=true;
-      const result=performWeaponResearch(count);if(!result)return;playWeaponSearchSound();updateResearchResultText(popup);applyOutcome();
+      const result=performWeaponResearch(count);if(!result)return;playWeaponSearchSound();updateResearchResultText(popup);applyOutcome();if(result.eliteDrops&&!copy.hidden)showEliteReward(result.eliteDrops);
     };
-    popup.querySelector('.tactical-research-finish').onclick=()=>{clearTimeout(successTimer);popup.remove();};
-    popup.onclick=event=>{if(event.target===popup){clearTimeout(successTimer);popup.remove();}};
+    popup.querySelector('.tactical-research-finish').onclick=closeResult;
+    popup.onclick=event=>{if(event.target===popup)closeResult();};
   };
   const playWeaponSearchSound = () => {
     const audio = window.createGameAudio('sound/weapon_search.wav');
@@ -681,11 +778,15 @@ window.addEventListener('DOMContentLoaded', () => {
     playWeaponSearchSound();
     openResearchResult(count);
   };
+  let shownElite=0;
+  // 상점 구매 등으로 고급연구인력 수가 바뀌면 10회 연구 버튼의 보유 수를 맞춘다.
+  window.addEventListener('game-resources-updated',()=>{if(eliteOwned()!==shownElite)renderTacticalWeaponResearch();});
   const renderTacticalWeaponResearch = () => {
-    weaponPool.innerHTML = `<div class="tactical-research-head"><div class="tactical-research-heading"><small>TACTICAL ARSENAL</small><b>전술무기 연구</b></div><div class="tactical-research-inventory"><span class="journal-count"><img src="icons/research-journal.png" alt=""/><em>연구일지</em><b>${researchJournal.toLocaleString('ko-KR')}</b></span><span class="core-count"><img src="icons/research-core.png" alt=""/><em>범용연구코어</em><b>${researchCore.toLocaleString('ko-KR')}</b></span></div></div><div class="tactical-research-grid">${tacticalFields.map(([id, name, icon]) => {
+    weaponPool.innerHTML = `<div class="tactical-research-head"><div class="tactical-research-heading"><small>TACTICAL ARSENAL</small><b>전술무기 연구</b></div><div class="tactical-research-inventory"><span class="journal-count"><img src="icons/research-journal.png" alt=""/><em>연구일지</em><b>${researchJournal.toLocaleString('ko-KR')}</b></span><span class="core-count"><img src="icons/research-core.png" alt=""/><em>범용연구코어</em><b>${researchCore.toLocaleString('ko-KR')}</b></span></div></div>${jobStrip()}<div class="tactical-research-grid">${tacticalFields.map(([id, name, icon]) => {
       const progress = tacticalProgress(id);
       return `<article class="tactical-field" data-tactical-field="${id}"><header><i>${tacticalBadge(id,icon,'field')}</i><div><b>${name}</b></div><button type="button" data-tactical-develop="${id}">개발</button></header></article>`;
-    }).join('')}</div><div class="tactical-research-actions"><button type="button" data-tactical-pull="1"><span>1회 연구</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>1</span><span><img src="gold-resource-icon.svg" alt="골드"/>1,000</span></em></button><button type="button" data-tactical-pull="10"><span>10회 연구</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>10</span><span><img src="gold-resource-icon.svg" alt="골드"/>9,000</span></em></button></div>`;
+    }).join('')}</div><div class="tactical-research-actions"><button type="button" data-tactical-pull="1"><span>1회 연구</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>1</span><span><img src="gold-resource-icon.svg" alt="골드"/>1,000</span></em></button><button type="button" data-tactical-pull="10"><span>10회 연구</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>10</span><span><img src="gold-resource-icon.svg" alt="골드"/>9,000</span>${eliteCostMarkup()}</em></button></div>`;
+    shownElite=eliteOwned();
     weaponPool.querySelectorAll('.research-coming-soon,.weapon-research-coming-soon').forEach(message=>message.remove());
     weaponPool.querySelectorAll('[data-tactical-pull]').forEach(button=>button.onclick=()=>beginWeaponResearch(Number(button.dataset.tacticalPull)||1));
     weaponPool.querySelectorAll('[data-tactical-develop]').forEach(button=>button.onclick=()=>openTechTree(button.dataset.tacticalDevelop));

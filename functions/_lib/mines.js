@@ -3,6 +3,7 @@
 import { randomToken } from './util.js';
 import { createGrant } from './grants.js';
 import { day } from './arena-rules.js';
+import { cheerState } from './cooperation.js';
 import { weekOf, ACTIVE_DAYS_FOR_SCORE, unionDevLevels, DEV_STEP_EFFECT } from './contribution.js';
 
 // 광산을 늘릴 때는 이 목록에 한 줄만 더하면 된다. id 는 기록에 쓰이므로 한 번 정하면 바꾸지 않는다. 표를 고칠 필요는 없다.
@@ -191,12 +192,12 @@ export async function sortiesUsed(env, userId, today) {
 // 다른 이용자의 방어 함대를 내려줄 때 그 연합의 개발 효과를 서버 기록으로 얹는다(게임이 보낸 값을 믿지 않는다).
 // 피해 증가와 공격 속도는 초당 피해에 함께 곱한다.
 export async function deckWithDev(env, unionId, deck) {
-  const levels = await unionDevLevels(env, unionId);
+  const levels = await unionDevLevels(env, unionId), cheer = await cheerState(env, null, unionId);   // 연합 격려도 수비 함대에 함께 적용한다
   const level = node => Number(levels[node]) || 0;
   return deck.map(ship => {
     if (!ship) return null;
     const stat = name => (level(`class:${ship.type}:${name}`) + level(`ship:${ship.type}:${ship.name}:${name}`)) * DEV_STEP_EFFECT[name];
-    return { ...ship, hp: ship.hp * (1 + stat('hp')), dps: (Number(ship.dps) || 0) * (1 + stat('damage')) * (1 + stat('attackSpeed')), unionReduction: stat('reduction'), unionEnergy: stat('energy') };
+    return { ...ship, hp: ship.hp * (1 + stat('hp') + cheer.hp), dps: (Number(ship.dps) || 0) * (1 + stat('damage') + cheer.damage) * (1 + stat('attackSpeed')), unionReduction: stat('reduction'), unionEnergy: stat('energy') };
   });
 }
 

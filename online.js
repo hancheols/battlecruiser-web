@@ -144,7 +144,7 @@
   // (예전에는 버튼을 누를 때마다 서버 답을 기다려 화면 이동이 0.3~0.8초씩 늦었다.) 연합을 바꾸는 요청(post) 뒤에는 꼭 새로 받는다.
   let refreshing = null;
   async function loadMine() {
-    const data = await call('/union'), json = JSON.stringify(data), changed = Boolean(mineCache) && mineCache.json !== json;
+    const data = await call('/union'), json = JSON.stringify(data, (key, value) => key === 'left' ? undefined : value), changed = Boolean(mineCache) && mineCache.json !== json;
     mineCache = { at: Date.now(), data, json };
     rememberDev(data);
     return changed;
@@ -160,7 +160,7 @@
     return mineCache.data;
   }
   const inTrial = async () => Boolean((await Local().getMyUnion())?.trial);
-  const post = async (action, extra = {}) => { const data = await call('/union', { method: 'POST', body: { action, ...extra } }); mineCache = null; if (['contribute', 'dev', 'devFocus'].includes(action)) window.UnionMine?.stale?.(); else window.UnionMine?.invalidate?.(); return data; };
+  const post = async (action, extra = {}) => { const data = await call('/union', { method: 'POST', body: { action, ...extra } }); mineCache = null; if (['contribute', 'dev', 'devFocus', 'cheer'].includes(action)) window.UnionMine?.stale?.(); else window.UnionMine?.invalidate?.(); return data; };
   // 체험 연합 안에서 하는 일은 기기에서, 나머지는 서버에서 처리한다.
   const routed = (localMethod, serverCall) => async (...args) => {
     if ((await unionMode()) === 'local' || await inTrial()) return Local()[localMethod](...args);
@@ -176,7 +176,7 @@
       const trial = await Local().getMyUnion();
       if (trial?.trial) return trial;
       const data = await fetchMine();
-      return data.union ? { ...data.union, dev: data.dev } : null;
+      return data.union ? { ...data.union, dev: data.dev, receivedAt: mineCache?.at || Date.now() } : null;
     },
     async searchUnions(query = '') {
       if ((await unionMode()) === 'local') return Local().searchUnions(query);
@@ -236,19 +236,26 @@
   function rememberDev(data) {
     lastDev = data.dev || null;
     const unionLevel = data.union ? Number(data.union.level) || 1 : 0;
-    try { localStorage.setItem(DEV_KEY, JSON.stringify({ account: accountId(), unionLevel, levels: data.dev?.levels || {} })); } catch {}
+    try { localStorage.setItem(DEV_KEY, JSON.stringify({ account: accountId(), unionLevel, levels: data.dev?.levels || {}, cheer: data.union ? data.dev?.cheer || null : null })); } catch {}
   }
+  // 연합 격려 효과만 새로 받았을 때(기술협력소가 주기적으로 받아 온다)
+  function rememberCheer(cheer) {
+    const saved = read(DEV_KEY, null);
+    if (saved && saved.account === accountId() && saved.unionLevel) try { localStorage.setItem(DEV_KEY, JSON.stringify({ ...saved, cheer })); } catch {}
+  }
+  const kstDay = () => Math.floor((Date.now() + 9 * 3600000) / 86400000);
   function shipDevEffects(ship) {
     const saved = read(DEV_KEY, null);
     const none = { hp: 0, damage: 0, attackSpeed: 0, reduction: 0, energy: 0 };
     if (!ship?.type || !saved || saved.account !== accountId() || !saved.unionLevel) return none;
     const level = node => Math.min(saved.unionLevel, Number(saved.levels?.[node]) || 0);
     const effect = stat => (level(`class:${ship.type}:${stat}`) + level(`ship:${ship.type}:${ship.name}:${stat}`)) * DEV_STEP[stat];
-    return { hp: effect('hp'), damage: effect('damage'), attackSpeed: effect('attackSpeed'), reduction: effect('reduction'), energy: effect('energy') };
+    const cheer = saved.cheer?.day === kstDay() ? saved.cheer : null;   // 격려는 그날만 유효하다
+    return { hp: effect('hp') + (Number(cheer?.hp) || 0), damage: effect('damage') + (Number(cheer?.damage) || 0), attackSpeed: effect('attackSpeed'), reduction: effect('reduction'), energy: effect('energy') };
   }
   window.getUnionDevEffects = shipDevEffects;
 
-  window.Online = { ready, mode, call, arena, ranking, report, bestFleet, commanderName, contribute, rememberDev, unionDevStep: DEV_STEP, devSnapshot: () => lastDev, giveDevCredit: (node, amount) => post('dev', { node, amount }), setDevFocus: node => post('devFocus', { node }) };
+  window.Online = { ready, mode, call, arena, ranking, report, bestFleet, commanderName, contribute, rememberDev, unionDevStep: DEV_STEP, devSnapshot: () => lastDev, giveDevCredit: (node, amount) => post('dev', { node, amount }), rememberCheer, cheer: kind => post('cheer', { kind }), help: body => call('/help', { method: 'POST', body }), helpReady: async () => (await ready()) === true && !(await inTrial()), staleUnion: () => { mineCache = null; }, setDevFocus: node => post('devFocus', { node }) };
 
   // 접속하면 이름과 최고 함선을 한 번 알리고, 플레이 중에는 바뀌었을 때만 10분마다 다시 알린다.
   window.addEventListener('load', () => {

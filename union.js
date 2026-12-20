@@ -18,19 +18,23 @@
   // 연합 창설과 엠블럼 변경 비용(토륨). 서버가 생기면 같은 금액을 서버에서도 검사해야 한다.
   const COSTS = { create: 100, emblem: 100 };
   const THORIUM_KEY = 'starfleet-game-resources-v1';
-  const thoriumBalance = () => {
+  const RESOURCE_LABEL = { thorium: '토륨', gold: '골드' };
+  const shortText = (kind, need, have) => `${RESOURCE_LABEL[kind]}${kind === 'gold' ? '가' : '이'} 부족합니다. (필요 ${num(need)}, 보유 ${num(have)})`;
+  const thoriumBalance = () => resourceBalance('thorium');
+  const resourceBalance = kind => {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(THORIUM_KEY) || 'null') || {}; } catch { /* 무시 */ }
     const current = window.gameResources && typeof window.gameResources === 'object' ? window.gameResources : saved;
-    return Math.max(0, Number(current.thorium) || 0);
+    return Math.max(0, Number(current[kind]) || 0);
   };
-  function spendThorium(amount) {
+  const spendThorium = amount => spendResource('thorium', amount);
+  function spendResource(kind, amount) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(THORIUM_KEY) || 'null') || {}; } catch { /* 무시 */ }
     const current = window.gameResources && typeof window.gameResources === 'object' ? window.gameResources : saved;
-    const have = Math.max(0, Number(current.thorium) || 0);
-    if (have < amount) fail(`토륨이 부족합니다. (필요 ${amount}, 보유 ${have})`);
-    const next = { ...current, thorium: have - amount };
+    const have = Math.max(0, Number(current[kind]) || 0);
+    if (have < amount) fail(shortText(kind, amount, have));
+    const next = { ...current, [kind]: have - amount };
     try { localStorage.setItem(THORIUM_KEY, JSON.stringify(next)); } catch { fail('저장에 실패했습니다. 다시 시도해 주세요.'); }
     window.gameResources = next;
     window.updateGameResourceHud?.();
@@ -306,7 +310,7 @@ ${wings ? `<path d="${wing}" fill="url(#${k}w)" stroke="#2c4f86" stroke-width=".
   const FACILITIES = [
     { id: 'hall', name: '회의장', desc: '연합원을 확인하고 연합을 운영합니다.', x: 50, y: 16, ready: true },
     { id: 'thorium', name: '토륨광산 점령', desc: '해적을 토벌하고 다른 연합과 겨뤄 광산을 점령하고, 생산된 토륨을 CREDIT에 따라 나눠 받습니다.', x: 23, y: 76, ready: true },
-    { id: 'tech', name: '기술협력소', desc: '연합원의 도움으로 연구 시간을 줄입니다. 연구에 진행 시간이 생기는 후반 단계에 열립니다.', x: 27, y: 33 },
+    { id: 'tech', name: '기술협력소', desc: '연합원끼리 협력해 연구와 함대파견 시간을 줄입니다.', x: 27, y: 33, ready: true },
     { id: 'command', name: '연합사령부', desc: '연합 임무를 의뢰받고 함대를 파견하는 지휘 시설입니다.', x: 78, y: 52, ready: true },
     { id: 'rnd', name: '연합 R&D센터', desc: '연합 안에서만 개발할 수 있는 함선 업그레이드를 연구합니다.', x: 82, y: 40, ready: true },
     { id: 'archive', name: '기록관', desc: '시뮬레이션 전투로 함대를 시험하고 기록에 따라 보상을 받습니다.', x: 81, y: 70 }
@@ -511,7 +515,25 @@ ${windowLights}
       ? `<div class="ub-meta"><span class="ub-lv">Lv.${union.level}</span><span>연합원 <em>${union.members.length}</em>/${union.capacity}</span></div><div class="ub-exp" aria-label="연합 경험치 ${exp}%"><i style="width:${exp}%"></i></div>`
       : `<div class="ub-meta"><span>회의장에서 연합에 가입하거나 창설하세요</span></div>`}</div>`;
     const plaques = FACILITIES.map(f => `<button type="button" class="union-plaque${f.ready ? '' : ' soon'}${f.id === 'archive' ? ' short' : ''}" style="--lx:${leaderGeom(f.id).lx};--ly:${leaderGeom(f.id).sy}" data-view="${f.id}" aria-label="${f.name}"><b>${f.name}</b>${f.id === 'hall' && pending ? `<i class="dot" aria-label="가입 신청 ${pending}건">${pending}</i>` : ''}</button>`).join('');
-    return `<div class="union-status union-banner">${status}${union ? '<button type="button" class="fac-btn small union-chat-open" data-union-chat aria-label="연합 채팅 열기">연합 채팅</button>' : ''}</div><div class="union-scene"><div class="union-stage">${sceneInner()}</div>${plaques}</div>`;
+    return `<div class="union-status union-banner">${status}${union ? '<button type="button" class="fac-btn small union-chat-open" data-union-chat aria-label="연합 채팅 열기">연합 채팅</button>' : ''}</div>${union ? hubBar(union) : ''}<div class="union-scene"><div class="union-stage">${sceneInner()}</div>${plaques}</div>`;
+  }
+
+  // 명패 바로 아래 줄: 왼쪽에 CREDIT 상자, 오른쪽에 격려 버튼
+  function hubBar(union) {
+    const dev = union.dev;
+    return `<div class="union-hub-bar"><button type="button" class="hub-credit" data-credit-help aria-label="내 CREDIT · 눌러서 설명 보기"><span><b>CREDIT</b><strong>${num(dev?.credit)}</strong></span><small>${dev ? `오늘 기여 ${num(dev.today)}/${num(dev.dailyCap)}` : '정식 연합부터 적립'}</small></button>${dev?.cheer ? '<button type="button" class="fac-btn small hub-cheer" data-cheer-open>격려</button>' : ''}</div>`;
+  }
+  // 연합 격려 창. 골드는 내구도, 토륨은 공격을 올린다. 효과와 상한은 서버(_lib/cooperation.js)가 정한다.
+  const CHEER_VIEW = [['gold', '내구도', 'gold-resource-icon.svg'], ['thorium', '공격', 'thorium-crystal-icon.png']];
+  const pct = value => `${Math.round((Number(value) || 0) * 100)}%`;
+  function cheerHtml(cheer) {
+    const buttons = CHEER_VIEW.map(([kind, label, icon]) => {
+      const rule = cheer.rules[kind], full = cheer.count[kind] >= rule.max;
+      const note = cheer.mine[kind] ? '오늘 격려 완료' : full ? '오늘 최대 효과' : `${label} +${pct(rule.per)}`;
+      return `<button type="button" class="cheer-btn ${kind}" data-cheer="${kind}"${cheer.mine[kind] || full ? ' disabled' : ''}><img src="${icon}" alt=""/><span><b>${num(rule.cost)} ${RESOURCE_LABEL[kind]}</b><small>${note}</small></span></button>`;
+    }).join('');
+    const total = CHEER_VIEW.map(([kind, label]) => { const rule = cheer.rules[kind]; return `<div><span>${label}</span><b>+${pct(cheer[rule.stat])}</b><small>${cheer.count[kind]}/${rule.max}명</small></div>`; }).join('');
+    return `<div class="cheer-back" data-cheer-close><section class="cheer-box" role="dialog" aria-modal="true" aria-label="연합 격려"><header><b>연합 격려</b><button type="button" class="union-credit-close" data-cheer-close aria-label="닫기">✕</button></header><div class="cheer-body"><div class="cheer-actions">${buttons}</div><div class="cheer-total"><small>총 격려효과</small>${total}</div></div><p>연합원 모두에게 오늘 밤 12시까지 적용됩니다. 각각 하루 1번 할 수 있습니다. 아레나에는 적용되지 않습니다.</p></section></div>`;
   }
 
   // 장면을 하단 메뉴 바로 위까지 채운다(남는 세로 공간 사용). 이미지는 가운데 기준으로 확대되어 빈틈 없이 채워진다.
@@ -522,6 +544,7 @@ ${windowLights}
     const bottom = menu && menu.getBoundingClientRect().top > 0 ? menu.getBoundingClientRect().top : window.innerHeight;
     const hudBottom = document.querySelector('#persistent-hud .fixed-top')?.getBoundingClientRect().bottom || 96;
     scene.closest('.union-panel')?.style.setProperty('--hud', `${Math.round(hudBottom)}px`);
+    scene.closest('.union-panel')?.style.setProperty('--banner', `${Math.round(document.querySelector('#earth-union .union-banner')?.offsetHeight || 64)}px`);
     scene.style.height = `${Math.max(360, Math.round(bottom - hudBottom))}px`;
     // 화면 하단 여백 때문에 페이지가 스크롤되면 그만큼 줄인다
     const over = document.documentElement.scrollHeight - window.innerHeight;
@@ -557,16 +580,17 @@ ${windowLights}
     const dev = union.dev, info = devNode(dev, node), level = devLevel(dev, node), next = level + 1;
     const maxed = level >= dev.rules.maxLevel, cost = info.cost(next), have = maxed ? 0 : Number(dev.invested[node]) || 0;
     const left = maxed ? 0 : Math.min(dev.credit, dev.dailyCap - dev.today, cost - have);
-    const reason = maxed ? '최고 단계' : next > union.level ? `연합 Lv.${next} 필요` : !info.open ? `${info.tier} 등급 개방 필요` : dev.today >= dev.dailyCap ? '오늘 기여 상한 도달' : dev.credit <= 0 ? 'CREDIT 부족' : '';
-    return { info, level, next, maxed, cost, have, left, reason };
+    const working = dev.working?.[node];
+    const reason = maxed ? '최고 단계' : working ? '연구 진행 중' : next > union.level ? `연합 Lv.${next} 필요` : !info.open ? `${info.tier} 등급 개방 필요` : dev.today >= dev.dailyCap ? '오늘 기여 상한 도달' : dev.credit <= 0 ? 'CREDIT 부족' : '';
+    return { info, level, next, maxed, cost, have, left, reason, working };
   }
   function devDetail(union, node, canManage) {
-    const dev = union.dev, { info, level, next, maxed, cost, have, left, reason } = devGiveState(union, node);
+    const dev = union.dev, { info, level, next, maxed, cost, have, left, reason, working } = devGiveState(union, node);
     const amounts = [10, 50].filter(amount => amount < left);
     const give = reason ? `<button type="button" class="cannon-tech-action" disabled><span>${reason}</span></button>`
       : `${amounts.map(amount => `<button type="button" class="cannon-tech-action" data-dev-give="${esc(node)}" data-amount="${amount}"><span>CREDIT ${amount} 기여</span></button>`).join('')}<button type="button" class="cannon-tech-action" data-dev-give="${esc(node)}" data-amount="${left}"><span>${amounts.length ? `${num(left)} 모두 기여` : `CREDIT ${num(left)} 기여`}</span></button>`;
     const focus = canManage ? `<button type="button" class="fac-btn small" data-dev-focus="${dev.focus === node ? '' : esc(node)}">${dev.focus === node ? '연구 목표 해제' : '연구 목표로 지정'}</button>` : '';
-    const progress = maxed ? '' : `<div class="mine-bar"><i style="width:${Math.min(100, have * 100 / cost)}%"></i><span>${next}단계 ${num(have)} / ${num(cost)} CREDIT</span></div>`;
+    const progress = maxed ? '' : working ? `<p class="dev-working">${next}단계 연구 중 · 남은 시간 ${window.UnionHelp.clockMarkup(union.receivedAt + working.left)} · 협력 ${working.helps}/${working.max}</p>` : `<div class="mine-bar"><i style="width:${Math.min(100, have * 100 / cost)}%"></i><span>${next}단계 ${num(have)} / ${num(cost)} CREDIT</span></div>`;
     return `<div class="cannon-tech-detail" aria-live="polite"><small>UNION DEVELOPMENT</small><div><strong>${esc(info.label)}</strong><span>${level}/${dev.rules.maxLevel}</span></div><p>현재 ${devValue(info.stat, level)}${maxed ? '' : ` → 다음 ${devValue(info.stat, next)}`}</p>${progress}</div><div class="dev-give-row">${give}</div>${focus ? `<div class="dev-focus-row">${focus}</div>` : ''}`;
   }
   const devTreeShell = (height, connectors, nodes) => `<div class="cannon-tech-tree union-dev-tree" style="--tech-tree-height:${height}px"><svg viewBox="0 0 100 ${height}" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="cannon-tree-arrow" markerWidth="5" markerHeight="5" refX="2.5" refY="2.5" orient="auto"><path d="M0 5 L2.5 0 L5 5"/></marker></defs>${connectors}</svg>${nodes}</div>`;
@@ -630,23 +654,20 @@ ${windowLights}
     }
     const focusInfo = dev.focus ? devNode(dev, dev.focus) : null;
     let todo;
-    if (dev.today >= dev.dailyCap) todo = todoCard('오늘 기여를 모두 마쳤습니다', `한 사람이 하루 CREDIT ${num(dev.dailyCap)}까지 기여할 수 있습니다. 내일 다시 기여할 수 있습니다.`);
+    const focusWork = dev.focus && dev.working?.[dev.focus];
+    if (focusWork) todo = todoCard(`연구 진행 중: ${esc(focusInfo.label)}`, '기술협력소에서 협력하면 연구가 더 빨리 끝납니다.', '<button type="button" class="fac-btn fac-todo-btn" data-view="tech">기술협력소로 가기</button>');
+    else if (dev.today >= dev.dailyCap) todo = todoCard('오늘 기여를 모두 마쳤습니다', `한 사람이 하루 CREDIT ${num(dev.dailyCap)}까지 기여할 수 있습니다. 내일 다시 기여할 수 있습니다.`);
     else if (dev.credit <= 0) todo = todoCard('기여할 CREDIT이 없습니다', '출석·아레나·현상수배·함대파견·광산 출격으로 CREDIT을 모을 수 있습니다.');
     else if (focusInfo) {
       const give = devGiveState(union, dev.focus);
       todo = give.reason ? todoCard(`연구 목표: ${esc(focusInfo.label)}`, `지금은 기여할 수 없습니다 · ${give.reason}`)
         : todoCard('연합 연구 목표에 CREDIT을 기여할 수 있습니다', `${esc(focusInfo.label)} · ${give.level}/${dev.rules.maxLevel}단계 · 연합원 모두의 함선이 강해집니다`, `<button type="button" class="fac-btn fac-todo-btn" data-dev-give="${esc(dev.focus)}" data-amount="${give.left}">CREDIT ${num(give.left)} 기여하기</button>`);
     } else todo = todoCard('강화할 항목을 골라 CREDIT을 기여합니다', canManage ? `아래에서 항목을 고른 뒤 '연구 목표로 지정'하면 연합원 모두에게 표시됩니다. 내 CREDIT ${num(dev.credit)}` : `연합장이 연구 목표를 정하면 여기서 바로 기여할 수 있습니다. 내 CREDIT ${num(dev.credit)}`);
-    const focusBody = focusInfo ? `<div class="dev-focus"><div><b>${esc(focusInfo.label)}</b><small>${devLevel(dev, dev.focus)}/${dev.rules.maxLevel}단계 · 다음 단계 ${num(Number(dev.invested[dev.focus]) || 0)} / ${num(focusInfo.cost(devLevel(dev, dev.focus) + 1))} CREDIT</small></div><button type="button" class="fac-btn small" data-dev-goto="${esc(dev.focus)}">바로가기</button></div>` : `<p class="union-hint">${canManage ? '항목을 고른 뒤 연구 목표로 지정하면 연합원에게 표시됩니다.' : '연합장과 부연합장이 연구 목표를 정하면 여기에 표시됩니다.'}</p>`;
+    const focusBody = focusInfo ? `<div class="dev-focus"><div><b>${esc(focusInfo.label)}</b><small>${devLevel(dev, dev.focus)}/${dev.rules.maxLevel}단계 · ${focusWork ? '다음 단계 연구 중' : `다음 단계 ${num(Number(dev.invested[dev.focus]) || 0)} / ${num(focusInfo.cost(devLevel(dev, dev.focus) + 1))} CREDIT`}</small></div><button type="button" class="fac-btn small" data-dev-goto="${esc(dev.focus)}">바로가기</button></div>` : `<p class="union-hint">${canManage ? '항목을 고른 뒤 연구 목표로 지정하면 연합원에게 표시됩니다.' : '연합장과 부연합장이 연구 목표를 정하면 여기에 표시됩니다.'}</p>`;
     return `${heroHtml('rnd', '연합 R&D센터')}${todo}${panel(`연합 개발 ${ko('CREDIT을 모아 연합 함선 강화')}`, `<div class="fac-claim"><div><span>내 CREDIT</span><b>${num(dev.credit)}</b></div><div><span>오늘 기여</span><b>${num(dev.today)}<small> / ${num(dev.dailyCap)}</small></b></div><div><span>최대 단계</span><b>${union.level}<small>단계</small></b></div></div><p class="union-hint">기여한 CREDIT으로 연합원 모두의 함선이 강해집니다(아레나 제외). 최대 단계는 연합 레벨과 같습니다.</p>`)}${panel(`연구 목표 ${ko('연합이 함께 올리는 항목')}`, focusBody)}<nav class="union-tabs fac-tabs" role="tablist">${typeTabs}</nav>${panel(`강화 항목 고르기 ${ko(scope === 'class' ? '함종 전체' : '함선별')}`, `<nav class="union-tabs dev-scope-tabs" role="tablist">${scopeTabs}</nav>${body}`)}`;
   }
 
   const FACILITY_SCREENS = {
-    tech: () => `${heroHtml('tech', '기술협력소', previewTag)}
-${panel('오늘의 지원 <small>SUPPORT</small>', `<div class="fac-claim"><div><span>남은 지원 횟수</span><b>7 <small>/ 10</small></b></div><div><span>지원 1회당 단축</span><b>−3% <small>남은 시간</small></b></div></div>${bar(30, '지원 보상 진행도 3/10')}`)}
-${panel('지원 요청 <small>REQUESTS</small>', ['Sora|함포 출력 강화 Lv.3|02:41:10|62|5/8', 'Kade|보호막 증폭 Lv.2|05:12:44|25|2/8', 'Mira|추진기 개량 Lv.4|00:48:03|88|7/8'].map(row => { const [who, what, left, pct, help] = row.split('|'); return `<div class="fac-card"><div class="fac-card-head"><b>${what}</b><span>${who}</span></div>${bar(pct)}<div class="fac-card-foot"><span>남은 시간 <b class="mono">${left}</b></span><span>지원 ${help}</span>${soonBtn('지원')}</div></div>`; }).join(''))}
-${panel('나의 연구 <small>MY RESEARCH</small>', `<div class="fac-empty"><p>진행 중인 연구가 없습니다.<br>연구를 시작하면 연합원에게 지원을 요청할 수 있습니다.</p>${soonBtn('지원 요청 보내기')}</div>`)}`,
-
     command: () => window.UnionCommand?.screen(heroHtml('command', '연합사령부')) ?? heroHtml('command', '연합사령부'),
     archive: () => `${heroHtml('archive', '기록관', previewTag)}
 ${panel('시뮬레이션 작전 <small>SIMULATIONS</small>', [['미드웨이 해전', 3, '항모 기동부대 격파', 'A'], ['트라팔가르 해전', 2, '전열 돌파 작전', 'B'], ['명량 해전', 4, '13척으로 버텨라', '—'], ['레이테만 해전', 5, '최대 규모 함대전', '—']].map(([name, lv, desc, best]) => `<div class="fac-op"><div class="fac-op-main"><b>${name}</b><span>${desc}</span>${stars(lv)}</div><div class="fac-op-side"><span>최고 기록</span><b class="grade grade-${best === '—' ? 'none' : best}">${best}</b>${soonBtn('출격')}</div></div>`).join(''))}
@@ -655,6 +676,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
   };
   function facilityHtml(f, union, me) {
     if (f.id === 'rnd') return `<div class="fac fac-rnd">${rndScreen(union, me)}</div>`;
+    if (f.id === 'tech') return `<div class="fac fac-tech">${window.UnionHelp?.screen({ heroHtml, panel, union }) || heroHtml('tech', f.name)}</div>`;
     const screen = FACILITY_SCREENS[f.id];
     return `<div class="fac fac-${f.id}">${screen ? screen() : `${heroHtml(f.id, f.name, previewTag)}${panel(f.name, `<p>${esc(f.desc)}</p>`)}`}</div>`;
   }
@@ -735,9 +757,12 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
       else if (ui.view === 'thorium' && window.UnionMine) host.innerHTML = `<div class="fac fac-thorium">${await window.UnionMine.html({ heroHtml, panel })}</div>`;
       else host.innerHTML = facilityHtml(facility(ui.view) || FACILITIES[1], union, me);
       if (ui.creditHelp) host.insertAdjacentHTML('afterbegin', `<section class="fac-panel union-credit-help"><h3><i></i>CREDIT이란? <button type="button" class="union-credit-close" data-credit-help aria-label="닫기">✕</button></h3><p class="union-hint">연합 활동으로 쌓는 기여 점수입니다.</p><ul class="union-credit-list"><li><span>얻는 곳</span><b>출석 +5 · 아레나 +5 · 현상수배 +10~20 · 함대파견 +10~40 · 광산 출격 +10</b></li><li><span>쓰는 곳</span><b>연합 R&D센터에 기여 → 연합원 모두의 함선 강화 (하루 100까지)</b></li><li><span>토륨 분배</span><b>이번 주에 모은 CREDIT이 많을수록 광산 토륨을 많이 받습니다</b></li></ul></section>`);
-      host.insertAdjacentHTML('afterbegin', creditChip(union));
+      // 광장에서는 명패 아래에 CREDIT 상자가 있으므로 떠 있는 표시는 나머지 화면에만 둔다.
+      if (!union || ui.view !== 'hub') host.insertAdjacentHTML('afterbegin', creditChip(union));
+      else if (ui.cheerOpen && union.dev?.cheer) host.insertAdjacentHTML('beforeend', cheerHtml(union.dev.cheer));
       bind(host, union, me);
       if (ui.view === 'thorium') window.UnionMine?.bind(host, render);
+      if (ui.view === 'tech') window.UnionHelp?.bind(host, notify, render);
       showGuide(ui.view, union);
       if (ui.view === 'hub') window.UnionMine?.prefetch?.();
       const devTree = host.querySelector('.union-dev-tree');
@@ -755,6 +780,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     // 건물 외곽선을 누르면 외곽선이 잠깐 켜진 뒤 해당 시설 화면으로 간다
     on('[data-nz]', e => {
       const id = e.currentTarget.dataset.nz;
+      if (id === 'tech') window.UnionHelp?.sync();
       host.querySelector(`.nz[data-fac="${id}"]`)?.classList.add('on');
       setTimeout(() => { ui.view = id; ui.tab = 'hall'; ui.menuFor = ''; render(); }, 160);
     });
@@ -767,7 +793,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     on('[data-dev-give]', e => {
       keepDevTree();
       const { devGive, amount } = e.currentTarget.dataset;
-      run(() => window.Online.giveDevCredit(devGive, Number(amount)), result => result.leveled ? `개발 완료: ${result.level}단계에 도달했습니다.` : `CREDIT ${num(result.given)}을 기여했습니다.`);
+      run(() => window.Online.giveDevCredit(devGive, Number(amount)), result => { if (result.started) window.UnionHelp?.sync(); return result.started ? 'CREDIT을 모두 모아 연구를 시작했습니다. 기술협력소에서 시간을 줄일 수 있습니다.' : `CREDIT ${num(result.given)}을 기여했습니다.`; });
     });
     on('[data-dev-focus]', e => { keepDevTree(); run(() => window.Online.setDevFocus(e.currentTarget.dataset.devFocus || null), '연구 목표를 바꿨습니다.'); });
     on('[data-dev-goto]', e => {
@@ -777,7 +803,19 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
       render();
     });
     on('[data-credit-help]', () => { ui.creditHelp = !ui.creditHelp; render(); });
-    on('[data-view]', e => { ui.view = e.currentTarget.dataset.view; ui.tab = 'hall'; ui.menuFor = ''; render(); });
+    on('[data-cheer-open]', () => { ui.cheerOpen = true; render(true); });
+    on('[data-cheer-close]', e => { if (e.target !== e.currentTarget) return; ui.cheerOpen = false; render(true); });
+    on('[data-cheer]', e => {
+      const kind = e.currentTarget.dataset.cheer, rule = union.dev.cheer.rules[kind];
+      e.currentTarget.disabled = true;
+      run(async () => {
+        const have = resourceBalance(kind);
+        if (have < rule.cost) fail(shortText(kind, rule.cost, have));
+        await window.Online.cheer(kind);   // 서버가 받아들인 뒤에만 낸다(이미 했거나 최대이면 쓰지 않는다)
+        spendResource(kind, rule.cost);
+      }, '연합을 격려했습니다.');
+    });
+    on('[data-view]', e => { if (e.currentTarget.dataset.view === 'tech') window.UnionHelp?.sync(); ui.view = e.currentTarget.dataset.view; ui.tab = 'hall'; ui.menuFor = ''; render(); });
     on('[data-tab]', e => { ui.tab = e.currentTarget.dataset.tab; ui.menuFor = ''; render(); });
     on('[data-mode]', e => { ui.mode = e.currentTarget.dataset.mode; render(); });
     on('[data-query]', e => { ui.query = e.currentTarget.value; render().then(() => { const input = root()?.querySelector('[data-query]'); input?.focus(); input?.setSelectionRange(ui.query.length, ui.query.length); }); }, 'change');
@@ -813,7 +851,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     if (name) ui.draft.name = name.value; if (mode) ui.draft.joinMode = mode.value; if (notice) ui.draft.notice = notice.value;
   }
 
-  window.addEventListener('game-screen-changed', e => { if (e.detail?.screen === 'earth-union') { ui.view = 'hub'; ui.tab = 'hall'; ui.menuFor = ''; render(); } });
+  window.addEventListener('game-screen-changed', e => { if (e.detail?.screen === 'earth-union') { ui.cheerOpen = false; ui.view = 'hub'; ui.tab = 'hall'; ui.menuFor = ''; render(); } });
   // 연합 활동 보상 배율: 체험 연합은 50%, 정식 연합은 100%. 화성 10관문 뒤 에바-9 안내가 끝나면 체험 연합을 연다.
   window.unionRewardRate = () => { try { return Local.__rewardRate(); } catch { return 1; } };
   window.renderUnionScreen = () => render();
@@ -834,7 +872,8 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     hall: ['회의장입니다. 연합원 목록과 가입 신청, 연합 기록을 이곳에서 확인할 수 있습니다.', '연합장과 부연합장은 이곳에서 연합원 등급과 가입 신청을 관리합니다.'],
     thorium: ['토륨광산은 연합이 함께 점령하는 시설입니다. 점령한 광산의 토륨은 매주 수요일 0시에 이번 주 CREDIT 비율대로 연합원에게 지급됩니다.', '수요일부터 토요일까지는 해적을 토벌해 빈 광산을 차지하거나, 다른 연합이 점령한 광산에 도전 신청을 합니다.', '일요일부터 화요일까지는 쟁탈전입니다. 방어 함대를 등록해 두시면 도전과 수비에 함께 참여하게 됩니다.', '출격 횟수는 매일 0시에 다시 채워집니다. 맨 위의 \'지금 할 일\'을 따라가시면 됩니다.'],
     command: ['연합사령부입니다. 이곳에서 연방함대의 의뢰를 받아 임무를 수행합니다.', '함대파견은 함선 3척을 8시간 동안 보내는 임무입니다. 지역마다 요구 조건과 보상이 다르며, 한 번에 한 지역만 보낼 수 있습니다.', '파견한 함선은 돌아올 때까지 전투와 아레나에 쓸 수 없습니다.', '현상수배에서는 요일마다 나타나는 우주해적을 단계별로 토벌합니다. 해적마다 하루 5회는 무료로 도전할 수 있습니다.'],
-    rnd: ['연합 R&D센터입니다. CREDIT을 기여해 연합원 모두의 함선을 강화합니다. 아레나 전투에는 적용되지 않습니다.', '함종 전체 강화는 고른 함종의 모든 함선에, 함선별 강화는 고른 함선 하나에만 적용됩니다. 최대 단계는 연합 레벨과 같습니다.', '한 사람이 하루에 기여할 수 있는 CREDIT은 100입니다. 연합장이 정한 연구 목표에 함께 기여하면 더 빨리 강해집니다.']
+    tech: ['기술협력소입니다. 연합원이 무기 연구나 함대파견을 시작하면 이곳에 자동으로 표시됩니다.', '\'협력\'을 누르면 그 연합원의 남은 시간이 줄어듭니다. 비용은 없으며, 요청마다 한 번씩 할 수 있습니다.', '함장님이 시작한 연구와 파견도 자동으로 등록되어 연합원의 협력을 받습니다.'],
+    rnd: ['연합 R&D센터입니다. CREDIT을 기여해 연합원 모두의 함선을 강화합니다. 아레나 전투에는 적용되지 않습니다.', '함종 전체 강화는 고른 함종의 모든 함선에, 함선별 강화는 고른 함선 하나에만 적용됩니다. 최대 단계는 연합 레벨과 같습니다.', 'CREDIT이 다 모이면 연구가 시작됩니다. 기술협력소에서 협력하면 연구가 더 빨리 끝납니다.', '한 사람이 하루에 기여할 수 있는 CREDIT은 100입니다. 연합장이 정한 연구 목표에 함께 기여하면 더 빨리 강해집니다.']
   };
   const guideSeen = () => { try { return JSON.parse(localStorage.getItem(GUIDE_KEY) || '{}') || {}; } catch { return {}; } };
   let guideBox = null;

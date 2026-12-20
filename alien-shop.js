@@ -317,21 +317,25 @@
     }
     return MEMBERSHIP_OUTCOMES[0];
   };
+  const MEMBERSHIP_REFRESH_COST = 100;
+  // 판매대 4칸을 확률표대로 새로 뽑는다(매일 0시, 또는 토륨으로 새로고침할 때).
+  function rollMembershipSlots() {
+    const pool = typeof window.getLClassShips === 'function' ? window.getLClassShips() : [];
+    return Array.from({ length: 4 }, (_, index) => {
+      const outcome = pickMembershipOutcome();
+      if (outcome.kind === 'ship') {
+        const ship = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
+        return { id: index, kind: 'ship', shipName: ship?.name || '', shipImage: ship?.image || 'dreadnought-angela-codex.png', bought: false };
+      }
+      return { id: index, kind: outcome.kind, amount: outcome.amount, bought: false };
+    });
+  }
   function membershipState() {
     const key = todayKey();
     let state = null;
     try { state = JSON.parse(localStorage.getItem(MEMBERSHIP_KEY) || 'null'); } catch {}
     if (!state || state.date !== key || !Array.isArray(state.slots)) {
-      const pool = typeof window.getLClassShips === 'function' ? window.getLClassShips() : [];
-      const slots = Array.from({ length: 4 }, (_, index) => {
-        const outcome = pickMembershipOutcome();
-        if (outcome.kind === 'ship') {
-          const ship = pool.length ? pool[Math.floor(Math.random() * pool.length)] : null;
-          return { id: index, kind: 'ship', shipName: ship?.name || '', shipImage: ship?.image || 'dreadnought-angela-codex.png', bought: false };
-        }
-        return { id: index, kind: outcome.kind, amount: outcome.amount, bought: false };
-      });
-      state = { date: key, slots };
+      state = { date: key, slots: rollMembershipSlots() };
       try { localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(state)); } catch {}
     }
     return state;
@@ -339,7 +343,7 @@
   function membershipDescriptor(slot) {
     if (slot.kind === 'ship') return { title: 'L급 함선', sub: slot.shipName, image: slot.shipImage, price: 75, currency: 'lionToken', unit: '사자증표' };
     if (slot.kind === 'drone') return { title: `정밀탐색드론 ×${slot.amount}`, image: 'icons/precision-scout-drone.webp', price: slot.amount * 2, currency: 'lionToken', unit: '사자증표' };
-    if (slot.kind === 'research') return { title: `고급연구인력 ×${slot.amount}`, image: 'icons/research-personnel-20261002.png', price: slot.amount, currency: 'lionToken', unit: '사자증표' };
+    if (slot.kind === 'research') return { title: `고급연구인력 ×${slot.amount}`, sub: '10회 연구 자동 참여 · 연구일지 +50%', image: 'icons/elite-research-personnel.webp', price: slot.amount, currency: 'lionToken', unit: '사자증표' };
     return { title: `토륨 ${format(slot.amount)}`, image: 'thorium-crystal-icon.png', price: slot.amount === 1000 ? 8 : 15, currency: 'lionToken', unit: '사자증표' };
   }
   function membershipSlotMarkup(slot) {
@@ -355,7 +359,32 @@
   };
   const lionCoinsMarkup = () => '<img src="icons/lion-token.png" alt="사자증표"/><img src="icons/lion-token.png" alt="사자증표"/>';
   function membershipStageMarkup() {
-    return `<section class="membership-stage"><div class="membership-stage-head">MEMBERSHIP SERVICE · PREMIUM</div><div class="membership-stage-grid">${membershipState().slots.map(membershipSlotMarkup).join('')}</div></section>`;
+    return `<section class="membership-stage"><div class="membership-stage-head">MEMBERSHIP SERVICE · PREMIUM</div>${membershipRefreshMarkup()}<div class="membership-stage-grid">${membershipState().slots.map(membershipSlotMarkup).join('')}</div></section>`;
+  }
+  // 멤버십 새로고침: 누를 때마다 토륨 100, 횟수 제한 없음. 4칸이 모두 새 상품으로 바뀐다.
+  function membershipRefreshMarkup() {
+    const short = (Number(balances().thorium) || 0) < MEMBERSHIP_REFRESH_COST;
+    return `<div class="membership-refresh-row"><small>상품은 매일 0시에 바뀝니다</small><button type="button" class="alien-shop-refresh${short ? ' is-short' : ''}" data-membership-refresh aria-label="멤버십 상품 새로고침, 토륨 ${MEMBERSHIP_REFRESH_COST}개 사용"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>새로고침</span><img src="thorium-crystal-icon.png" alt="토륨"/><b>${MEMBERSHIP_REFRESH_COST}</b></button></div>`;
+  }
+  function refreshMembership() {
+    if (!isMembershipUnlocked()) return;
+    const current = balances();
+    if ((Number(current.thorium) || 0) < MEMBERSHIP_REFRESH_COST) { showToast('토륨이 부족합니다.'); return; }
+    const before = localStorage.getItem(MEMBERSHIP_KEY);
+    current.thorium -= MEMBERSHIP_REFRESH_COST;
+    try {
+      localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify({ date: todayKey(), slots: rollMembershipSlots() }));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+    } catch {
+      current.thorium += MEMBERSHIP_REFRESH_COST;
+      try { if (before) localStorage.setItem(MEMBERSHIP_KEY, before); } catch {}
+      showToast('새로고침을 저장하지 못했습니다.');
+      return;
+    }
+    window.updateGameResourceHud?.();
+    window.dispatchEvent(new Event('game-resources-updated'));
+    render();
+    showToast(`토륨 ${MEMBERSHIP_REFRESH_COST}개로 새로고침했습니다.`);
   }
   function membershipLockedMarkup() {
     return `<section class="membership-locked"><div class="membership-locked-preview" aria-hidden="true">${membershipState().slots.map(membershipSlotMarkup).join('')}</div><div class="membership-lock-overlay"><button type="button" class="membership-unlock-button" data-membership-unlock><span class="membership-unlock-coins">${lionCoinsMarkup()}</span><b>로 잠금해제</b></button></div></section>`;
@@ -419,7 +448,7 @@
     if (slot.kind === 'ship' && !window.grantMembershipShip?.(slot.shipName)) { showToast('함선을 지급하지 못했습니다.'); return; }
     current[d.currency] -= d.price;
     if (slot.kind === 'drone') window.grantExplorationLoot?.('precisionScout', slot.amount);
-    else if (slot.kind === 'research') window.grantExplorationLoot?.('researchStaff', slot.amount);
+    else if (slot.kind === 'research') window.grantExplorationLoot?.('eliteStaff', slot.amount);
     else if (slot.kind === 'thorium') current.thorium = (Number(current.thorium) || 0) + slot.amount;
     slot.bought = true;
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(current)); localStorage.setItem(MEMBERSHIP_KEY, JSON.stringify(state)); } catch {}
@@ -427,6 +456,7 @@
     window.dispatchEvent(new Event('game-resources-updated'));
     render();
     showToast(`${d.title} 구매 완료`);
+    if (slot.kind === 'research') window.introduceEliteStaff?.();
   }
 
   function claimDailyGift() {
@@ -527,6 +557,8 @@
     overlay.querySelector('[data-membership-unlock]') && (overlay.querySelector('[data-membership-unlock]').onclick = openMembershipUnlockConfirm);
     const toggle = overlay.querySelector('[data-membership-toggle]');
     if (toggle) { toggle.setAttribute('aria-expanded', String(membershipOpen)); toggle.onclick = () => { membershipOpen = !membershipOpen; render(); }; }
+    const membershipRefresh = overlay.querySelector('[data-membership-refresh]');
+    if (membershipRefresh) membershipRefresh.onclick = refreshMembership;
     overlay.querySelectorAll('[data-membership-buy]').forEach(button => { button.onclick = () => buyMembership(Number(button.dataset.membershipBuy)); });
     overlay.querySelector('.alien-shop-section-title').textContent = membershipOpen ? 'Membership Service' : (TABS.find(tab => tab.id === activeTab)?.label || '오늘 특가!');
     const sectionCount = overlay.querySelector('.alien-shop-section-count');

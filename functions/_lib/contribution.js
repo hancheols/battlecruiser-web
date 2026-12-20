@@ -2,6 +2,7 @@
 // 쌓인 점수는 세 곳에 들어간다: 이번 주·연합 누적 CREDIT(union_members), 연합 경험치(unions.exp), 내가 쓸 수 있는 CREDIT(union_progress).
 import { isWednesday, day } from './arena-rules.js';
 import { SHIPS } from './ships.js';
+import { soft, openHelp, dropHelp, leftMs, devWorkMs, cheerState, HELP_RULES } from './cooperation.js';
 
 // 활동별 점수와 하루 상한(횟수). 함대파견은 지역이 어려울수록 많다.
 export const ACTIVITIES = {
@@ -105,7 +106,24 @@ const DEV_RULES = {
   maxLevel: DEV_MAX_LEVEL, classStep: DEV_CLASS_STEP, shipStep: DEV_SHIP_STEP, gate: DEV_TIER_GATE, stats: DEV_STATS_BY_TYPE,
   ships: Object.fromEntries(Object.keys(DEV_STATS_BY_TYPE).map(type => [type, Object.fromEntries(DEV_TIERS.map(tier => [tier, tierNames(type, tier)]))]))
 };
+// 연합 연구: CREDIT 을 다 모으면 연구가 시작되고(union_help 의 dev:<항목>), 시간이 지나면 단계가 오른다. 시간이 다 된 연구를 여기서 마무리한다.
+const devWorks = (env, unionId) => soft(async () => (await env.DB.prepare('SELECT * FROM union_help WHERE owner = ?1').bind(unionId).all()).results || [], []);
+export async function settleDev(env, unionId, now = Date.now()) {
+  for (const work of await devWorks(env, unionId)) {
+    if (leftMs(work, now) > 0) continue;
+    const node = work.slot.slice(4), parsed = parseDevNode(node);
+    const row = await env.DB.prepare('SELECT level FROM union_dev WHERE union_id = ?1 AND node = ?2').bind(unionId, node).first();
+    // 여럿이 동시에 열어도 한 번만 오르게, 읽은 단계 그대로이고 연구 줄이 남아 있을 때만 올린다.
+    if (parsed && row) await env.DB.batch([
+      env.DB.prepare('UPDATE union_dev SET level = level + 1, invested = MAX(0, invested - ?1) WHERE union_id = ?2 AND node = ?3 AND level = ?5 AND EXISTS (SELECT 1 FROM union_help WHERE id = ?4)').bind(devCost(parsed, row.level + 1), unionId, node, work.id, row.level),
+      env.DB.prepare('DELETE FROM union_help_given WHERE help_id = ?1').bind(work.id),
+      env.DB.prepare('DELETE FROM union_help WHERE id = ?1').bind(work.id)
+    ]);
+    else await dropHelp(env, work.id);
+  }
+}
 export async function unionDevLevels(env, unionId) {
+  await settleDev(env, unionId);
   const rows = (await env.DB.prepare('SELECT node, level FROM union_dev WHERE union_id = ?1').bind(unionId).all()).results || [];
   return Object.fromEntries(rows.map(row => [row.node, row.level]));
 }
@@ -113,6 +131,8 @@ const devGivenToday = async (env, userId, today) => Number((await env.DB.prepare
 
 // 내 CREDIT 과 오늘 기여한 양, 소속 연합의 개발 현황. CREDIT 은 개인 것이라 연합을 옮겨도 남고, 개발 단계는 연합에 남는다.
 export async function devState(env, userId, unionId = null, now = Date.now()) {
+  if (unionId) await settleDev(env, unionId, now);
+  const works = unionId ? await devWorks(env, unionId) : [];
   const progress = await env.DB.prepare('SELECT earned, spent FROM union_progress WHERE user_id = ?1').bind(userId).first();
   const rows = unionId ? (await env.DB.prepare('SELECT node, level, invested FROM union_dev WHERE union_id = ?1').bind(unionId).all()).results || [] : [];
   const focus = unionId ? await env.DB.prepare('SELECT node FROM union_dev_focus WHERE union_id = ?1').bind(unionId).first() : null;
@@ -122,11 +142,13 @@ export async function devState(env, userId, unionId = null, now = Date.now()) {
     levels: Object.fromEntries(rows.map(row => [row.node, row.level])),
     invested: Object.fromEntries(rows.filter(row => row.invested > 0).map(row => [row.node, row.invested])),
     focus: focus?.node || null,
+    working: Object.fromEntries(works.map(work => [work.slot.slice(4), { left: leftMs(work, now), helps: work.helps, max: HELP_RULES.dev.max }])),
+    cheer: await cheerState(env, userId, unionId, now),
     rules: DEV_RULES
   };
 }
 
-// CREDIT 기여. 내 잔액, 오늘 남은 상한, 이번 단계에 남은 양 중 가장 작은 만큼만 쓴다. 총량을 채우면 한 단계 오른다.
+// CREDIT 기여. 내 잔액, 오늘 남은 상한, 이번 단계에 남은 양 중 가장 작은 만큼만 쓴다. 총량을 채우면 연구가 시작된다.
 export async function giveDevCredit(env, userId, union, node, amount, now = Date.now()) {
   const parsed = parseDevNode(node);
   if (!parsed) return { error: 'bad-node', message: '개발 항목이 올바르지 않습니다.' };
@@ -137,6 +159,9 @@ export async function giveDevCredit(env, userId, union, node, amount, now = Date
   if (parsed.scope === 'ship' && !devTierOpen(levels, parsed.type, parsed.tier)) return { error: 'tier-locked', message: `${parsed.tier} 등급은 아직 열리지 않았습니다.` };
   const today = day(now), cost = devCost(parsed, next);
   const row = await env.DB.prepare('SELECT invested FROM union_dev WHERE union_id = ?1 AND node = ?2').bind(union.id, node).first();
+  const startWork = async () => Boolean((await openHelp(env, { owner: union.id, slot: `dev:${node}`, key: String(now), label: `${parsed.label} ${next}단계`, startedAt: now, base: devWorkMs(next) }))?.meta?.changes);
+  if ((await devWorks(env, union.id)).some(work => work.slot === `dev:${node}`)) return { error: 'researching', message: '연구가 진행 중입니다. 기술협력소에서 시간을 줄일 수 있습니다.' };
+  if (row && row.invested >= cost) return { given: 0, started: await startWork(), level };   // 모두 모였는데 시작 기록이 없으면 바로 시작한다
   const progress = await env.DB.prepare('SELECT earned, spent FROM union_progress WHERE user_id = ?1').bind(userId).first();
   const credit = Number(progress?.earned || 0) - Number(progress?.spent || 0), dailyLeft = DEV_DAILY_CAP - await devGivenToday(env, userId, today);
   if (dailyLeft <= 0) return { error: 'daily-cap', message: `오늘 기여 상한(${DEV_DAILY_CAP} CREDIT)을 모두 썼습니다.` };
@@ -156,12 +181,9 @@ export async function giveDevCredit(env, userId, union, node, amount, now = Date
   }
   const saved = await env.DB.prepare('INSERT INTO union_dev (union_id, node, level, invested) VALUES (?1, ?2, 0, ?3) ON CONFLICT(union_id, node) DO UPDATE SET invested = invested + ?3 RETURNING level, invested').bind(union.id, node, given).first();
   // 여럿이 동시에 채우면 넘친 양은 다음 단계로 넘어간다.
-  const raised = saved.invested >= cost && saved.level === level
-    ? await env.DB.prepare('UPDATE union_dev SET level = level + 1, invested = invested - ?1 WHERE union_id = ?2 AND node = ?3 AND level = ?4 AND invested >= ?1').bind(cost, union.id, node, level).run()
-    : null;
-  const leveled = Boolean(raised?.meta?.changes);
-  await env.DB.prepare('INSERT INTO union_log (union_id, user_id, text, points, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(union.id, userId, leveled ? `${parsed.label} ${next}단계 개발 완료` : `${parsed.label} 개발 기여`, given, now).run();
-  return { given, leveled, level: leveled ? next : level };
+  const started = saved.invested >= cost && saved.level === level ? await startWork() : false;
+  await env.DB.prepare('INSERT INTO union_log (union_id, user_id, text, points, created_at) VALUES (?1, ?2, ?3, ?4, ?5)').bind(union.id, userId, started ? `${parsed.label} ${next}단계 연구 시작` : `${parsed.label} 개발 기여`, given, now).run();
+  return { given, started, level };
 }
 
 // 연합장·부연합장이 정하는 연구 목표. 연합원에게 보이는 표시이고, 다른 항목에 기여하는 것을 막지는 않는다.

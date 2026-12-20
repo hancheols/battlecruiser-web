@@ -120,8 +120,12 @@
     write(state);
     window.refreshFleetAfterReservation?.();
     window.dispatchEvent(new Event('game-resources-updated'));
+    window.dispatchEvent(new Event('union-help-changed'));
     return { ok: true, message: `${region.name}에 함대를 파견했습니다.` };
   }
+
+  // 연합원의 협력(기술협력소)으로 줄어든 전체 시간
+  const totalOf = mission => window.UnionHelp?.shorten('dispatch', DURATION, mission?.helps) ?? DURATION;
 
   // 귀환: 경과 시간에 비례해 최대 보상의 50%를 나눠 지급한다. 보너스는 없다.
   function recall() {
@@ -129,13 +133,13 @@
     const mission = state.active;
     if (!isOngoing(mission)) return { ok: false, message: '회수할 함대가 없습니다.' };
     const region = regionById(mission.regionId);
-    const elapsed = Math.min(DURATION, now() - mission.startedAt);
-    const ratio = elapsed / DURATION;
+    const total = totalOf(mission), ratio = Math.min(total, now() - mission.startedAt) / total;
     mission.status = 'pending';
     mission.endsAt = now();
-    mission.payout = { thorium: Math.floor(region.thorium * 0.5 * ratio), gold: Math.floor(region.gold * 0.5 * ratio), frame: null, recalled: true };
+    mission.payout = { thorium: Math.floor(region.thorium * 0.5 * ratio), gold: Math.floor(region.gold * 0.5 * ratio), frame: null, recalled: true, ratio };
     write(state);
     window.refreshFleetAfterReservation?.();
+    window.dispatchEvent(new Event('union-help-changed'));
     return { ok: true, message: '함대를 회수했습니다. 보상을 받아 주세요.' };
   }
 
@@ -152,7 +156,7 @@
     const { thorium, gold, frame, recalled } = mission.payout;
     grantResources({ thorium, gold });
     // 중간 회수는 진행 비율만큼만 기여도가 쌓인다.
-    window.Online?.contribute?.('dispatch', { region: mission.regionId, ratio: recalled ? Math.min(1, (mission.endsAt - mission.startedAt) / DURATION) : 1 });
+    window.Online?.contribute?.('dispatch', { region: mission.regionId, ratio: recalled ? mission.payout.ratio ?? Math.min(1, (mission.endsAt - mission.startedAt) / DURATION) : 1 });
     if (frame) window.grantExplorationLoot?.(frame, 1);
     state.active = null;
     write(state);
@@ -356,7 +360,7 @@
       const right = mine && !pending ? `<span class="cmd-timer" data-cmd-remaining data-ends="${state.active.endsAt}">${fmt(state.active.endsAt - now())}</span>` : (state.active && !mine ? '<span class="cmd-tag">잠김</span>' : '');
       return `<button type="button" class="cmd-cell cmd-region${mine ? ' live' : ''}" data-cmd="region" data-region="${region.id}"><div><div class="cmd-row-title"><b>${esc(region.name)}</b>${badge}</div>${pips(index + 1, REGIONS.length)}<span class="cmd-row-info">${esc(reqText(region))}</span><span class="cmd-row-reward">보상 ${esc(fixedRewardText(region))} · 골조 ${Math.round(region.frameChance * 100)}%</span></div>${right}</button>`;
     }).join('');
-    return `<div class="cmd-back-row"><button type="button" class="fac-back cmd-back" data-cmd="menu">‹ 임무 메뉴</button></div>${panel('함대파견', `<p class="cmd-intro">함선 3척을 8시간 동안 보내 잔당을 소탕합니다. 한 번에 한 지역만 보낼 수 있습니다.</p><div class="cmd-menu">${rows}</div>`)}`;
+    return `<div class="cmd-back-row"><button type="button" class="fac-back cmd-back" data-cmd="menu">‹ 임무 메뉴</button></div>${panel('함대파견', `<p class="cmd-intro">함선 3척을 8시간 동안 보내 잔당을 소탕합니다. 한 번에 한 지역만 보낼 수 있습니다. 연합원이 기술협력소에서 협력하면 더 빨리 돌아옵니다.</p><div class="cmd-menu">${rows}</div>`)}`;
   }
 
   function pirateBlock(pirate) {
@@ -417,10 +421,9 @@
         const pay = mission.payout;
         return back + info + panel('귀환 보고', `<ul class="cmd-facts"><li><span>토륨</span><b>${pay.thorium}</b></li><li><span>골드</span><b>${pay.gold.toLocaleString('ko-KR')}</b></li><li><span>함선골조</span><b>${pay.frame ? '1개' : '없음'}</b></li></ul><button type="button" class="fac-btn cmd-action" data-cmd="claim">보상 받기</button><button type="button" class="fac-btn cmd-action" data-cmd="claim-repeat">보상 및 재파견</button>`);
       }
-      const elapsed = Math.min(DURATION, now() - mission.startedAt);
-      const ratio = elapsed / DURATION;
+      const total = totalOf(mission), ratio = Math.min(total, now() - mission.startedAt) / total, helps = Math.min(10, Number(mission.helps) || 0);
       const preview = `토륨 ${Math.floor(region.thorium * 0.5 * ratio)} · 골드 ${Math.floor(region.gold * 0.5 * ratio).toLocaleString('ko-KR')} (보너스 없음)`;
-      return back + info + panel('파견 중인 함대', `${battleScene(region, mission)}<p class="cmd-preview">회수 시 지급 예상: ${preview}</p><button type="button" class="fac-btn cmd-action danger" data-cmd="recall">함대 회수</button>`);
+      return back + info + panel('파견 중인 함대', `${battleScene(region, mission)}<p class="cmd-preview">연합원 협력 ${helps}/10${helps ? ` · ${helps * 2}% 단축` : ' · 1명당 2% 단축'}</p><p class="cmd-preview">회수 시 지급 예상: ${preview}</p><button type="button" class="fac-btn cmd-action danger" data-cmd="recall">함대 회수</button>`);
     }
     if (state.active) {
       const other = regionById(state.active.regionId);
@@ -719,5 +722,19 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
 
-  window.UnionCommand = { screen, regions: REGIONS, read, dispatch, recall, claim, pirates: PIRATES, bountyStart, bountyFinish, bountyReturn, bountySweep, claimable };
+  // 기술협력소(union-help.js)가 쓰는 창구: 진행 중인 파견을 알리고, 받은 협력 수만큼 귀환 시각을 당긴다.
+  function helpJob() {
+    const mission = read().active;
+    return isOngoing(mission) ? { key: String(mission.startedAt), region: mission.regionId, elapsed: Math.max(0, now() - mission.startedAt) } : null;
+  }
+  function applyHelps(key, helps) {
+    const state = read(), mission = state.active;
+    if (!isOngoing(mission) || String(mission.startedAt) !== String(key) || !(helps > (Number(mission.helps) || 0))) return;
+    mission.helps = helps;
+    mission.endsAt = mission.startedAt + totalOf(mission);
+    write(state);
+    settle(state);
+  }
+
+  window.UnionCommand = { helpJob, applyHelps, screen, regions: REGIONS, read, dispatch, recall, claim, pirates: PIRATES, bountyStart, bountyFinish, bountyReturn, bountySweep, claimable };
 })();

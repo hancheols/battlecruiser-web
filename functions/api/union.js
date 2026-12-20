@@ -6,6 +6,7 @@ import { json, authenticate, allow, tooMany, randomToken } from '../_lib/util.js
 import { ensurePlayer, touchPlayer, notReady, fail, isMissingTable, hasBannedWord, isReservedName, nameKey } from '../_lib/players.js';
 import { award, devState, giveDevCredit, setDevFocus, weekOf, levelProgress, BASE_CAPACITY, DISPATCH_POINTS } from '../_lib/contribution.js';
 import { day } from '../_lib/arena-rules.js';
+import { giveCheer, soft } from '../_lib/cooperation.js';
 import { rollMines, deliverPayouts } from '../_lib/mines.js';
 
 const CAPACITY = BASE_CAPACITY;
@@ -46,6 +47,11 @@ async function removeUnion(env, unionId) {
   await env.DB.prepare('DELETE FROM union_treasury WHERE union_id = ?1').bind(unionId).run();
   await env.DB.prepare('DELETE FROM union_dev WHERE union_id = ?1').bind(unionId).run();
   await env.DB.prepare('DELETE FROM union_dev_focus WHERE union_id = ?1').bind(unionId).run();
+  await soft(() => env.DB.batch([
+    env.DB.prepare('DELETE FROM union_help_given WHERE help_id IN (SELECT id FROM union_help WHERE owner = ?1)').bind(unionId),
+    env.DB.prepare('DELETE FROM union_help WHERE owner = ?1').bind(unionId),
+    env.DB.prepare('DELETE FROM union_cheer WHERE union_id = ?1 AND day < ?2').bind(unionId, day(Date.now()))
+  ]), null);
   await env.DB.prepare('DELETE FROM union_members WHERE union_id = ?1').bind(unionId).run();
   await env.DB.prepare('DELETE FROM unions WHERE id = ?1').bind(unionId).run();
 }
@@ -238,6 +244,14 @@ const ACTIONS = {
     if (!member) return NOT_IN_UNION();
     if (!['leader', 'officer'].includes(member.role)) return fail('연구 목표는 연합장과 부연합장이 정합니다.', 403, 'forbidden');
     const result = await setDevFocus(env, member.union_id, body.node ?? null);
+    if (result.error) return fail(result.message, 409, result.error);
+    return json({ dev: await devState(env, user.id, member.union_id) });
+  },
+
+  // 연합 격려. 비용은 재화가 게임 저장에 있어 성공한 뒤 게임 쪽에서 낸다.
+  async cheer({ env, user, body, member }) {
+    if (!member) return NOT_IN_UNION();
+    const result = await giveCheer(env, user.id, member.union_id, body.kind);
     if (result.error) return fail(result.message, 409, result.error);
     return json({ dev: await devState(env, user.id, member.union_id) });
   },
