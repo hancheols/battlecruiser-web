@@ -623,12 +623,68 @@ body #earth-union.screen:has(.union-scene){padding:0!important}
 /* 광장: 명패 바로 아래 줄(왼쪽 CREDIT 상자, 오른쪽 격려 버튼) */
 .union-panel.union-live:has(.union-scene) .union-hub-bar{position:absolute;z-index:3;top:calc(var(--hud,96px) + var(--banner,104px) + 14px);left:10px;right:10px;display:flex;align-items:flex-start;justify-content:space-between;gap:10px;pointer-events:none}
 .union-hub-bar>*{pointer-events:auto}
-.hub-credit{display:grid;gap:1px;padding:6px 12px;border:1px solid #6be2ff99;border-radius:8px;background:#061225e0;box-shadow:0 0 12px #39b6e055;text-align:left;cursor:pointer}
-.hub-credit span{display:flex;align-items:baseline;gap:8px}
-.hub-credit b{font:400 11px var(--font-display);letter-spacing:.1em;color:#8fe7ff}
-.hub-credit strong{font:700 16px var(--font-num);color:#fff}
-.hub-credit small{font:400 11px var(--font-body);color:#b9d0e6}
-.union-hub-bar .hub-cheer{position:relative;min-width:76px;min-height:44px;border:1px solid #ffd27a;border-radius:8px;background:linear-gradient(120deg,#a86a14,#5a3409);box-shadow:0 0 12px #ffbe5a66;color:#fff6df;font-size:15px}
+/* CREDIT: 명패와 같은 각진 남색 판 + 이중 선 + 코인 아이콘 + 오늘 기여 게이지. 오른쪽 위 '?' 는 눌러서 설명을 본다는 표시 */
+.hub-credit{--cut:10px;position:relative;display:flex;align-items:center;gap:8px;min-width:136px;min-height:56px;padding:6px 14px 6px 8px;box-sizing:border-box;border:1px solid rgba(174,230,255,.85);border-radius:0;
+  clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+  background:radial-gradient(120% 140% at 0% 0%,rgba(90,170,255,.32),transparent 55%),linear-gradient(115deg,rgba(10,34,92,.95),rgba(4,12,38,.93) 60%,rgba(14,40,104,.95));
+  box-shadow:inset 0 0 16px rgba(31,162,255,.28);text-align:left;cursor:pointer;color:#fff;transition:transform .12s}
+.hub-credit::before{content:"";position:absolute;inset:3px;pointer-events:none;border:1px solid rgba(174,230,255,.26);
+  clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+.hub-credit:active{transform:scale(.97)}
+.hc-coin{flex:none;width:34px;height:34px;filter:drop-shadow(0 0 6px rgba(31,162,255,.75))}
+.hc-coin svg{display:block;width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.hc-coin .hc-hex{fill:rgba(16,60,130,.9);stroke:#aee6ff;stroke-width:2}
+.hc-coin .hc-hex-in{fill:rgba(31,162,255,.25);stroke:rgba(174,230,255,.55);stroke-width:1}
+.hc-coin .hc-c{stroke:#fff;stroke-width:3}
+.hc-coin .hc-tick{stroke:#ffd27a;stroke-width:2}
+.hc-main{display:grid;gap:3px;min-width:0}
+.hc-top{display:flex;align-items:baseline;gap:8px}
+.hub-credit .hc-top b{font:400 10px var(--font-num);letter-spacing:.2em;color:#8fd0ff;text-shadow:0 0 6px rgba(31,162,255,.8)}
+.hub-credit .hc-top strong{font:700 18px/1 var(--font-num);color:#fff;text-shadow:0 0 8px rgba(120,200,255,.7)}
+.hc-gauge{display:block;height:5px;border-radius:3px;background:rgba(10,30,80,.9);border:1px solid rgba(174,230,255,.35);overflow:hidden}
+.hc-gauge i{display:block;height:100%;min-width:3px;background:linear-gradient(90deg,#1fa2ff,#aee6ff);box-shadow:0 0 6px #1fa2ff}
+.hub-credit small{font:400 10px var(--font-body);color:#b9d0e6;white-space:nowrap}
+.hc-help{position:absolute;top:4px;right:6px;width:13px;height:13px;display:grid;place-items:center;border:1px solid rgba(174,230,255,.6);border-radius:50%;font:700 9px/1 var(--font-num);font-style:normal;color:#aee6ff;background:rgba(4,12,38,.8)}
+
+/* 격려: 금색 각진 판. 오늘 격려할 수 있으면(.is-ready) 바깥 빛이 맥박치고, 빛줄기가 지나가고, 화살표가 오르고, '!' 표시가 통통 튄다 */
+.union-hub-bar .hub-cheer{position:relative;flex:none;min-width:118px;min-height:56px;padding:0;border:0;background:none;cursor:pointer;color:#fff;isolation:isolate;transition:transform .12s}
+.union-hub-bar .hub-cheer:active{transform:scale(.95)}
+.ch-plate{--cut:10px;position:relative;display:flex;align-items:center;gap:6px;height:100%;min-height:56px;padding:6px 14px 6px 8px;box-sizing:border-box;overflow:hidden;
+  clip-path:polygon(var(--cut) 0,calc(100% - var(--cut)) 0,100% var(--cut),100% calc(100% - var(--cut)),calc(100% - var(--cut)) 100%,var(--cut) 100%,0 calc(100% - var(--cut)),0 var(--cut));
+  background:radial-gradient(110% 130% at 20% 0%,rgba(255,240,190,.55),transparent 55%),linear-gradient(160deg,#ffd77a,#d08a1c 45%,#7a4209);
+  box-shadow:inset 0 0 0 1px rgba(255,236,180,.9),inset 0 0 14px rgba(255,200,90,.55)}
+.ch-plate::before{content:"";position:absolute;inset:3px;pointer-events:none;border:1px solid rgba(90,45,0,.45);
+  clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px)}
+.ch-icon{position:relative;z-index:1;flex:none;width:34px;height:34px;filter:drop-shadow(0 1px 0 rgba(255,240,200,.6)) drop-shadow(0 0 4px rgba(90,40,0,.5))}
+.ch-icon svg{display:block;width:100%;height:100%;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.ch-icon .ch-pole{stroke:#3a1d00;stroke-width:2.6}
+.ch-icon .ch-flag{fill:#b3170f;stroke:#3a1d00;stroke-width:1.6}
+.ch-icon .ch-star{fill:#ffe9a8;stroke:none}
+.ch-icon .ch-up path{stroke:#fff8e0;stroke-width:2.6;filter:drop-shadow(0 0 2px #7a3a00)}
+.ch-copy{position:relative;z-index:1;display:grid;gap:1px;text-align:left}
+.hub-cheer .ch-copy b{font:400 18px/1.05 var(--font-display);color:#fffaf0;letter-spacing:.06em;text-shadow:0 1px 0 #6b3400,0 0 6px rgba(120,50,0,.7)}
+.hub-cheer .ch-copy small{font:700 10px var(--font-body);color:#3d1c00;white-space:nowrap}
+.ch-badge{position:absolute;z-index:3;top:-7px;right:-5px;width:20px;height:20px;display:grid;place-items:center;border:2px solid #fff3d0;border-radius:50%;
+  background:radial-gradient(circle at 35% 30%,#ff8a6a,#e0241a 60%,#8f0d08);color:#fff;font:700 12px/1 var(--font-num);font-style:normal;box-shadow:0 0 8px rgba(255,60,30,.8)}
+/* 바깥 빛(판을 자르는 clip-path 밖에 그린다) */
+.hub-cheer.is-ready::before{content:"";position:absolute;z-index:-1;inset:-6px;border-radius:14px;background:radial-gradient(closest-side,rgba(255,200,80,.75),rgba(255,160,40,.35) 60%,transparent);animation:ch-pulse 1.6s ease-in-out infinite}
+.hub-cheer.is-ready::after{content:"";position:absolute;z-index:-1;inset:0;padding:2px;background:linear-gradient(160deg,#fff1c0,#ffb53a);clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:ch-ring 1.6s ease-out infinite}
+.hub-cheer.is-ready{filter:drop-shadow(0 0 5px rgba(255,190,70,.85));animation:ch-glow 1.6s ease-in-out infinite}
+@keyframes ch-glow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,190,70,.6))}50%{filter:drop-shadow(0 0 10px rgba(255,200,90,1))}}
+.hub-cheer.is-ready .ch-plate::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;background:linear-gradient(100deg,transparent,rgba(255,255,255,.75),transparent);transform:skewX(-18deg);animation:ch-shine 2.4s ease-in-out infinite}
+.hub-cheer.is-ready .ch-up{animation:ch-rise 1.2s ease-in-out infinite}
+.hub-cheer.is-ready .ch-badge{animation:ch-bob 1s ease-in-out infinite}
+@keyframes ch-pulse{0%,100%{opacity:.55;transform:scale(.96)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes ch-ring{0%{opacity:.95;transform:scale(1)}100%{opacity:0;transform:scale(1.16,1.36)}}
+@keyframes ch-shine{0%,45%{left:-60%}100%{left:130%}}
+@keyframes ch-rise{0%,100%{transform:translateY(1px)}50%{transform:translateY(-3px)}}
+@keyframes ch-bob{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-4px) scale(1.08)}60%{transform:translateY(-1px)}}
+/* 오늘 다 한 뒤: 차분한 금색, 움직임 없음 */
+.hub-cheer.is-done .ch-plate{background:linear-gradient(160deg,#a99a78,#6f6046 55%,#3e3423);box-shadow:inset 0 0 0 1px rgba(230,215,180,.55)}
+.hub-cheer.is-done .ch-copy b{color:#efe6d2;text-shadow:0 1px 0 #2a2214}
+.hub-cheer.is-done .ch-copy small{color:#f3ead6}
+.hub-cheer.is-done .ch-icon{opacity:.75}
+@media (prefers-reduced-motion:reduce){.hub-cheer.is-ready,.hub-cheer.is-ready::before,.hub-cheer.is-ready::after,.hub-cheer.is-ready .ch-plate::after,.hub-cheer.is-ready .ch-up,.hub-cheer.is-ready .ch-badge{animation:none}}
 
 /* 연합 격려 창 */
 .cheer-back{position:fixed;inset:0;z-index:2147483001;display:grid;place-items:center;padding:16px;background:#020814a6}

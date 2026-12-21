@@ -444,8 +444,17 @@
     setStage(stage);
     return true;
   };
+  // 케플러 대기권 10관문을 이미 지났는데 정밀탐색 해금 장면(퇴각→파라→복도→EVA)이 중간에 끊긴 계정: 장면을 다시 열 길이 없으므로 바로 해금한다.
+  // 드론 10개는 아래 보상 메일이 한 번 보낸다. 장면이 진행 중(katm210-*)이면 건드리지 않는다.
+  const repairPrecisionUnlock=()=>{
+    if(state.katm210EvaDone||/^katm210-(retreat|para|walk|eva)/.test(state.stage||''))return;
+    let cleared=0;try{cleared=Number((JSON.parse(localStorage.getItem('kepler-campaign-v1')||'{}')||{})['kepler-atmosphere'])||0;}catch{}
+    if(cleared<10)return;
+    state.katm210EvaDone=true;save();syncPrecisionSearchButton();
+  };
+  window.addEventListener('game-screen-changed',repairPrecisionUnlock);
   // 파라 장면의 정밀탐색드론 10개가 지급되지 않은 계정에 한 번 보상 메일로 보낸다(시나리오를 마친 계정만).
-  window.addEventListener('load',()=>{if(state.katm210EvaDone&&!state.katm210PrecisionCompensated&&window.deliverCaptainMail?.({id:'katm210-precision-comp',title:'정밀탐색드론 보급품',sender:'연합 사령부',body:'파라가 준비한 정밀탐색드론 10개를 다시 보냅니다. 첨부된 보급품을 수령해 주십시오.',rewards:{precisionScout:10}})){state.katm210PrecisionCompensated=true;save();}});
+  window.addEventListener('load',()=>{repairPrecisionUnlock();if(state.katm210EvaDone&&!state.katm210PrecisionCompensated&&window.deliverCaptainMail?.({id:'katm210-precision-comp',title:'정밀탐색드론 보급품',sender:'연합 사령부',body:'파라가 준비한 정밀탐색드론 10개를 다시 보냅니다. 첨부된 보급품을 수령해 주십시오.',rewards:{precisionScout:10}})){state.katm210PrecisionCompensated=true;save();}});
   window.addEventListener('game-screen-changed',syncPrecisionSearchButton);
   // 연구실: 볼코프 등장과 선택지(사실대로 말한다 / 없었다고 말한다)
   const katm5VolkovLines=[

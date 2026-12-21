@@ -519,9 +519,18 @@ ${windowLights}
   }
 
   // 명패 바로 아래 줄: 왼쪽에 CREDIT 상자, 오른쪽에 격려 버튼
+  // CREDIT 은 명패와 같은 각진 남색 판(코인 아이콘·오늘 기여 게이지), 격려는 금색 판. 오늘 격려할 수 있으면 빛나고 움직여 누르고 싶게 만든다.
+  const CREDIT_COIN = '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="hc-hex" d="M20 2.5 35.2 11.2v17.6L20 37.5 4.8 28.8V11.2Z"/><path class="hc-hex-in" d="M20 8 30.4 14v12L20 32 9.6 26V14Z"/><path class="hc-c" d="M25.2 15.6a7 7 0 1 0 0 8.8"/><path class="hc-tick" d="M20 4.8v3.4M20 31.8v3.4"/></svg>';
+  const CHEER_FLAG = '<svg viewBox="0 0 40 40" aria-hidden="true"><path class="ch-pole" d="M11 35V5"/><path class="ch-flag" d="M11.5 6.5h17l-4.2 5.6 4.2 5.6h-17Z"/><path class="ch-star" d="M18.6 9.2l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3Z"/><g class="ch-up"><path d="M22 31l5-5 5 5"/><path d="M22 25l5-5 5 5"/></g></svg>';
   function hubBar(union) {
-    const dev = union.dev;
-    return `<div class="union-hub-bar"><button type="button" class="hub-credit" data-credit-help aria-label="내 CREDIT · 눌러서 설명 보기"><span><b>CREDIT</b><strong>${num(dev?.credit)}</strong></span><small>${dev ? `오늘 기여 ${num(dev.today)}/${num(dev.dailyCap)}` : '정식 연합부터 적립'}</small></button>${dev?.cheer ? '<button type="button" class="fac-btn small hub-cheer" data-cheer-open>격려</button>' : ''}</div>`;
+    const dev = union.dev, cheer = dev?.cheer;
+    const ratio = dev && dev.dailyCap ? Math.min(1, (Number(dev.today) || 0) / dev.dailyCap) : 0;
+    const credit = `<button type="button" class="hub-credit" data-credit-help aria-label="내 CREDIT · 눌러서 설명 보기"><i class="hc-coin">${CREDIT_COIN}</i><span class="hc-main"><span class="hc-top"><b>CREDIT</b><strong>${num(dev?.credit)}</strong></span>${dev ? `<span class="hc-gauge"><i style="width:${Math.round(ratio * 100)}%"></i></span>` : ''}<small>${dev ? `오늘 기여 ${num(dev.today)}/${num(dev.dailyCap)}` : '정식 연합부터 적립'}</small></span><em class="hc-help" aria-hidden="true">?</em></button>`;
+    if (!cheer) return `<div class="union-hub-bar">${credit}</div>`;
+    const ready = CHEER_VIEW.some(([kind]) => !cheer.mine?.[kind] && (cheer.count?.[kind] || 0) < (cheer.rules?.[kind]?.max || 0));
+    const used = CHEER_VIEW.every(([kind]) => cheer.mine?.[kind]);
+    const sub = ready ? '연합 전력 UP' : used ? '오늘 격려 완료' : '오늘 최대 효과';
+    return `<div class="union-hub-bar">${credit}<button type="button" class="hub-cheer${ready ? ' is-ready' : ' is-done'}" data-cheer-open aria-label="연합 격려 · ${sub}"><span class="ch-plate"><i class="ch-icon">${CHEER_FLAG}</i><span class="ch-copy"><b>격려</b><small>${sub}</small></span></span>${ready ? '<em class="ch-badge" aria-hidden="true">!</em>' : ''}</button></div>`;
   }
   // 연합 격려 창. 골드는 내구도, 토륨은 공격을 올린다. 효과와 상한은 서버(_lib/cooperation.js)가 정한다.
   const CHEER_VIEW = [['gold', '내구도', 'gold-resource-icon.svg'], ['thorium', '공격', 'thorium-crystal-icon.png']];
