@@ -1651,6 +1651,21 @@
     window.dispatchEvent(new Event('ending-seen'));
     setTimeout(()=>window.playGameEnding({onClose:grantPart1Reward}),delay);
   };
+  // 보정: 황금첨탑 5관문을 처음 깰 때 다른 장면이 진행 중이었거나 중간에 끊기면 작별 장면 사슬이 다시 시작되지 않아 엔딩을 못 본다.
+  // 5관문을 깬 기록이 있는데 엔딩을 아직 안 봤다면, 함교에 왔을 때(다른 장면이 없을 때) 빠진 장면부터 이어서 튼다.
+  const GS5_CHAIN=['n5-gs5-clear','n5-gs5-bridge','n5-gs5-farewell'];
+  const repairEnding=()=>{
+    if(state.n5EndingSeen||active()||window.__endingActive)return;
+    let cleared=0;try{cleared=Number((JSON.parse(localStorage.getItem('neptune-campaign-v1')||'{}')||{})['golden-spire'])||0;}catch{}
+    if(cleared<5)return;
+    const next=GS5_CHAIN.find(key=>!n5Done(key));
+    if(next){setStage(next);return;}
+    playEndingOnce(0);
+  };
+  const titleShown=()=>{const t=document.getElementById('title-screen');return !!t&&!t.hidden&&!t.classList.contains('leaving');};
+  const repairOnHome=()=>{if(titleShown())return;if(document.querySelector('.screen.active')?.id!=='home')return;repairEnding();};
+  window.addEventListener('game-screen-changed',event=>{if(event.detail?.screen==='home')setTimeout(repairOnHome,400);});
+  window.addEventListener('title-start',()=>setTimeout(repairOnHome,2200));
   window.addEventListener('title-start',()=>setTimeout(()=>{
     if(state.n5Done?.['n5-gs5-farewell']&&!state.n5EndingSeen&&!state.stage)playEndingOnce(0);
     else if(state.n5EndingSeen&&!state[PART1_REWARD.flag]&&!window.__endingActive)grantPart1Reward();
@@ -1876,7 +1891,7 @@
       const next=N5_SCENES[stage].next;
       if(next){
         state.pendingTitanIntro=false;
-        if(N5_SCENES[next].screen===N5_SCENES[stage].screen)setStage(next);else setStage(next+'-pending');
+        if(N5_SCENES[next].screen===N5_SCENES[stage].screen||N5_SCENES[next].screen===document.querySelector('.screen.active')?.id)setStage(next);else setStage(next+'-pending');
         return;
       }
       if(stage==='n5-gs5-farewell'){state.pendingTitanIntro=false;setStage('');playEndingOnce();return;}
