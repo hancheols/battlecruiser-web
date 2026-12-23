@@ -539,7 +539,7 @@
     window.addEventListener('game-resources-updated', () => { if (state) syncBattleSpeed(); });
     refs.battleSkip.addEventListener('click', () => {
       if (state?.arenaLive) { skipBattle(); return; }
-      if (!state || state.status !== 'combat' || state.arenaMatch || state.bounty || state.operation?.mode) return;
+      if (!state || state.status !== 'combat' || state.arenaMatch || state.bounty) return;
       if ((Number(state.operation?.gate) || 0) % 5 === 0) {
       announce('중요한 전투는 스킵할 수 없습니다', 'danger');
         return;
@@ -2747,7 +2747,8 @@
     if (isGoldenSpireOperation() && goldenSpireRule()) schedule(() => announce(`첨탑 방어체계 · ${window.describeNeptuneRule(goldenSpireRule())}`, 'boss'), 1400);
     if (isGoldenSpireOperation()) scheduleSpireBeasts();
     refs.battleStart.hidden = true;
-    refs.battleSkip.hidden = Boolean(state.arenaMatch || state.bounty || state.operation?.mode);
+    // 악몽 등 추가 난이도도 시나리오와 같은 규칙으로 스킵할 수 있다(5의 배수 관문은 누르면 안내만 나온다).
+    refs.battleSkip.hidden = Boolean(state.arenaMatch || state.bounty);
     syncBattleSpeed();
     refs.battleForfeit.textContent = '전투포기';
     refs.battleForfeit.classList.add('combat-forfeit');

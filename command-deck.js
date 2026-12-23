@@ -1869,7 +1869,8 @@ function initializePlanetCampaign() {
       // 챕터별 적 배율 [내구도, 공격력]. 지역 안에서는 마지막 관문까지 ramp만큼 더 강해진다.
       enemy:{1:[6,3.2],2:[4,2.6],3:[1.5,1.3],4:[1.45,1.2],5:[1.5,1.3]},ramp:.25,
       // 최초 클리어 보상: 골드는 시나리오의 gold배, 토륨은 모든 관문 지급(지역마다 growth배), 5의 배수·지역 마지막 관문은 물자 추가.
-      reward:{gold:3,thorium:{gate:40,milestone:100,finale:300,growth:1.05},milestoneLoot:{researchStaff:5,scoutTron:10},finaleLoot:{precisionScout:5,frameTicket:1},starScale:3}}
+      // 지역 마지막 관문은 finaleThorium 만큼 토륨을 따로 더 준다(물자처럼 별 수·지역 배율과 관계없이 그대로).
+      reward:{gold:3,thorium:{gate:40,milestone:100,finale:300,growth:1.05},milestoneLoot:{researchStaff:5,scoutTron:10},finaleLoot:{scoutTron:10},finaleThorium:500,starScale:3}}
   ];
   const LOOT_NAMES={researchStaff:'연구인력',scoutTron:'탐색드론',precisionScout:'정밀탐색드론',frameTicket:'함선골조 교환권'};
   const chapterNumbers=[1,2,3,4,5];
@@ -1917,7 +1918,7 @@ function initializePlanetCampaign() {
     const gold=Math.round(base.gold*rule.gold/10)*10;
     const thorium=Math.round((finale?rule.thorium.finale:milestone?rule.thorium.milestone:rule.thorium.gate)*rule.thorium.growth**regionIndex/10)*10;
     const loot=Object.entries(finale?rule.finaleLoot:milestone?rule.milestoneLoot:{}).map(([itemId,amount])=>({itemId,name:LOOT_NAMES[itemId]||itemId,amount}));
-    return {gold:Math.round(gold*multiplier),thorium:Math.round(thorium*multiplier),loot};
+    return {gold:Math.round(gold*multiplier),thorium:Math.round(thorium*multiplier)+(finale?Number(rule.finaleThorium)||0:0),loot};
   }
   window.campaignDifficultyReward=(operation,stars,firstClear)=>firstClear?difficultyReward(operation.mode.id,Number(operation.chapter)||1,operation.region,Number(operation.gate)||1,stars):{gold:0,thorium:0,loot:[]};
   const starRewardKey='starfleet-operation-star-rewards-v1';
