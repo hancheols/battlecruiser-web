@@ -1030,7 +1030,7 @@
     {speaker:'kaza',name:'바트르 카자',text:'우리 관문을 통해 행성에 무단으로 진입하고 기지를 파괴하다니, 우리와 전쟁을 벌이겠다는 뜻인가?',remote:true},
     {speaker:'captain',name:'함장',text:'괴 생물체를 이용해 우리 행성계를 침략한 자들이 할 말은 아닌 것 같은데?'},
     {speaker:'kaza',name:'바트르 카자',text:'헛소리 하지 마라!',remote:true},
-    {speaker:'kaza',name:'바트르 카자',text:'20년 전에도 지금도 네놈들은 거짓을 일삼을 뿐이야!',remote:true},
+    {speaker:'kaza',name:'바트르 카자',text:'즈이르 전에도 지금도 네놈들은 거짓을 일삼을 뿐이야!',remote:true},
     {speaker:'kaza',name:'바트르 카자',text:'저놈들을 당장 우주먼지로 만들어라!',remote:true}
   ];
   // 아스만 병참기지 5관문: 출격 시 카자의 호령 → 전투 자동 시작, 클리어 후 아이라의 철수 명령 → 함교(루카·말릭과 대화)
@@ -1316,7 +1316,7 @@
     ],
     'n5-hq3-pre':[
       {speaker:'kaza',name:KAZA,text:'저 깃발... 볼코프!',remote:true},
-      {speaker:'kaza',name:KAZA,text:'20년 전 우리 기술을 훔치고 사절단을 학살한 거짓말쟁이가 또 왔구나!',remote:true},
+      {speaker:'kaza',name:KAZA,text:'즈이르 전 우리 기술을 훔치고 사절단을 학살한 거짓말쟁이가 또 왔구나!',remote:true},
       {speaker:'kaza',name:KAZA,text:'이번에는 네놈의 함대를 하나도 남김없이 태워 주마!',remote:true},
       {speaker:'narration',name:'',text:'함교의 사람들이 웅성거린다.'},
       {speaker:'volkov',name:VOLKOV,text:'적의 선전에 흔들리지 마라. 저들이 먼저 우리를 공격했다는 건 모두가 아는 사실이다.',remote:true},
