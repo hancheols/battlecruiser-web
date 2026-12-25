@@ -5,9 +5,12 @@ export const RARITY_RANK = { R: 1, SR: 2, SSR: 3, L: 4 };
 export const SHIP_GRADE = { R: 10, SR: 20, SSR: 30, L: 40 };
 export const SHIPS = {
   dreadnought: { '아틀라스': 'R', '궁니르': 'L', '우주항모': 'L', '니미츠': 'L', '앙헬라': 'L', '탱크': 'SSR', '거북선': 'SSR', '콜로서스': 'SSR', '배스천': 'SR', '도저': 'SR', '네메시스': 'SR', '해머': 'R', '아이기스': 'R' },
-  battlecruiser: { '야마토': 'L', '퓨리': 'SR', '브라운베스': 'SSR', '돌격 거북선': 'L', '거북선': 'SSR', '마젤란': 'SR', '스타 크루저': 'SR', '아포칼립스': 'R', '아이오와': 'R', '헬리오스': 'R', '아이언피스트': 'SSR', '히페리온': 'L', '라이온하트': 'L' },
+  battlecruiser: { '무사시': 'L', '퓨리': 'SR', '브라운베스': 'SSR', '돌격 거북선': 'L', '거북선': 'SSR', '마젤란': 'SR', '스타 크루저': 'SR', '아포칼립스': 'R', '아이오와': 'R', '헬리오스': 'R', '아이언피스트': 'SSR', '히페리온': 'L', '라이온하트': 'L' },
   destroyer: { '바랴그': 'L', '행성파괴자': 'L', '수 판옥선': 'L', '스피어': 'R', '우라노스': 'R', '블레이드': 'R', '데이모스': 'SR', '오메가': 'SR', '페가수스': 'SSR', '판도라': 'SSR', 'KDDX': 'SSR', '가루다': 'SR' }
 };
+// 이름을 바꾼 함선: 옛 이름 → 새 이름. 아직 새로 고치지 않은 게임이 옛 이름을 보내도 새 이름으로 받는다.
+export const RENAMED_SHIPS = { '야마토': '무사시' };
+export const currentShipName = name => Object.hasOwn(RENAMED_SHIPS, name) ? RENAMED_SHIPS[name] : name;
 // command-deck.js maxStarsFor 와 같은 규칙.
 export function maxStars(baseRarity, rarity) {
   if (rarity === 'R') return 3;

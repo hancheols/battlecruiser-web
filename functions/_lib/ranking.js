@@ -1,5 +1,5 @@
 // 함선 랭킹 도구: 게임이 보고한 함종별 최고 함선을 검사해 순위 기록으로 저장한다.
-import { SHIPS, RARITY_RANK, SHIP_GRADE, maxStars } from './ships.js';
+import { SHIPS, RARITY_RANK, SHIP_GRADE, maxStars, currentShipName } from './ships.js';
 
 export const SHIP_CATEGORIES = ['dreadnought', 'battlecruiser', 'destroyer'];
 export const MAX_DEV = 1800;   // 연구 트리 전체 개발 횟수(1,762)를 넘지 않는 상한
@@ -11,6 +11,7 @@ export const rankKey = (grade, dev) => grade * 1e8 + dev;
 // 잘못된 값은 그 함종을 없는 것으로 친다.
 function cleanShip(type, ship) {
   if (!ship || typeof ship !== 'object') return null;
+  ship = { ...ship, name: currentShipName(ship.name) };
   const base = Object.hasOwn(SHIPS[type], ship.name) ? SHIPS[type][ship.name] : null;
   const rank = Object.hasOwn(RARITY_RANK, ship.rarity) ? RARITY_RANK[ship.rarity] : 0;
   const stars = Number(ship.stars), dev = Number(ship.dev);

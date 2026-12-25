@@ -6,6 +6,7 @@ import { ensurePlayer } from './players.js';
 import { TIERS, day, isWednesday, tierIndex, delta, rewards, deckPower, tierMail } from './arena-rules.js';
 import { currentSeason, seasonOfWeek } from './seasons.js';
 import { award } from './contribution.js';
+import { currentShipName } from './ships.js';
 
 export const FREE_PER_DAY = 5;
 export const MATCHES_PER_DAY = 200;   // 티켓은 게임 저장에 있어 서버가 셀 수 없으므로 하루 총 대전 수에 상한을 둔다
@@ -41,7 +42,7 @@ function cleanShip(ship, slot) {
   const hp = clampNumber(ship.hp, MAX_SHIP_HP), dps = clampNumber(ship.dps, MAX_SHIP_DPS);
   const isFrigate = ship.type === 'frigate';
   if (!SHIP_TYPES.includes(ship.type) || isFrigate !== (slot === 3) || !RARITIES.includes(ship.rarity) || !NAME.test(String(ship.name || '')) || hp === null || !hp || dps === null) return null;
-  return { name: ship.name, type: ship.type, rarity: ship.rarity, enhancementStars: Math.min(10, Math.max(0, Math.floor(Number(ship.enhancementStars) || 0))), hp, dps, skillStars: Math.min(10, Math.max(0, Math.floor(Number(ship.skillStars) || 0))), factor: clampNumber(ship.factor, 1000) ?? 1, dev: cleanDev(ship.dev) };
+  return { name: currentShipName(ship.name), type: ship.type, rarity: ship.rarity, enhancementStars: Math.min(10, Math.max(0, Math.floor(Number(ship.enhancementStars) || 0))), hp, dps, skillStars: Math.min(10, Math.max(0, Math.floor(Number(ship.skillStars) || 0))), factor: clampNumber(ship.factor, 1000) ?? 1, dev: cleanDev(ship.dev) };
 }
 // 다른 이용자 화면에 들어가는 값이므로 정해진 칸만 남긴다. 이미지·설명은 받는 쪽 게임이 자기 함선 목록에서 다시 채운다.
 export function cleanDeck(deck) {

@@ -415,7 +415,7 @@ function initializeFleetFormation(){
       ['아이기스','공성 지원 · 방어 810','aegis-codex.png','R']
     ],
     battlecruiser:[
-      ['야마토','전집중! · 내구 2,900','yamato-codex.webp','L'],
+      ['무사시','전집중! · 내구 2,900','yamato-codex.webp','L'],
       ['퓨리','미사일 포화 · 내구 1,250','fury-codex.png','SR'],
       ['브라운베스','저격 레이저 · 내구 2,500','brown-bess-codex.png','SSR'],
       ['돌격 거북선','중장갑 돌격','battlecruiser-assault-turtle-ship-codex.png','L'],
@@ -468,7 +468,7 @@ function initializeFleetFormation(){
     'dreadnought:네메시스':[2200,'관통 레이저',200,'관통 레이저 2문 · 각 100 / 0.5초 · 3초 발사 후 3초 재장전','전기그물 1개 · 5초 제압 · 피해 10% 감소'],
     'dreadnought:해머':[1100,'함재기',158,'함재기 2기 · 각 150 / 3.3초 · 주포 100 / 1.5초','자폭드론 5기 · 각 400'],
     'dreadnought:아이기스':[1350,'함포',100,'함포 50 · 0.5초 간격','수리 드론 4기 · 개별 대상 수리'],
-    'battlecruiser:야마토':[5900,'함포',400,'함포 400 × 2발 · 1.5초 재장전','전집중! · 관통레이저 / 미사일 / 함포',[{stars:3,label:'좌우 미사일 300 × 2발'}]],
+    'battlecruiser:무사시':[5900,'함포',400,'함포 400 × 2발 · 1.5초 재장전','전집중! · 관통레이저 / 미사일 / 함포',[{stars:3,label:'좌우 미사일 300 × 2발'}]],
     'battlecruiser:퓨리':[1250,'미사일',200,'좌우 미사일 각 100 · 1초 간격','다련장미사일 · 6연속 포격 · 광역 기절'],
     'battlecruiser:브라운베스':[2500,'레이저포',600,'레이저 300 × 3발 · 1.5초 간격','저격 2,500'],
     'battlecruiser:돌격 거북선':[7000,'미사일',1212,'미사일 400 · 0.33초 간격','돌격 후 미사일 난사'],
@@ -575,7 +575,7 @@ function initializeFleetFormation(){
     'battlecruiser:아이오와':{aux:'강화 토마호크',ultimate:'지휘'},
     'battlecruiser:마젤란':{aux:'주포 강화',ultimate:'지휘'},
     'battlecruiser:아이언피스트':{aux:'철권TT',ultimate:'철방패'},
-    'battlecruiser:야마토':{aux:'미사일',ultimate:'최후의 저항'},
+    'battlecruiser:무사시':{aux:'미사일',ultimate:'최후의 저항'},
     'battlecruiser:히페리온':{aux:'최대출력'},
     'battlecruiser:라이온하트':{aux:'사자의 용맹',ultimate:'무리의 우두머리'},
     'dreadnought:궁니르':{aux:'천둥의 아버지',ultimate:'오딘의 분노'},
@@ -611,7 +611,7 @@ function initializeFleetFormation(){
     'battlecruiser:아이오와':{aux:'강화 토마호크 : 토마호크 피해 500 → 700',ultimate:'지휘 : 아군 함대 공격속도 50% 증가 (3초)'},
     'battlecruiser:마젤란':{aux:'주포 강화 : 집중포화 피해 500 → 700',ultimate:'지휘 : 아군 함대 공격속도 50% 증가 (3초) · 집중포화 맞은 적 2초 기절'},
     'battlecruiser:아이언피스트':{aux:'철권TT : 주포 6연발, 발사 간격 0.5초',ultimate:'철방패 : 자신에게 최대 내구도 30% 보호막 (5초)'},
-    'battlecruiser:야마토':{aux:'미사일 : 좌우 미사일 발사 추가',ultimate:'최후의 저항 : 치명적 피해를 입었을 때 전장에 10초간 남아서 공격.'},
+    'battlecruiser:무사시':{aux:'미사일 : 좌우 미사일 발사 추가',ultimate:'최후의 저항 : 치명적 피해를 입었을 때 전장에 10초간 남아서 공격.'},
     'battlecruiser:히페리온':{aux:'최대출력 : 집중 사격 지속시간 1.5배'},
     'dreadnought:궁니르':{aux:'천둥의 아버지 : 아군의 모든 전기 공격력 50% 추가',ultimate:'오딘의 분노 : 가호가 분노로 바뀌어 기절효과가 사라지고 데미지 3배, 오딘을 제외한 아군 함선의 공격에 30% 추가 전기데미지 부여'},
     'battlecruiser:라이온하트':{aux:'사자의 용맹 : 포효의 효과 2초로 증가 및 데미지 1000 발생',ultimate:'무리의 우두머리 : 함대버프 효과가 2배로 적용'},
@@ -654,8 +654,8 @@ function initializeFleetFormation(){
     if(ship?.type==='destroyer'&&ship?.name==='블레이드'&&stars>=3)return '보조레이저 · 일반 관통레이저와 함께 피해 50% 관통레이저 1줄기 추가 발사';
     if(ship?.type==='destroyer'&&ship?.name==='스피어'&&stars>=3)return '폭발레이저 · 레이저포 난사 10발이 폭발 범위 공격으로 변경';
     if(ship?.type==='destroyer'&&ship?.name==='우라노스'&&stars>=3)return '투샷 · 일반공격 함포를 한 번에 2발 발사';
-    if(ship?.type==='battlecruiser'&&ship?.name==='야마토'&&stars>=5)return '최후의 저항 · 치명 피해 시 5초 무적 · 충전 여부와 무관하게 전집중! 사용 후 퇴각';
-    if(ship?.type==='battlecruiser'&&ship?.name==='야마토'&&stars>=3)return '미사일 · 일반공격에 좌우 미사일 300 피해 × 2발 추가';
+    if(ship?.type==='battlecruiser'&&ship?.name==='무사시'&&stars>=5)return '최후의 저항 · 치명 피해 시 5초 무적 · 충전 여부와 무관하게 전집중! 사용 후 퇴각';
+    if(ship?.type==='battlecruiser'&&ship?.name==='무사시'&&stars>=3)return '미사일 · 일반공격에 좌우 미사일 300 피해 × 2발 추가';
     if(ship?.type==='battlecruiser'&&ship?.name==='아이언피스트'&&stars>=5)return '철방패 · 철권 발동 시 최대 내구도의 30% 보호막 · 상태이상 면역 5초';
     if(ship?.type==='battlecruiser'&&ship?.name==='아이언피스트'&&stars>=3)return '철권TT · 함포 500 × 6발 · 0.5초 간격';
     if(ship?.type==='battlecruiser'&&ship?.name==='아이오와'&&stars>=5)return '지휘 · 광역 토마호크 700 · 적 2초 기절 · 아군 공속 +50% (3초)';
@@ -847,7 +847,7 @@ function initializeFleetFormation(){
   const fleetFormationStorageKey='starfleet-fleet-formation-v1';
   // 함대 버프: SR급 이상 전투순양함이 3성 이상이면 편성만으로 함대 전체에 효과가 붙는다(화면에는 내용을 적지 않고, 편성할 때 수치만 잠시 띄운다).
   // hp 내구도 · damage 공격력 · speed 공격속도 · reduction 피해감소
-  const fleetBuffTable={'돌격 거북선':{hp:.10,reduction:.10},'야마토':{speed:.05,damage:.05},'거북선':{reduction:.08},'브라운베스':{damage:.05},'아이언피스트':{hp:.03,damage:.03},'마젤란':{hp:.03},'스타 크루저':{speed:.02,damage:.02},'퓨리':{damage:.03},'라이온하트':{damage:.15}};
+  const fleetBuffTable={'돌격 거북선':{hp:.10,reduction:.10},'무사시':{speed:.05,damage:.05},'거북선':{reduction:.08},'브라운베스':{damage:.05},'아이언피스트':{hp:.03,damage:.03},'마젤란':{hp:.03},'스타 크루저':{speed:.02,damage:.02},'퓨리':{damage:.03},'라이온하트':{damage:.15}};
   const fleetBuffLabels={hp:'내구도',damage:'공격력',speed:'공격속도',reduction:'피해감소'};
   // 돌파한 함선은 이미 연 함대 버프를 0성이어도 유지한다(아레나 기록처럼 출신 등급이 없으면 도감에서 찾는다).
   const fleetBuffUnlocked=(ship,stars,rarity)=>{const order=['R','SR','SSR','L'],base=ship?.baseRarity||availableFleetShips.find(item=>item.type===ship?.type&&item.name===ship?.name)?.baseRarity;return Math.floor(Number(stars)||0)>=(rarity==='L'?1:3)||(base&&order.indexOf(rarity)>order.indexOf(base));};

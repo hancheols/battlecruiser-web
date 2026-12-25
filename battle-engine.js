@@ -1832,7 +1832,7 @@
     const isIronFist = ship.name === '아이언피스트';
     const isFury = ship.name === '퓨리';
     const isBrownBess = ship.name === '브라운베스';
-    const isYamato = ship.name === '야마토';
+    const isYamato = ship.name === '무사시';
     const isStarCruiser = ship.name === '스타 크루저';
     const usesEnergy = ship.type === 'battlecruiser' || isAtlas || isGungnir || isNemesis || isAegis || isColossus || isBastion || isHammer || isNimitz || isAngela || isTank || isDozer || isCarrier || isDreadTurtle || isSuPanokseon || isKddx || isPegasus || isPlanetDestroyer || isPandora || isVaryag || isGaruda || isFury || isOmega || isDeimos || isUranus || isSpear || isBlade;
     const fallbackHp = isGaruda ? 1000 : isAngela ? 12000 : isVaryag ? 5300 : isYamato ? 5900 : isBrownBess ? 2500 : isTank ? 4500 : isNemesis ? 2200 : isDozer ? 1900 : isIronFist ? 2700 : isFury ? 1250 : isBlade ? 800 : isSpear ? 800 : isUranus ? 800 : isDeimos ? 1000 : isOmega ? 1100 : isPandora ? 2000 : isPlanetDestroyer ? 6000 : isNimitz ? 14000 : isCarrier ? 11000 : isSuPanokseon ? 6000 : isKddx || isPegasus ? 2000 : isDreadTurtle ? 4400 : isColossus ? 4500 : isBastion ? 2300 : isHammer ? 1100 : isAssaultTurtle ? 7000 : isGungnir ? 12000 : isHyperion || isLionheart ? 9000 : isAtlas ? 1300 : isHelios ? 1000 : isMagellan ? 1000 : isTurtleShip ? 3300 : ship.type === 'dreadnought' ? 135 : ship.type === 'battlecruiser' ? 120 : 105;
@@ -2091,7 +2091,7 @@
     'destroyer:판도라': { interval: 1000, shots: 1, cycle: 1000 },
     'destroyer:스피어': { interval: 1000, shots: 1, cycle: 1000 },
     'destroyer:데이모스': { interval: 500, shots: 1, cycle: 500 },
-    'battlecruiser:야마토': { interval: 500, shots: 2, cycle: 2000 },
+    'battlecruiser:무사시': { interval: 500, shots: 2, cycle: 2000 },
     'dreadnought:네메시스': { interval: 500, shots: 6, cycle: 6000 },
     'dreadnought:배스천': { interval: 3300, shots: 1, cycle: 3300 },
     'dreadnought:해머': { interval: 1500, shots: 1, cycle: 1500 },
@@ -2299,7 +2299,7 @@
     '앙헬라': { interval: () => (ANGELA_CANNON.shots - 1) * ANGELA_CANNON.shotInterval + ANGELA_CANNON.reload, fire: fireAngelaCannonBurst },
     '판도라': { interval: () => PANDORA_ATTACK.interval, fire: firePandoraNormalAttack },
     '브라운베스': { interval: () => BROWN_BESS_LASER.sideInterval, fire: fireBrownBessLaserBurst },
-    '야마토': { interval: () => (YAMATO_CANNON.shots - 1) * YAMATO_CANNON.shotInterval + YAMATO_CANNON.reload, fire: fireYamatoCannonCycle },
+    '무사시': { interval: () => (YAMATO_CANNON.shots - 1) * YAMATO_CANNON.shotInterval + YAMATO_CANNON.reload, fire: fireYamatoCannonCycle },
     '아이오와': { interval: () => IOWA_CANNON.interval, fire: fireIowaCannon },
     '헬리오스': { interval: () => HELIOS_REFRACTION.interval, fire: fireHeliosRefraction },
     '히페리온': { interval: () => HYPERION_LASER.interval, fire: fireHyperionLaser },
@@ -2360,7 +2360,7 @@
     '헬리오스': fireHeliosMainBattery,
     '아포칼립스': fireApocalypseMainBattery,
     '마젤란': fireMagellanMainBattery,
-    '야마토': fireYamatoFullBarrage,
+    '무사시': fireYamatoFullBarrage,
     '브라운베스': fireBrownBessSniper,
     '퓨리': fireFuryBarrage,
     '앙헬라': fireAngelaWings,
@@ -5979,7 +5979,7 @@
     return true;
   }
 
-  // 야마토 주포: 앞갑판의 두 포탑이 번갈아 포신 끝에서 불을 뿜는다(그림 가운데에서 앞으로 45px, 27px).
+  // 무사시 주포: 앞갑판의 두 포탑이 번갈아 포신 끝에서 불을 뿜는다(그림 가운데에서 앞으로 45px, 27px).
   function yamatoCannonMuzzle(ally, turret = 0) {
     return shipModelPoint(ally, 'yamato', 0, YAMATO_TURRET_Y[turret ? 1 : 0]);
   }
@@ -6022,7 +6022,7 @@
     return shipModelPoint(ally, 'yamato', side * 11, 23);
   }
 
-  // 야마토: 광선은 앞 포탑에서 나가므로, 함체 방향을 "포탑에서 목표를 바라보는 방향"으로 맞춘다(몇 번 반복하면 수렴한다).
+  // 무사시: 광선은 앞 포탑에서 나가므로, 함체 방향을 "포탑에서 목표를 바라보는 방향"으로 맞춘다(몇 번 반복하면 수렴한다).
   function alignYamatoBowToTarget(ally, target) {
     if (!ally || !target || target.dead) return;
     const field = refs.field?.getBoundingClientRect();
@@ -6049,7 +6049,7 @@
     return { x: x / field.width, y: y / field.height };
   }
 
-  // 야마토 앞갑판 포탑 2기의 포신 끝 위치. 광선은 맨 앞 포탑에서 나간다.
+  // 무사시 앞갑판 포탑 2기의 포신 끝 위치. 광선은 맨 앞 포탑에서 나간다.
   const YAMATO_TURRET_Y = [-45, -27];
   function yamatoBeamMuzzle(ally) {
     return shipModelPoint(ally, 'yamato', 0, YAMATO_TURRET_Y[0]);
@@ -7317,7 +7317,7 @@
     beam.className = `fx-line ${className}`;
     refs.effects.append(beam);
     const initialTarget = targetForBeam();
-    const initialMuzzle = (ally.isYamato || ally.ship?.name === '야마토') ? yamatoBeamMuzzle(ally) : bladeMuzzlePoint(ally, lane);
+    const initialMuzzle = (ally.isYamato || ally.ship?.name === '무사시') ? yamatoBeamMuzzle(ally) : bladeMuzzlePoint(ally, lane);
     const geometry = { from: initialMuzzle, to: initialMuzzle };
     if (initialTarget && keepAfterTargetDeath) geometry.to = bladeBeamEnd(geometry.from, initialTarget);
     let active = true;
@@ -11211,7 +11211,7 @@
     if (!state || state.status !== 'combat' || !target || target.dead) return;
     state.lastHitPoint = pointOf(target);
     state.lastHitAt = battleNow();
-    // 아레나 상대 함선의 면역·회피(탱크·앙헬라·니미츠·야마토의 면역, 도저의 회피 기동)
+    // 아레나 상대 함선의 면역·회피(탱크·앙헬라·니미츠·무사시의 면역, 도저의 회피 기동)
     if (target.isArenaShip) {
       packets = packets * (1 - shipDamageReduction(target)) * (1 - (target.unionDevReduction || 0));
       const now = performance.now();
@@ -14753,7 +14753,7 @@
     if (ship?.name === '브라운베스') {
       return `<div class="ship-topview brown-bess-topview" style="--rarity-color:${color}"><img src="brown-bess-battle-topview.png?v=20260924-2" alt="" /><span class="battlecruiser-fx brown-bess-twin-thrusters" aria-hidden="true"><i class="bc-thruster"></i><i class="bc-thruster"></i></span></div>`;
     }
-    if (ship?.name === '야마토') {
+    if (ship?.name === '무사시') {
       return `<div class="ship-topview yamato-topview" style="--rarity-color:${color}"><img src="yamato-battle-topview.webp" alt="" />${battlecruiserFx}</div>`;
     }
     if (ship?.name === '스타 크루저') {
