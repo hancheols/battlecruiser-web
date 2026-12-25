@@ -1379,7 +1379,7 @@
       {speaker:'narration',name:'',text:'볼코프가 함교를 떠난다.'},
       {speaker:'han',name:HAN,text:'...캡틴. 황금길에서는 내 명령만 따라라. 무슨 일이 있어도.'},
       {speaker:'captain',name:'함장',text:'네, 제독.'},
-      {speaker:'han',name:HAN,text:'사령부를 무너뜨린 공로로 보급이 내려왔다. 챙겨 가게.'}
+      {speaker:'han',name:HAN,text:'사령부에서 보급품이 도착했군... 일단 받아두게..'}
     ],
     // ── 황금길 ──
     'n5-gr1-pre':[

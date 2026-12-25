@@ -1116,3 +1116,23 @@
 @media(prefers-reduced-motion:reduce){
   .battle-viewport.arena-battle .battle-start:not(:disabled),.battle-viewport.arena-battle .battle-start:not(:disabled) b{animation:none}
 }
+/* 토륨광산 토벌: 바닥의 광산 그림이 배경을 덮으므로 아래 우주 배경 움직임은 멈춘다. */
+.battle-viewport.mine-battle .battle-space-flow,.battle-viewport.mine-battle .battle-nebula{display:none}
+/* 토륨광산 토벌: 해적의 반격(기뢰·보호막 발전기·광석 하역 틈·채굴 폭약) */
+.enemy-unit.mine-hazard{z-index:8;border:0;background:none;box-shadow:none;opacity:1;transform:none;overflow:visible;transition:opacity .3s ease}
+.enemy-unit.mine-hazard::before,.enemy-unit.mine-hazard::after{display:none}
+.enemy-unit.mine-hazard.destroyed{opacity:0}
+.mine-hazard .mine-hazard-core{position:absolute;inset:0;display:block}
+.mine-hazard .enemy-hp{position:absolute;left:50%;top:-7px;width:30px;height:3px;transform:translateX(-50%);background:#2a0b12;border:1px solid #ff6a5a;overflow:hidden}
+.mine-hazard .enemy-hp i{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff7a4a,#ff2d3d)}
+.enemy-unit.mine-hazard-mine{width:22px;height:22px;margin:-11px 0 0 -11px}
+.mine-hazard-mine .mine-hazard-core{border-radius:50%;background:radial-gradient(circle,#ff4b3b 0 16%,#4a1612 19% 40%,#3a3f47 43% 100%);outline:3px dotted #9aa1ab;outline-offset:0;box-shadow:0 0 10px #ff3b3b99;animation:mine-hazard-blink .7s steps(2) infinite}
+.enemy-unit.mine-hazard-generator{width:44px;height:44px;margin:-22px 0 0 -22px}
+.mine-hazard-generator .mine-hazard-core{clip-path:polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);background:radial-gradient(circle,#c9fbff 0 12%,#3fe3f5 15% 34%,#1b5d6b 37% 56%,#2c333d 59% 100%);filter:drop-shadow(0 0 8px #3ee8ff);animation:mine-shield-pulse 1.4s ease-in-out infinite}
+.mine-hazard-generator .enemy-hp{width:40px;border-color:#49e6ff}
+.mine-hazard-generator .enemy-hp i{background:linear-gradient(90deg,#7ff6ff,#1ea7d8)}
+.mine-boss-shield{position:absolute;left:50%;top:50%;width:82%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #49e6ff;background:radial-gradient(circle,transparent 58%,#49e6ff26 72%,transparent 74%);box-shadow:0 0 18px #49e6ff88,inset 0 0 18px #49e6ff44;pointer-events:none;animation:mine-shield-pulse 1.6s ease-in-out infinite}
+.boss-unit.mine-exposed .boss-sprite{filter:drop-shadow(0 0 14px #ffd24a) drop-shadow(0 0 4px #ffb02e) brightness(1.18)}
+.mine-blast-warn{position:absolute;left:50%;top:50%;width:160%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ff4a3a;background:radial-gradient(circle,#ff4a3a40,transparent 70%);pointer-events:none;animation:mine-hazard-blink .3s steps(2) infinite}
+@keyframes mine-hazard-blink{50%{opacity:.4}}
+@keyframes mine-shield-pulse{50%{opacity:.55}}

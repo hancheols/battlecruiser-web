@@ -616,6 +616,7 @@
       gate: Number(operation.gate) || 1,
       mode: operation.mode || null   // 우주지도 난이도(악몽 등): { id, name, en, hp, attack }
     };
+    refs.viewport?.classList.remove('mine-battle');
     refs.viewport?.classList.toggle('difficulty-battle', !!normalizedOperation.mode);
     refs.viewport && (refs.viewport.dataset.difficulty = normalizedOperation.mode?.id || '');
     if (normalizedOperation.mode && refs.battleOperationLabel) refs.battleOperationLabel.textContent = `CHAPTER 0${normalizedOperation.chapter} · ${normalizedOperation.mode.en}`;
@@ -746,6 +747,7 @@
       refs.battleClock.previousElementSibling.textContent = 'TIME LIMIT';
       refs.battleClock.textContent = `${String(Math.floor(state.bounty.limit / 60)).padStart(2, '0')}:${String(state.bounty.limit % 60).padStart(2, '0')}`;
       if (refs.battleGateProgressHud) refs.battleGateProgressHud.hidden = true;
+      if (state.bounty.mine) { buildMineMap(); startMineRaid(); }
     }
     state.fleetBuff = window.computeFleetBuff?.(fleet.main.map(entry => entry.ship)) || { hp: 0, damage: 0, speed: 0, reduction: 0 };
     fleet.main.forEach(entry => createAlly(entry.ship, entry.slot, false));
@@ -2965,6 +2967,8 @@
       if (state.tapaoColony) updateTapaoColonyTurrets(dt);
       if (state.tapaoGateMap) updateTapaoGateMap(dt);
       if (state.neptuneBase) updateNeptuneBase(dt);
+      if (state.mineMap) positionMineMap();
+      if (state.mineRaid) updateMineRaid(dt);
       if (state.goldenSpire) updateGoldenSpire(dt);
       updateAsmanCarrierCalls();
       updateToxicPoison(dt);
@@ -11268,6 +11272,12 @@
       takenPackets = Math.floor(share);
       target.modeRemainder = share - takenPackets;
     }
+    // 토륨광산 토벌: 보호막 발전기가 살아 있으면 덜 받고, 광석 하역 틈에는 더 받는다.
+    if (state.mineRaid && target === state.boss) {
+      const share = takenPackets * mineRaidBossTaken() + (target.mineRemainder || 0);
+      takenPackets = Math.floor(share);
+      target.mineRemainder = share - takenPackets;
+    }
     const absorbed = Math.min(Math.max(0, Number(target.enemyShield) || 0), takenPackets);
     if (absorbed > 0) {
       target.enemyShield = Math.max(0, target.enemyShield - absorbed);
@@ -11313,6 +11323,10 @@
     target.healthBar.style.width = `${Math.max(0, target.hp / Math.max(1, target.maxHp) * 100)}%`;
     if (target.kind === 'pirate') {
       if (target.hp <= 0) destroyPirate(target);
+      return;
+    }
+    if (target.kind === 'mine-hazard') {
+      if (target.hp <= 0) destroyMineHazard(target);
       return;
     }
     if (target.hp <= 0) destroyNormalEnemy(target);
@@ -13952,6 +13966,193 @@
     }
   }
 
+  // 토륨광산 토벌: 광산 그림을 바닥에 깔고, 제한시간 동안 아래에서 위로 천천히 흘려 그림 위쪽의 해적 소굴로 다가가게 한다.
+  // 검은수염(소형·중형)은 운석군 속 우주 광산, 붉은수염(대형)은 행성 표면 노천 광산.
+  const MINE_MAPS = {
+    black: { src: 'thorium-mine-bg-a.webp', w: 836, h: 1881 },
+    red: { src: 'thorium-mine-bg-b.webp', w: 836, h: 1882 }
+  };
+  function buildMineMap() {
+    const ground = createTapaoGroundLayer();
+    const map = document.createElement('div');
+    map.className = 'nep-map mine-map';
+    const spec = MINE_MAPS[state.bounty?.pirate] || MINE_MAPS.black;
+    map.innerHTML = `<img src="${spec.src}" alt="" />`;
+    ground.append(map);
+    state.mineMap = { el: map, spec, w: 0, h: 0 };
+    refs.viewport?.classList.add('mine-battle');
+    positionMineMap();
+  }
+  function positionMineMap() {
+    const map = state.mineMap;
+    if (!map) return;
+    syncTapaoGroundLayer();
+    const { fieldWidth, fieldHeight } = tapaoField();
+    const spec = map.spec;
+    const w = Math.max(fieldWidth, fieldHeight * spec.w / spec.h);
+    if (Math.abs(w - map.w) > .5) {
+      map.w = w; map.h = w * spec.h / spec.w;
+      map.el.style.cssText = `width:${w}px;height:${map.h}px;left:${(fieldWidth - w) / 2}px`;
+    }
+    const t = Math.min(1, state.elapsed / Math.max(1, Number(state.bounty?.limit) || 60));
+    map.el.style.top = `${((fieldHeight - map.h) * (1 - t)).toFixed(1)}px`;
+  }
+
+  // ── 토륨광산 토벌: 해적의 반격 ──
+  // ① 기뢰 살포: 해적이 기뢰를 뿌리고, 기뢰는 아군 함선 하나를 따라 내려와 닿으면 터진다.
+  // ② 보호막 발전기: 해적 양옆의 발전기가 하나라도 살아 있으면 해적이 받는 피해가 줄어든다. 부서지면 정해진 시간 뒤 다시 세운다.
+  // ③ 광석 하역 틈: 정해진 간격으로 몇 초 동안 해적이 받는 피해가 늘어난다(큰 기술을 쓸 때).
+  // ④ 채굴 폭약: 경고가 뜬 뒤 함대 전체에 피해를 준다.
+  // ⑤ 붉은수염 돌진: 정해진 간격으로 돌진해 함대 전체에 피해를 준다.
+  // 피해(rate)는 맞는 함선 최대 내구도의 비율이라 함대가 강해도 위협이 된다. 시간은 모두 전투 시간(ms)이다. 우리 함선은 사거리 안의 기뢰 → 발전기 → 해적 순으로 쏜다(alliedTargetsInRange).
+  const MINE_RAID_WINDOW = { every: 20000, first: 15000, duration: 5000, taken: 2 };
+  const MINE_RAID = {
+    small: { mines: { every: 6000, first: 4000, count: 3, hp: 4000, rate: .04, speed: .1 }, window: MINE_RAID_WINDOW },
+    medium: { mines: { every: 6000, first: 4000, count: 3, hp: 6000, rate: .05, speed: .11 }, generators: { hp: 40000, taken: .4, rebuild: 25000 }, window: MINE_RAID_WINDOW, blast: { every: 15000, first: 10000, warn: 1500, rate: .08 } },
+    large: { mines: { every: 5000, first: 3000, count: 4, hp: 9000, rate: .06, speed: .12 }, generators: { hp: 80000, taken: .4, rebuild: 25000 }, window: MINE_RAID_WINDOW, blast: { every: 14000, first: 9000, warn: 1500, rate: .12 }, charge: { every: 12000, first: 8000, rate: .1 } }
+  };
+  window.MINE_RAID_RULES = MINE_RAID;
+  function mineRaidSize(bounty) {
+    if (MINE_RAID[bounty?.size]) return bounty.size;
+    const hp = Number(bounty?.hp) || 0;
+    return hp >= 15e6 ? 'large' : hp >= 5e6 ? 'medium' : 'small';
+  }
+  function startMineRaid() {
+    const size = mineRaidSize(state.bounty), spec = MINE_RAID[size];
+    state.mineHazards = [];
+    state.mineRaid = { size, spec, serial: 0, nextMine: spec.mines.first, nextWindow: spec.window.first, windowUntil: 0, nextBlast: spec.blast ? spec.blast.first : Infinity, blastAt: 0, nextCharge: spec.charge ? spec.charge.first : Infinity, generators: null, mineAnnounced: false };
+  }
+  const mineRaidNow = () => state.elapsed * 1000;
+  function mineRaidBossTaken() {
+    const raid = state.mineRaid;
+    if (!raid) return 1;
+    let factor = 1;
+    if (raid.generators?.some(unit => !unit.dead)) factor *= raid.spec.generators.taken;
+    if (raid.windowUntil && mineRaidNow() < raid.windowUntil) factor *= raid.spec.window.taken;
+    return factor;
+  }
+  function spawnMineHazard(type, x, y, hp) {
+    const raid = state.mineRaid;
+    raid.serial += 1;
+    const unit = { id: `mine-${type}-${raid.serial}`, kind: 'mine-hazard', hazard: type, name: type === 'mine' ? '해적 기뢰' : '보호막 발전기', x, y, hp, maxHp: hp, dead: false, deployed: true, stun: 0 };
+    const element = document.createElement('div');
+    element.className = `enemy-unit mine-hazard mine-hazard-${type}`;
+    element.innerHTML = '<i class="mine-hazard-core"></i><span class="enemy-hp"><i></i></span>';
+    element.style.left = percent(x);
+    element.style.top = percent(y);
+    refs.enemyLayer.append(element);
+    unit.el = element;
+    unit.healthBar = element.querySelector('.enemy-hp i');
+    state.mineHazards.push(unit);
+    return unit;
+  }
+  function syncMineShield() {
+    const boss = state.boss;
+    if (!boss?.el) return;
+    const on = Boolean(state.mineRaid?.generators?.some(unit => !unit.dead));
+    let ring = boss.el.querySelector('.mine-boss-shield');
+    if (on && !ring) { ring = document.createElement('i'); ring.className = 'mine-boss-shield'; boss.el.append(ring); }
+    if (!on) ring?.remove();
+  }
+  function destroyMineHazard(unit) {
+    if (!unit || unit.dead) return;
+    unit.dead = true;
+    unit.el?.classList.add('destroyed');
+    createExplosion(pointOf(unit), '');
+    schedule(() => unit.el?.remove(), 380);
+    if (unit.hazard === 'generator') {
+      unit.rebuildAt = mineRaidNow() + state.mineRaid.spec.generators.rebuild;
+      if (!state.mineRaid.generators.some(item => !item.dead)) {
+        announce('보호막 발전기 파괴 · 해적 방어막 해제', 'friendly');
+        syncMineShield();
+      }
+    }
+  }
+  function explodeMine(unit, ally) {
+    unit.dead = true;
+    createExplosion(pointOf(unit), '');
+    unit.el?.remove();
+    dealAllyDamage(ally, Math.round((Number(ally.maxHp) || 0) * state.mineRaid.spec.mines.rate), null);
+  }
+  function updateMineRaid(dt) {
+    const raid = state.mineRaid, spec = raid.spec, now = mineRaidNow(), boss = state.boss;
+    const allies = state.allies.filter(ally => !ally.dead);
+    if (!boss || boss.dead || boss.entryTime > 0 || !allies.length) return;
+    const homeY = boss.homeY ?? boss.entryTargetY ?? boss.y;
+    // ② 보호막 발전기
+    if (spec.generators && !raid.generators) {
+      raid.generators = [-1, 1].map(side => spawnMineHazard('generator', .5 + side * .36, homeY + .07, spec.generators.hp));
+      announce('보호막 발전기 가동 · 해적이 받는 피해 감소', 'boss');
+      syncMineShield();
+    }
+    raid.generators?.forEach((unit, index) => {
+      if (!unit.dead || !unit.rebuildAt || now < unit.rebuildAt) return;
+      raid.generators[index] = spawnMineHazard('generator', unit.x, unit.y, spec.generators.hp);
+      announce('보호막 발전기 재가동', 'boss');
+      syncMineShield();
+    });
+    // ① 기뢰 살포
+    if (now >= raid.nextMine) {
+      raid.nextMine += spec.mines.every;
+      const count = spec.mines.count;
+      for (let index = 0; index < count; index += 1) {
+        const unit = spawnMineHazard('mine', Math.min(.92, Math.max(.08, boss.x + (index - (count - 1) / 2) * .14)), boss.y + .08, spec.mines.hp);
+        unit.target = allies[index % allies.length];
+      }
+      if (!raid.mineAnnounced) { raid.mineAnnounced = true; announce('해적 · 기뢰 살포', 'boss'); }
+    }
+    const { fieldWidth, fieldHeight } = tapaoField();
+    const aspect = fieldWidth / fieldHeight;
+    state.mineHazards.forEach(unit => {
+      if (unit.dead || unit.hazard !== 'mine') return;
+      if (!unit.target || unit.target.dead) unit.target = allies[Math.floor(Math.random() * allies.length)];
+      const goal = pointOf(unit.target);
+      const dx = (goal.x - unit.x) * aspect, dy = goal.y - unit.y, dist = Math.hypot(dx, dy);
+      if (dist < .045) { explodeMine(unit, unit.target); return; }
+      const step = Math.min(dist, spec.mines.speed * dt / 1000);
+      unit.x += dx / dist * step / aspect;
+      unit.y += dy / dist * step;
+      unit.el.style.left = percent(unit.x);
+      unit.el.style.top = percent(unit.y);
+    });
+    // ③ 광석 하역 틈
+    if (now >= raid.nextWindow) {
+      raid.nextWindow += spec.window.every;
+      raid.windowUntil = now + spec.window.duration;
+      boss.el?.classList.add('mine-exposed');
+      announce(`광석 하역 중 · ${spec.window.duration / 1000}초 동안 해적이 받는 피해 ${spec.window.taken}배`, 'friendly');
+    }
+    if (raid.windowUntil && now >= raid.windowUntil) {
+      raid.windowUntil = 0;
+      boss.el?.classList.remove('mine-exposed');
+    }
+    // ④ 채굴 폭약
+    if (spec.blast) {
+      if (!raid.blastAt && now >= raid.nextBlast) {
+        raid.nextBlast += spec.blast.every;
+        raid.blastAt = now + spec.blast.warn;
+        announce('채굴 폭약 감지 · 곧 폭파됩니다', 'boss');
+        allies.forEach(ally => {
+          const ring = document.createElement('i');
+          ring.className = 'mine-blast-warn';
+          ally.el?.append(ring);
+          schedule(() => ring.remove(), spec.blast.warn);
+        });
+      }
+      if (raid.blastAt && now >= raid.blastAt) {
+        raid.blastAt = 0;
+        allies.forEach(ally => { createExplosion(pointOf(ally), ''); dealAllyDamage(ally, Math.round((Number(ally.maxHp) || 0) * spec.blast.rate), null); });
+        shakeBattlefield();
+      }
+    }
+    // ⑤ 붉은수염 돌진
+    if (spec.charge && now >= raid.nextCharge) {
+      raid.nextCharge += spec.charge.every;
+      boss.meleePending = (boss.meleePending || 0) + 1;
+    }
+    if (state.mineHazards.length > 40) state.mineHazards = state.mineHazards.filter(unit => !unit.dead || unit.hazard === 'generator');
+  }
+
   // ── 현상수배 보스: 우주해적 검은수염 (일반 적 없이 보스 한 척, 제한시간 안에 격파) ──
     function spawnBlackbeard() {
     if (!state?.bounty || state.boss || state.status !== 'combat') return;
@@ -14040,7 +14241,7 @@
   }
 
   function redbeardStrike(boss, spec) {
-    state.allies.filter(ally => !ally.dead).forEach(ally => dealAllyDamage(ally, spec.damage, boss));
+    state.allies.filter(ally => !ally.dead).forEach(ally => dealAllyDamage(ally, spec.rate ? Math.round((Number(ally.maxHp) || 0) * spec.rate) : spec.damage, boss));
     shakeBattlefield();
     redbeardStrikeFx(boss);
     boss.el?.classList.add('redbeard-strike');
@@ -14050,7 +14251,8 @@
   function updateBlackbeardAttack(boss, dt) {
     boss.lifetime += dt;
     if (state.bounty?.pirate !== 'red') return;
-    const spec = REDBEARD[state.bounty.stage];
+    // 토륨광산 토벌(대형)은 체력 구간 대신 정해진 간격으로 돌진한다(updateMineRaid 가 돌진을 쌓는다).
+    const spec = state.mineRaid?.spec.charge ? { thresholds: [], rate: state.mineRaid.spec.charge.rate } : REDBEARD[state.bounty.stage];
     if (!spec) return;
     if (boss.entryTime > 0) { boss.el.style.top = percent(boss.y); return; }
     boss.homeY ??= boss.entryTargetY;
@@ -14532,6 +14734,7 @@
     if (state.boss && !state.boss.dead && !state.boss.machineAirborne) normal.push(state.boss);
     state.midBosses?.forEach(monster => { if (!monster.dead && !monster.concealed) normal.push(monster); });
     state.pirates?.forEach(pirate => { if (!pirate.dead && !pirate.escaped) normal.push(pirate); });
+    state.mineHazards?.forEach(unit => { if (!unit.dead) normal.push(unit); });
     return normal;
   }
 
@@ -14549,6 +14752,13 @@
     if (isGoldenSpireOperation()) {
       const beasts = inRange.filter(target => target.variant === 'four-wing-beast');
       if (beasts.length) return beasts;
+    }
+    // 토륨광산 토벌: 사거리 안의 기뢰를 먼저, 그다음 보호막 발전기를 쏜다.
+    if (state.mineRaid) {
+      const mines = inRange.filter(target => target.hazard === 'mine');
+      if (mines.length) return mines;
+      const generators = inRange.filter(target => target.hazard === 'generator');
+      if (generators.length) return generators;
     }
     return inRange;
   }

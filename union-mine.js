@@ -45,7 +45,7 @@
     invalidate();
     if (!(window.getFleetAssignments?.() || []).slice(0, 3).some(Boolean)) throw new Error('함대관리에서 주력 함선을 먼저 편성하세요.');
     const res = await api('raid', { mine: mine.id });
-    const operation = { chapter: 1, region: 'bounty', regionName: '토륨광산', regionEn: 'THORIUM MINE', gate: 1, bounty: { stage: 1, reward: 0, gold: 0, ...res.pirate, mine: { battleId: res.battleId, name: res.mine.name } } };
+    const operation = { chapter: 1, region: 'bounty', regionName: '토륨광산', regionEn: 'THORIUM MINE', gate: 1, bounty: { stage: 1, reward: 0, gold: 0, ...res.pirate, size: mine.size, mine: { battleId: res.battleId, name: res.mine.name } } };
     window.battleOperation = operation;
     window.show?.('battle');
     requestAnimationFrame(() => window.prepareBattle?.(operation));
@@ -223,11 +223,13 @@
     return panel('도전 신청 <small>CHALLENGE</small>', action);
   }
 
+  // 광산 크기별 해적의 반격(전투 규칙은 battle-engine.js MINE_RAID).
+  const RAID_COUNTER = { small: '기뢰 살포 · 광석 하역 틈', medium: '기뢰 살포 · 보호막 발전기 · 광석 하역 틈 · 채굴 폭약', large: '기뢰 살포 · 보호막 발전기 · 광석 하역 틈 · 채굴 폭약 · 붉은수염 돌진' };
   function raidDetail(panel, mine, left) {
     const total = mine.pirate.hp, percent = percentOf(mine.myTotal, total), u = data.union;
     const reason = !u ? '연합 필요' : u.level < mine.minLevel ? `연합 Lv.${mine.minLevel} 필요` : !mine.canTake ? '더 큰 광산만 가능' : u.inWar ? '쟁탈전 진행 중' : left <= 0 ? '오늘 출격 완료' : '';
     const canSweep = !reason && mine.myBest > 0;
-    const main = panel('우주해적 토벌 <small class="ko">연합원이 함께 해적 체력을 깎습니다</small>', `<div class="tm-gauge"><strong>${percentText(percent)}<small>%</small></strong><div><span>우리 연합 합계 피해</span><b>${num(mine.myTotal)} <small>/ ${num(total)}</small></b></div></div>${bar(percent, 'big')}<div class="tm-stats">${stat('제한 시간', `${num(mine.pirate.limit)}초`)}${stat('남은 출격', `${num(left)}회`)}${stat('내 최고', num(mine.myBest))}</div>${bar(percentOf(mine.myBest, mine.recordCap), 'thin')}<p class="tm-note">내 기록은 ${num(mine.recordCap)}까지 합계에 반영됩니다.</p>${u?.heldMine && mine.canTake ? `<p class="tm-warn">점령하면 ${esc(u.heldMine)}은 해적에게 돌아갑니다.</p>` : ''}<div class="tm-actions"><button type="button" class="fac-btn tm-cta" data-mine-raid="${esc(mine.id)}" ${reason ? 'disabled' : ''}>${reason || '토벌 출격'}</button>${canSweep ? `<button type="button" class="tm-sub-btn" data-mine-sweep="${esc(mine.id)}">건너뛰기</button>` : ''}</div>${rules('규칙 보기', `연합원 각자의 최고 피해를 모두 더해 해적 체력에 이르면 점령합니다. 1인 기록은 해적 체력의 ${num(data.rules.recordCapPercent)}%까지 반영하고, 다시 출격하면 더 높은 기록만 남습니다. 건너뛰기는 출격 1회를 쓰고 CREDIT만 받으며 기록은 그대로입니다.`)}`);
+    const main = panel('우주해적 토벌 <small class="ko">연합원이 함께 해적 체력을 깎습니다</small>', `<div class="tm-gauge"><strong>${percentText(percent)}<small>%</small></strong><div><span>우리 연합 합계 피해</span><b>${num(mine.myTotal)} <small>/ ${num(total)}</small></b></div></div>${bar(percent, 'big')}<div class="tm-stats">${stat('제한 시간', `${num(mine.pirate.limit)}초`)}${stat('남은 출격', `${num(left)}회`)}${stat('내 최고', num(mine.myBest))}</div>${bar(percentOf(mine.myBest, mine.recordCap), 'thin')}<p class="tm-note">내 기록은 ${num(mine.recordCap)}까지 합계에 반영됩니다.</p>${RAID_COUNTER[mine.size] ? `<p class="tm-note">해적 반격: ${RAID_COUNTER[mine.size]}</p>` : ""}${u?.heldMine && mine.canTake ? `<p class="tm-warn">점령하면 ${esc(u.heldMine)}은 해적에게 돌아갑니다.</p>` : ''}<div class="tm-actions"><button type="button" class="fac-btn tm-cta" data-mine-raid="${esc(mine.id)}" ${reason ? 'disabled' : ''}>${reason || '토벌 출격'}</button>${canSweep ? `<button type="button" class="tm-sub-btn" data-mine-sweep="${esc(mine.id)}">건너뛰기</button>` : ''}</div>${rules('규칙 보기', `연합원 각자의 최고 피해를 모두 더해 해적 체력에 이르면 점령합니다. 1인 기록은 해적 체력의 ${num(data.rules.recordCapPercent)}%까지 반영하고, 다시 출격하면 더 높은 기록만 남습니다. 건너뛰기는 출격 1회를 쓰고 CREDIT만 받으며 기록은 그대로입니다.`)}`);
     const race = mine.racers.length ? panel('연합 경쟁 <small>RACE</small>', `<ol class="tm-rank">${mine.racers.map((racer, index) => `<li class="${racer.mine ? 'me' : ''}"><span class="tm-rank-no">${index + 1}</span><div><span class="tm-line"><span>${esc(racer.name)}${racer.mine ? ' · 우리' : ''}</span><b>${percentText(percentOf(racer.total, total))}%</b></span>${bar(percentOf(racer.total, total))}</div></li>`).join('')}</ol>`) : '';
     const records = mine.records.length ? panel('우리 연합 최고 기록 <small>상위 5명</small>', `<ol class="tm-rank">${mine.records.map((row, index) => `<li class="${row.me ? 'me' : ''}"><span class="tm-rank-no">${index + 1}</span><div><span class="tm-line"><span>${esc(row.name)}</span><b>${num(row.best)}</b></span>${bar(percentOf(row.best, mine.recordCap))}</div></li>`).join('')}</ol>`) : '';
     return `${main}${race}${records}`;
