@@ -1140,6 +1140,8 @@ function initializeFleetFormation(){
   const pendingFrigates=new Set();
   const frigateTaken=ship=>ship?.type==='frigate'&&(ownsFrigate(ship)||pendingFrigates.has(shipKey(ship)));
   window.isFrigateOwned=name=>ownsFrigate(availableFleetShips.find(ship=>ship.type==='frigate'&&ship.name===name));
+  // 업적 기록용 함대 집계: 파견 중인 함선도 보유로 센다. owned=서로 다른 함선 수, legend=L급 함선 척수, fiveStar=5성을 달성한 함선 종류 수.
+  window.getAchievementFleetStats=()=>{let owned=0,legend=0,fiveStar=0,frigates=0,frigateTotal=0;availableFleetShips.forEach(ship=>{if(ship.type==='frigate'){frigateTotal+=1;if(ownsFrigate(ship)){owned+=1;frigates+=1;}return;}const variants=normalizedVariants(ship).filter(item=>item.copies>0);if(!variants.length)return;owned+=1;legend+=variants.filter(item=>(item.rarity||ship.rarity)==='L').reduce((sum,item)=>sum+item.copies,0);if(variants.some(item=>item.stars>=5))fiveStar+=1;});return {owned,total:availableFleetShips.length,legend,fiveStar,frigates,frigateTotal};};
   const firstTokenEventKey='starfleet-first-token-event-v1';
   window.purchaseFirstTokenEvent=()=>{
     if(localStorage.getItem(firstTokenEventKey)==='claimed')return {ok:false,reason:'이미 구매한 이벤트입니다.'};
@@ -1905,6 +1907,9 @@ function initializePlanetCampaign() {
     for(const [key,r] of Object.entries(chapterRegions(chapter)))record.progress[key]=Math.max(0,Math.min(r.count,Number(record.progress[key])||0));
     return {progress:record.progress,ratings:record.ratings,scenario:false};
   }
+  // 업적 '은하 개척자': 난이도마다(시나리오·악몽·이후 추가 난이도) 첫 관문을 깬 작전 구역을 개방한 구역으로 센다.
+  // hardGates = 악몽 이상 난이도에서 깬 관문 수(업적 '악몽 정복자'), threeStars = 모든 난이도에서 별 3개를 받은 관문 수(업적 '완벽한 지휘').
+  window.getOpenedZoneStats=()=>{let opened=0,total=0,hardGates=0,threeStars=0;DIFFICULTIES.forEach(difficulty=>{const open=difficultyUnlocked(difficulty),scenario=isScenarioId(difficulty.id),stars=new Set();chapterNumbers.forEach(chapter=>{const ratings=scenario?scenarioRatings(chapter):recordOf(difficulty.id).ratings;if(open)Object.entries(ratings||{}).forEach(([key,value])=>{if(/-\d+$/.test(key)&&Number(value)>=3)stars.add(key);});Object.entries(chapterRegions(chapter)).forEach(([key,region])=>{total+=1;if(!open)return;const cleared=Math.min(region.count,Number((scenario?scenarioProgress(chapter):recordOf(difficulty.id).progress)?.[key])||0);if(cleared>=1)opened+=1;if(!scenario)hardGates+=cleared;});});threeStars+=stars.size;});return {opened,total,hardGates,threeStars};};
   function difficultyMode(id,chapter,key,number){
     const difficulty=difficultyOf(id),table=difficulty.enemy[chapter]||difficulty.enemy[Math.max(...Object.keys(difficulty.enemy).map(Number))];
     const count=chapterRegions(chapter)[key].count,ramp=1+difficulty.ramp*(number-1)/Math.max(1,count-1);

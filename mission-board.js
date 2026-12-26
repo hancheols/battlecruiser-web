@@ -6,8 +6,8 @@
       id: 'daily', label: 'DAILY', code: 'DAILY OPERATIONS', reset: '갱신 13H 42M',
       missions: [
         { id: 'research', icon: '⌬', title: '첫 연구', detail: '연구실에서 연구 1회 완료', tiers: [{ goal: 1, reward: { gold: 1500, thorium: 20 } }] },
-        { id: 'patrol', icon: '◎', title: '전선 순찰', detail: '전선 전투 3회 완료', tiers: [{ goal: 3, reward: { gold: 2400, thorium: 30 } }] },
-        { id: 'sweep', icon: '✦', title: '함대 소탕', detail: '적 함선 50기 격파', tiers: [{ goal: 50, reward: { gold: 3000, thorium: 40 } }] },
+        { id: 'patrol', icon: '◎', title: '전선 순찰', detail: '전선 전투 또는 함대 동원령 3회 완료', tiers: [{ goal: 3, reward: { gold: 2400, thorium: 30 } }] },
+        { id: 'sweep', icon: '✦', title: '함대 소탕', detail: '적 50기 격파 (함대 동원령 포함)', tiers: [{ goal: 50, reward: { gold: 3000, thorium: 40 } }] },
         { id: 'resource', icon: '▰', title: '자원 확보', detail: '골드 2,000 획득', tiers: [{ goal: 2000, reward: { gold: 1800, thorium: 30 } }] },
         { id: 'scan', icon: '◇', title: '함선 탐색', detail: '함선 탐색 1회 완료', tiers: [{ goal: 1, reward: { gold: 2700, thorium: 40 } }] },
         { id: 'sortie', icon: '➤', title: '신속 출격', detail: '프리깃 함선 1회 출격', tiers: [{ goal: 1, reward: { gold: 2100, thorium: 30 } }] },
@@ -42,36 +42,76 @@
     {
       id: 'achievement', label: 'ACHIEVEMENT', code: 'SERVICE RECORD', reset: '누적 기록',
       missions: [
-        { id: 'first-sortie', icon: '➤', title: '첫 출항', detail: '전투 1회 완료', tiers: [{ goal: 1, reward: { gold: 1000, thorium: 5 } }] },
-        { id: 'veteran', icon: '★', title: '백전노장', detail: '전투 {goal}회 완료', tiers: [
+        { id: 'veteran', icon: '★', title: '백전노장', detail: '전투 {goal}회 완료', metric: 'battles', tiers: [
           { goal: 100, reward: { gold: 10000, thorium: 30 } },
           { goal: 200, reward: { gold: 20000, thorium: 60 } },
           { goal: 500, reward: { gold: 40000, thorium: 120 } }
         ] },
-        { id: 'collector', icon: '▦', title: '함선 수집가', detail: '서로 다른 함선 {goal}종 획득', tiers: [
-          { goal: 20, reward: { gold: 8000, thorium: 25 } },
-          { goal: 40, reward: { gold: 16000, thorium: 50 } }
+        // 함선 종류 수에 맞춰 10종 단위 단계를 만든다(buildDynamicTiers).
+        { id: 'collector', icon: '▦', title: '함선 수집가', detail: '서로 다른 함선 {goal}종 획득', metric: 'ships-owned', tiers: [{ goal: 10, reward: { gold: 4000, thorium: 12 } }] },
+        { id: 'legend', icon: '♛', title: '전설의 기함', detail: 'L급 함선 {goal}척 획득', metric: 'legend-ships', tiers: [
+          { goal: 1, reward: { gold: 12000, thorium: 40 } },
+          { goal: 5, reward: { gold: 24000, thorium: 80 } },
+          { goal: 10, reward: { gold: 40000, thorium: 120 } },
+          { goal: 15, reward: { gold: 60000, thorium: 180 } }
         ] },
-        { id: 'legend', icon: '♛', title: '전설의 기함', detail: 'L급 함선 1척 획득', tiers: [{ goal: 1, reward: { gold: 12000, thorium: 40 } }] },
-        { id: 'max-level', icon: '▲', title: '극한 강화', detail: '함선 레벨 {goal} 달성', tiers: [
-          { goal: 30, reward: { gold: 8000, thorium: 25 } },
-          { goal: 50, reward: { gold: 15000, thorium: 45 } }
+        { id: 'max-level', icon: '▲', title: '극한 강화', detail: '5성 함선 {goal}종 달성', metric: 'five-star-ships', tiers: [
+          { goal: 1, reward: { gold: 8000, thorium: 25 } },
+          { goal: 5, reward: { gold: 15000, thorium: 45 } },
+          { goal: 10, reward: { gold: 25000, thorium: 75 } },
+          { goal: 20, reward: { gold: 40000, thorium: 120 } }
         ] },
-        { id: 'weapons', icon: '⌖', title: '무장 전문가', detail: '무기 {goal}종 획득', tiers: [
-          { goal: 50, reward: { gold: 10000, thorium: 30 } },
-          { goal: 100, reward: { gold: 20000, thorium: 60 } }
+        // 무기 연구 50회마다 한 단계(1,000회까지 20단계).
+        { id: 'weapons', icon: '⌖', title: '무장 전문가', detail: '무기 연구 {goal}회 완료', metric: 'weapon-research', tiers: Array.from({ length: 20 }, (_, i) => ({ goal: 50 * (i + 1), reward: { gold: 10000 * (i + 1), thorium: 30 * (i + 1) } })) },
+        // 1단계는 정식 연합 가입, 2단계부터는 CREDIT 누적 획득량.
+        { id: 'alliance', icon: '⬡', title: '연합의 일원', detail: '연합 CREDIT 누적 {goal} 획득', metric: tier => tier.metric || 'union-earned', tiers: [
+          { goal: 1, metric: 'union-joined', detail: '지구연합에 가입', reward: { gold: 2500, thorium: 10 } },
+          { goal: 500, reward: { gold: 5000, thorium: 20 } },
+          { goal: 2000, reward: { gold: 10000, thorium: 40 } },
+          { goal: 5000, reward: { gold: 20000, thorium: 70 } },
+          { goal: 10000, reward: { gold: 30000, thorium: 100 } },
+          { goal: 20000, reward: { gold: 50000, thorium: 150 } }
         ] },
-        { id: 'alliance', icon: '⬡', title: '연합의 일원', detail: '지구연합에 가입', tiers: [{ goal: 1, reward: { gold: 2500, thorium: 10 } }] },
-        { id: 'arena', icon: '♜', title: '아레나 도전자', detail: '아레나 전투 {goal}회 참가', tiers: [
+        { id: 'arena', icon: '♜', title: '아레나 도전자', detail: '아레나 전투 {goal}회 참가', metric: 'arena-battles', tiers: [
           { goal: 100, reward: { gold: 12000, thorium: 35 } },
           { goal: 200, reward: { gold: 24000, thorium: 70 } },
           { goal: 500, reward: { gold: 50000, thorium: 150 } }
         ] },
-        { id: 'explorer', icon: '◉', title: '은하 개척자', detail: '작전 구역 {goal}개 해방', tiers: [
-          { goal: 10, reward: { gold: 16000, thorium: 50 } },
-          { goal: 20, reward: { gold: 32000, thorium: 100 } }
+        // 모든 난이도의 작전 구역 수에 맞춰 10개 단위 단계를 만든다(buildDynamicTiers).
+        { id: 'explorer', icon: '◉', title: '은하 개척자', detail: '작전 구역 {goal}개 개방 (악몽 이상 난이도 포함)', metric: 'zones-opened', tiers: [{ goal: 10, reward: { gold: 16000, thorium: 50 } }] },
+        { id: 'mobilization', icon: '⚐', title: '동원령 돌파', detail: '함대 동원령 {goal}관문 돌파', metric: 'mobilization-gates', tiers: [
+          { goal: 5, reward: { gold: 10000, thorium: 30 } },
+          { goal: 10, reward: { gold: 20000, thorium: 60 } },
+          { goal: 20, reward: { gold: 40000, thorium: 120 } }
         ] },
-        { id: 'wealth', icon: '▰', title: '은하의 자산가', detail: '골드 누적 {goal} 획득', tiers: [
+        { id: 'nightmare', icon: '✠', title: '악몽 정복자', detail: '악몽 이상 난이도 관문 {goal}개 클리어', metric: 'hard-gates', tiers: [
+          { goal: 50, reward: { gold: 20000, thorium: 60 } },
+          { goal: 100, reward: { gold: 40000, thorium: 120 } },
+          { goal: 200, reward: { gold: 80000, thorium: 240 } }
+        ] },
+        { id: 'perfect', icon: '✪', title: '완벽한 지휘', detail: '별 3개 관문 {goal}개 달성', metric: 'three-star-gates', tiers: [
+          { goal: 50, reward: { gold: 10000, thorium: 30 } },
+          { goal: 100, reward: { gold: 20000, thorium: 60 } },
+          { goal: 200, reward: { gold: 40000, thorium: 120 } }
+        ] },
+        { id: 'bounty', icon: '☩', title: '현상금 사냥꾼', detail: '현상수배 해적 {goal}회 격파', metric: 'bounty-wins', tiers: [
+          { goal: 10, reward: { gold: 10000, thorium: 30 } },
+          { goal: 50, reward: { gold: 30000, thorium: 90 } },
+          { goal: 100, reward: { gold: 60000, thorium: 180 } }
+        ] },
+        { id: 'mine', icon: '◈', title: '광산 개척', detail: '연합 광산 토벌 {goal}회 출격', metric: 'mine-raids', tiers: [
+          { goal: 1, reward: { gold: 3000, thorium: 10 } },
+          { goal: 10, reward: { gold: 15000, thorium: 45 } },
+          { goal: 30, reward: { gold: 40000, thorium: 120 } }
+        ] },
+        { id: 'attendance', icon: '◷', title: '꾸준한 함장', detail: '누적 출석 {goal}일', metric: 'login-days', tiers: [
+          { goal: 7, reward: { gold: 7000, thorium: 20 } },
+          { goal: 30, reward: { gold: 30000, thorium: 90 } },
+          { goal: 100, reward: { gold: 100000, thorium: 300 } }
+        ] },
+        // 프리깃 종류 수에 맞춰 목표를 정한다(buildFrigateTier).
+        { id: 'frigates', icon: '⟁', title: '프리깃 수집', detail: '프리깃 전종 {goal}척 획득', metric: 'frigates-owned', tiers: [{ goal: 1, reward: { gold: 20000, thorium: 60 } }] },
+        { id: 'wealth', icon: '▰', title: '은하의 자산가', detail: '골드 누적 {goal} 획득', metric: 'gold-earned', tiers: [
           { goal: 1000000, reward: { gold: 25000, thorium: 75 } },
           { goal: 10000000, reward: { gold: 60000, thorium: 180 } }
         ] }
@@ -80,7 +120,7 @@
     }
   ];
 
-  const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ'];
+  const ROMAN = ['Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ', 'Ⅻ'];
   let activeCategory = 'daily';
   let opener = null;
   // 진행도와 수령 기록은 저장한다. 일일 명령은 매일 0시, 주간 명령은 매주 수요일 0시에 초기화한다.
@@ -97,15 +137,24 @@
   let store = loadStore();
   const saveStore = () => { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(store)); } catch {} };
   const ensurePeriod = category => {
-    const period = category.id === "weekly" ? weekKey() : dayKey();
+    // 업적은 누적 기록이라 기간이 없다('all'). 일일은 매일, 주간은 매주 수요일에 새로 시작한다.
+    const period = category.id === "weekly" ? weekKey() : category.id === "achievement" ? "all" : dayKey();
     const saved = store[category.id];
     if (!saved || saved.period !== period) {
-      store[category.id] = { period, progress: {}, claimed: [], milestones: [], days: [] };
+      store[category.id] = { period, progress: {}, claimed: [], milestones: [], days: [], values: {} };
       saveStore();
     }
+    if (!store[category.id].values || typeof store[category.id].values !== "object") store[category.id].values = {};
     return store[category.id];
   };
-  const progressOf = (category, mission) => Number(ensurePeriod(category).progress[mission.id]) || 0;
+  // 업적 진행도는 values[지표]에 둔다. 상태로 셀 수 있는 지표(보유 함선 등)는 지금까지의 최고값을 쓴다.
+  const achievementValues = () => ensurePeriod(categoryFor('achievement')).values;
+  const metricOf = (mission, tier) => typeof mission.metric === 'function' ? mission.metric(tier) : mission.metric || mission.id;
+  const progressOf = (category, mission) => {
+    if (category.id !== 'achievement') return Number(ensurePeriod(category).progress[mission.id]) || 0;
+    const tier = currentTier(category, mission) || mission.tiers[mission.tiers.length - 1];
+    return Number(achievementValues()[metricOf(mission, tier)]) || 0;
+  };
   const format = value => Number(value).toLocaleString('ko-KR');
   const categoryFor = id => categories.find(category => category.id === id) || categories[0];
   const claimKey = (categoryId, mission, index) => `${categoryId}:${mission.id}:${index}`;
@@ -124,7 +173,7 @@
   // 마일스톤 집계용: 한 번이라도 달성했으면 달성으로 센다(단계를 받아도 집계가 줄지 않도록)
   const achieved = (category, mission) => claimedCount(category, mission) > 0 || isComplete(category, mission);
   const tierLabel = (mission, index) => (mission.tiers.length > 1 ? ` ${ROMAN[index] || index + 1}` : '');
-  const detailFor = (mission, tier) => (mission.detail || '').replace('{goal}', format(tier.goal));
+  const detailFor = (mission, tier) => (tier.detail || mission.detail || '').replace('{goal}', format(tier.goal));
 
   const rewardMarkup = reward => {
     const items = (reward.items || []).map(item => `<span><img class="mission-item-icon" src="icons/scout-drone.png" alt=""/>탐색드론 ${format(item.amount)}</span>`).join('');
@@ -385,6 +434,7 @@
     const modal = document.getElementById('mission-modal');
     modal.hidden = false;
     document.body.classList.add('mission-open');
+    refreshAchievementState();
     renderMissionBoard();
     modal.querySelector('.mission-close')?.focus();
   };
@@ -398,6 +448,7 @@
     if (category.id !== categoryId) return;
     const mission = category.missions.find(item => item.id === missionId);
     if (!mission) return;
+    if (categoryId === 'daily' && missionId === 'arena-join') window.addAchievementValue?.('arena-battles', amount);
     const saved = ensurePeriod(category);
     const cap = mission.tiers[mission.tiers.length - 1].goal;
     saved.progress[missionId] = Math.min(cap, (Number(saved.progress[missionId]) || 0) + amount);
@@ -406,6 +457,65 @@
     const modal = document.getElementById('mission-modal');
     if (modal && !modal.hidden) renderMissionBoard();
   };
+  // ── 업적 기록 ─────────────────────────────────────────────
+  const refreshAfterValue = () => { saveStore(); syncDeckProgress(); const modal = document.getElementById('mission-modal'); if (modal && !modal.hidden) renderMissionBoard(); };
+  window.addAchievementValue = (key, amount = 1) => {
+    const add = Math.max(0, Number(amount) || 0);
+    if (!add) return;
+    const values = achievementValues();
+    values[key] = (Number(values[key]) || 0) + add;
+    refreshAfterValue();
+  };
+  const raiseAchievementValue = (key, value) => {
+    const values = achievementValues(), next = Math.max(0, Math.floor(Number(value) || 0));
+    if (next <= (Number(values[key]) || 0)) return false;
+    values[key] = next;
+    return true;
+  };
+  // 함선 수·작전 구역 수가 늘면 10 단위 단계도 함께 늘린다(이미 받은 단계 번호는 그대로).
+  const buildDynamicTiers = (missionId, total, reward) => {
+    const mission = categoryFor('achievement').missions.find(item => item.id === missionId);
+    const count = Math.max(1, Math.floor((Number(total) || 0) / 10));
+    if (!mission || mission.tiers.length === count) return;
+    mission.tiers = Array.from({ length: count }, (_, i) => ({ goal: 10 * (i + 1), reward: reward(i + 1) }));
+  };
+  const refreshAchievementState = () => {
+    let changed = false;
+    const fleet = window.getAchievementFleetStats?.();
+    if (fleet) {
+      buildDynamicTiers('collector', fleet.total, k => ({ gold: 4000 * k, thorium: 12 * k }));
+      changed = raiseAchievementValue('ships-owned', fleet.owned) || changed;
+      changed = raiseAchievementValue('legend-ships', fleet.legend) || changed;
+      changed = raiseAchievementValue('five-star-ships', fleet.fiveStar) || changed;
+      const frigateMission = categoryFor('achievement').missions.find(item => item.id === 'frigates');
+      if (frigateMission && fleet.frigateTotal > 0) frigateMission.tiers[0].goal = fleet.frigateTotal;
+      changed = raiseAchievementValue('frigates-owned', fleet.frigates) || changed;
+    }
+    const zones = window.getOpenedZoneStats?.();
+    if (zones) {
+      buildDynamicTiers('explorer', zones.total, k => ({ gold: 16000 * k, thorium: 50 * k }));
+      changed = raiseAchievementValue('zones-opened', zones.opened) || changed;
+      changed = raiseAchievementValue('hard-gates', zones.hardGates) || changed;
+      changed = raiseAchievementValue('three-star-gates', zones.threeStars) || changed;
+    }
+    const mobilization = window.FleetMobilization?.clearedGates?.();
+    if (mobilization != null) changed = raiseAchievementValue('mobilization-gates', mobilization) || changed;
+    if (changed) refreshAfterValue();
+  };
+  window.addEventListener('battle-finished', event => {
+    window.addAchievementValue('battles', 1);
+    if (event.detail?.victory && event.detail.bounty && !event.detail.mine) window.addAchievementValue('bounty-wins', 1);
+  });
+  window.addEventListener('weapon-research-completed', event => window.addAchievementValue('weapon-research', Math.max(1, Number(event.detail?.count) || 1)));
+  window.addEventListener('union-record-known', event => {
+    let changed = false;
+    if (event.detail?.joined) changed = raiseAchievementValue('union-joined', 1) || changed;
+    changed = raiseAchievementValue('union-earned', event.detail?.earned) || changed;
+    if (changed) refreshAfterValue();
+  });
+  window.addEventListener('DOMContentLoaded', () => setTimeout(refreshAchievementState, 1500));
+  setInterval(refreshAchievementState, 15000);
+  window.refreshAchievementState = refreshAchievementState;
   // 함선 탐색 완료: 일일 '함선 탐색' 1회, 주간 '함대 재정비' 탐색 횟수
   window.addEventListener('ship-exploration-completed', event => {
     window.addMissionProgress('daily', 'scan', 1);
@@ -421,6 +531,9 @@
     const category = categoryFor('weekly');
     const saved = ensurePeriod(category);
     const today = dayKey();
+    // 업적 '꾸준한 함장': 날짜가 바뀐 첫 접속마다 누적 출석 +1
+    const record = ensurePeriod(categoryFor('achievement'));
+    if (record.lastLoginDay !== today) { record.lastLoginDay = today; record.values['login-days'] = (Number(record.values['login-days']) || 0) + 1; saveStore(); }
     if (saved.days.includes(today)) return;
     saved.days.push(today);
     saved.progress['login-5'] = (Number(saved.progress['login-5']) || 0) + 1;
@@ -431,7 +544,7 @@
   let lastGold = null;
   const trackGoldGain = () => {
     const gold = Number(window.gameResources?.gold) || 0;
-    if (lastGold !== null && gold > lastGold) window.addMissionProgress?.('daily', 'resource', gold - lastGold);
+    if (lastGold !== null && gold > lastGold) { window.addMissionProgress?.('daily', 'resource', gold - lastGold); window.addAchievementValue?.('gold-earned', gold - lastGold); }
     lastGold = gold;
   };
   trackGoldGain();

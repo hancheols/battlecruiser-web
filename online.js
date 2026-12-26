@@ -235,6 +235,8 @@
   let lastDev = null;
   function rememberDev(data) {
     lastDev = data.dev || null;
+    // 업적 '연합의 일원': 정식 연합 가입 여부와 CREDIT 누적 획득량을 알린다(mission-board.js).
+    window.dispatchEvent(new CustomEvent('union-record-known', { detail: { joined: Object.hasOwn(data, 'union') ? Boolean(data.union) : null, earned: Number(data.dev?.earned) || 0 } }));
     const unionLevel = data.union ? Number(data.union.level) || 1 : 0;
     try { localStorage.setItem(DEV_KEY, JSON.stringify({ account: accountId(), unionLevel, levels: data.dev?.levels || {}, cheer: data.union ? data.dev?.cheer || null : null })); } catch {}
   }

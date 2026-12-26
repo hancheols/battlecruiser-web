@@ -13898,6 +13898,8 @@
   function finishBattle(victory, reason = '') {
     if (!state || state.status === 'ended' || state.status === 'finishing') return;
     if (victory && !reason && startFinalSlowMotion()) return;
+    // 업적 '백전노장': 끝난 전투(승패 무관, 아레나·현상수배·광산 포함)를 센다.
+    window.dispatchEvent(new CustomEvent('battle-finished', { detail: { victory: Boolean(victory), arena: Boolean(state.arenaMatch), bounty: Boolean(state.bounty), mine: Boolean(state.bounty?.mine) } }));
     if (victory && !state.arenaMatch && !state.bounty) {
       // 다함급 전술: 중전함·전투순양함·구축함·프리깃을 모두 출격시킨 전투를 완료하면 +1
       const types = new Set((state.allies || []).map(ally => ally.ship?.type).filter(Boolean));

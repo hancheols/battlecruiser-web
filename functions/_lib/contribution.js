@@ -138,6 +138,7 @@ export async function devState(env, userId, unionId = null, now = Date.now()) {
   const focus = unionId ? await env.DB.prepare('SELECT node FROM union_dev_focus WHERE union_id = ?1').bind(unionId).first() : null;
   return {
     credit: Number(progress?.earned || 0) - Number(progress?.spent || 0),
+    earned: Number(progress?.earned || 0),
     today: await devGivenToday(env, userId, day(now)), dailyCap: DEV_DAILY_CAP,
     levels: Object.fromEntries(rows.map(row => [row.node, row.level])),
     invested: Object.fromEntries(rows.filter(row => row.invested > 0).map(row => [row.node, row.invested])),

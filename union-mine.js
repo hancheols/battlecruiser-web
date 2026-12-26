@@ -53,7 +53,12 @@
   // 토벌 전투가 끝나면 엔진이 부른다. 결과는 서버가 반영하고, 점령 여부를 돌려준다.
   async function finishBattle(battleId, win, damage = 0, skipped = false) {
     invalidate();
-    try { return await api('finish', { battleId, win, damage, skipped }); }
+    try {
+      const result = await api('finish', { battleId, win, damage, skipped });
+      // 업적 '광산 개척': 서버가 처음 받은 토벌 결과(소탕 포함)만 출격 1회로 센다.
+      if (result && !result.error && !result.already) window.addAchievementValue?.('mine-raids', 1);
+      return result;
+    }
     catch (error) { return { error: error.message }; }
   }
   async function startWar(mine, targetId, skip = false) {

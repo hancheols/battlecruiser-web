@@ -421,6 +421,10 @@
     if (sim.over) return;
     sim.over = true; sim.win = win; sim.reason = reason;
     saveHull(sim.allies);
+    // 일일 명령 '전선 순찰'(출격 1회)·'함대 소탕'(격파 수), 업적 '백전노장'에 동원령 전투를 넣는다.
+    window.addMissionProgress?.('daily', 'patrol', 1);
+    if (sim.killed > 0) window.addMissionProgress?.('daily', 'sweep', sim.killed);
+    window.addAchievementValue?.('battles', 1);
     if (win) { const data = read(); data.cleared = Math.max(Number(data.cleared) || 0, sim.gate); data.selected = Math.min(data.cleared + 1, sim.gate + 1); write(data); }
     updateHud(sim);
   }
@@ -590,5 +594,5 @@
     setTimeout(() => clearInterval(timer), 20000);
   }
   window.openFleetMobilization = open;
-  window.FleetMobilization = { open, close, rosterShips, gatePlan, current: () => sim };
+  window.FleetMobilization = { open, close, rosterShips, gatePlan, current: () => sim, clearedGates: () => Number(read().cleared) || 0 };
 })();
