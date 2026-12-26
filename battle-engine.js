@@ -14837,8 +14837,9 @@
     return `<img class="frigate-codex-preview" src="${escapeHtml(image)}" alt="${escapeHtml(frigate?.name || '프리깃')}" />`;
   }
 
-  // 함대 동원령(fleet-mobilization.js)이 함선의 위에서 본 그림 주소만 빌려 쓴다.
+  // 함대 동원령(fleet-mobilization.js)이 함선의 위에서 본 그림 주소와 표시 틀(회전값 확인용)을 빌려 쓴다.
   window.shipTopViewImage = ship => (topViewMarkup(ship).match(/<img[^>]*src="([^"]+)"/) || [])[1] || '';
+  window.shipTopViewMarkup = ship => topViewMarkup(ship);
   function topViewMarkup(ship) {
     const type = TYPE_LABELS[ship?.type] ? ship.type : 'destroyer';
     const variant = Math.abs(hashCode(`${ship?.type || ''}:${ship?.name || ''}`)) % 6;

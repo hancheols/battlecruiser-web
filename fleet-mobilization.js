@@ -1,6 +1,8 @@
 // 함대 동원령(시제품): 보유한 함선이 종류마다 1척씩 모두 출격해 외계 대함대와 싸우는 이벤트 관문.
 // - 출전: 함종(중전함·전투순양함·구축함)별 함선 이름마다, 파견 등으로 묶이지 않은 함선 중 가장 높은 등급·성급 1척.
-// - 전투: 캔버스 한 장에 작게 그리는 자동 전투. 기존 전투 엔진(battle-engine.js)은 쓰지 않고 함선 그림 주소만 빌린다.
+// - 전투: 캔버스 한 장에 작게 그리는 자동 전투. 기존 전투 엔진(battle-engine.js)은 쓰지 않고 함선 그림만 빌린다.
+//   스킬 없이 일반 공격만 쓴다. 무기는 모양(연출)만 다르고 피해는 대상 하나에게만 준다.
+// - 피해: 그날 입은 피해(퇴각 포함)는 남고, 한국 시간 다음 날 0시에 모두 회복된다.
 // - 수치: 함선 내구도·화력은 아레나와 같은 계산(ArenaCore.stats)을 쓴다. 적은 관문 번호로만 강해진다.
 // - 진입: 함교 아레나 버튼 아래. 정해진 시간에만 열 예정이며, 시험 기간에는 ALWAYS_OPEN 으로 계속 보인다.
 (() => {
@@ -21,18 +23,28 @@
   // 적 사거리는 모두 아군 중전함 사거리(.36)보다 짧게 둔다(적이 사거리 밖에서 일방적으로 쏘지 못하게).
   // 적 편대 종류: 개체 내구도·개체 화력은 관문 1 기준이고, 관문마다 GROWTH 배씩 강해진다.
   const SQUADS = {
-    gasimon: { label: '가시몬 편대', image: 'enemy-gasimon.png', hp: 900, dps: 26, range: .28, speed: .05, count: [6, 9] },
-    jipgemon: { label: '집게몬 돌격대', image: 'enemy-jipgemon.png', hp: 1500, dps: 60, range: .07, speed: .08, count: [5, 8] },
-    dokchimmon: { label: '독침몬 무리', image: 'enemy-dokchimmon.png', hp: 700, dps: 34, range: .26, speed: .055, count: [6, 10] },
-    suicidemon: { label: '자폭몬 떼', image: 'enemy-suicide-monster.png', hp: 600, dps: 0, burst: 900, range: .03, speed: .12, count: [4, 7] }
+    gasimon: { label: '가시몬 편대', image: 'enemy-gasimon.png', hp: 300, dps: 9.5, range: .28, speed: .05, count: [14, 20] },
+    jipgemon: { label: '집게몬 돌격대', image: 'enemy-jipgemon.png', hp: 510, dps: 22, range: .07, speed: .08, count: [10, 16] },
+    dokchimmon: { label: '독침몬 무리', image: 'enemy-dokchimmon.png', hp: 235, dps: 12, range: .26, speed: .055, count: [14, 22] },
+    suicidemon: { label: '자폭몬 떼', image: 'enemy-suicide-monster.png', hp: 220, dps: 0, burst: 340, range: .03, speed: .12, count: [8, 14] }
   };
-  const COMMANDER = { label: '외계 지휘함', image: 'enemy-red-overlord.png', hp: 60000, dps: 420, range: .3, speed: .03 };
+  const COMMANDER = { label: '외계 지휘함', image: 'enemy-red-overlord.png', hp: 40000, dps: 300, range: .3, speed: .03 };
   const GROWTH = 1.32;
   const TIME_LIMIT = 120;
   const REFIT_USES = 1;
   const ALLY_LINES = ['전 함대, 사격 개시!', '간격 유지! 대열을 무너뜨리지 마라!', '적 편대 접근 중!', '포탑 과열, 조금만 버텨!', '측면을 노린다, 집중 사격!', '여기서 물러서면 안 된다!', '탄막을 두껍게 깔아!', '지원 사격 들어간다!'];
-  const ENEMY_LINES = ['크르르… 인간의 함선이다!', '전부 삼켜라!', '키이익! 포위해!', '먹잇감이 많구나!'];
-  const COMMANDER_LINES = ['하찮은 함대로 나를 막겠다고?', '이 별의 주인은 우리다!'];
+  // 무기 연출: 함선 무기(함선 정보의 무기 칸)마다 탄 모양을 다르게 그린다. cool 은 발사 간격(초).
+  // 피해는 함선 화력으로 대상 하나에게만 준다(일반 공격). 무기는 모양만 다르다.
+  const WEAPONS = {
+    함포: { cool: .55 },
+    미사일: { cool: .9 },
+    레이저포: { cool: .45 },
+    관통레이저: { cool: 1.1 },
+    함재기: { cool: 1.4 },
+    전기: { cool: .8 }
+  };
+  // 지휘함 광역 포격: first 초 뒤부터 every 초마다 아군 한 곳을 경고(warn 초) 후 반경 안의 함선 모두에게 damage(관문 배율 적용).
+  const COMMANDER_BLAST = { first: 2.5, every: 5, warn: 1.2, radius: .12, damage: 900 };
 
   const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   const num = value => Math.round(Number(value) || 0).toLocaleString('ko-KR');
@@ -40,12 +52,17 @@
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { return {}; } };
   const write = data => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch {} };
   const readResearch = () => { try { return JSON.parse(localStorage.getItem(RESEARCH_KEY)) || {}; } catch { return {}; } };
+  // 한국 시간 날짜(YYYY-MM-DD). 이 날짜가 바뀌면 저장된 피해를 지운다.
+  const today = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const shipKeyOf = ship => `${ship.type}|${ship.name}`;
+  const readHull = () => { const data = read(); return data.day === today() && data.hull && typeof data.hull === 'object' ? data.hull : {}; };
+  const saveHull = allies => { const data = read(); data.day = today(); data.hull = { ...readHull() }; allies.forEach(a => { data.hull[a.key] = Math.max(0, Math.min(1, Math.round(a.hp / a.maxHp * 1000) / 1000)); }); write(data); };
   const rand = (min, max) => min + Math.random() * (max - min);
   const pick = list => list[Math.floor(Math.random() * list.length)];
 
   // ── 출전 함선 ─────────────────────────────────────────────────────────────
   function rosterShips() {
-    const research = readResearch();
+    const research = readResearch(), hull = readHull();
     const best = new Map();
     (window.getOwnedFleetVariants?.() || []).forEach(ship => {
       if (ship.isFrame || !TYPES.includes(ship.type) || !(Number(ship.copies) > 0)) return;
@@ -60,8 +77,27 @@
         const stats = window.ArenaCore.stats(variant, window.getArenaShipBaseStats(variant), research);
         hp = Number(stats.hp) || 0; dps = Number(stats.dps) || 0;
       } catch {}
-      return { name: ship.name, type: ship.type, rarity: ship.rarity, stars: variant.enhancementStars, hp: Math.max(1, hp), dps: Math.max(0, dps), image: window.shipTopViewImage?.(variant) || ship.image || '' };
+      const weapons = ship.type === 'destroyer' && ship.name === '판도라' ? ['미사일', '함포', '레이저포', '전기', '관통레이저'] : String(ship.profile?.[1] || '').split('·').map(value => value.replace(/\s/g, '')).filter(value => WEAPONS[value]);
+      const ratio = Object.hasOwn(hull, shipKeyOf(ship)) ? Math.max(0, Math.min(1, Number(hull[shipKeyOf(ship)]) || 0)) : 1;
+      return { key: shipKeyOf(ship), ratio, name: ship.name, type: ship.type, rarity: ship.rarity, stars: variant.enhancementStars, hp: Math.max(1, hp), dps: Math.max(0, dps), image: window.shipTopViewImage?.(variant) || ship.image || '', angle: imageAngle(variant), weapons: weapons.length ? weapons : ['함포'] };
     }).sort((a, b) => TYPES.indexOf(a.type) - TYPES.indexOf(b.type) || (RARITY_ORDER[b.rarity] - RARITY_ORDER[a.rarity]) || b.stars - a.stars);
+  }
+
+  // 전투 화면과 같은 방향으로 그리기 위해, 함선 그림에 걸린 CSS 회전(예: 궁니르 180도)을 읽는다.
+  let angleHost = null;
+  function imageAngle(ship) {
+    try {
+      const markup = window.shipTopViewMarkup?.(ship);
+      if (!markup) return 0;
+      if (!angleHost) { angleHost = document.createElement('div'); angleHost.style.cssText = 'position:fixed;left:-9999px;top:0;visibility:hidden;pointer-events:none'; document.body.append(angleHost); }
+      angleHost.innerHTML = markup;
+      const image = angleHost.querySelector('img'), transform = image ? getComputedStyle(image).transform : 'none';
+      angleHost.innerHTML = '';
+      const match = /matrix\(([^)]+)\)/.exec(transform || '');
+      if (!match) return 0;
+      const [a, b] = match[1].split(',').map(Number);
+      return Math.atan2(b, a) || 0;
+    } catch { return 0; }
   }
 
   // ── 관문 구성 ─────────────────────────────────────────────────────────────
@@ -71,7 +107,7 @@
     const kinds = gate < 2 ? ['gasimon', 'dokchimmon'] : gate < 4 ? ['gasimon', 'dokchimmon', 'jipgemon'] : Object.keys(SQUADS);
     const waves = [];
     for (let index = 0; index < waveCount; index += 1) {
-      const last = index === waveCount - 1, size = 2 + index + Math.floor(gate / 3);
+      const last = index === waveCount - 1, size = 3 + Math.round(index * 1.5) + Math.floor(gate / 3);
       const squads = [];
       for (let k = 0; k < size; k += 1) {
         const kind = kinds[(index + k) % kinds.length], spec = SQUADS[kind];
@@ -113,7 +149,9 @@
     stop();
     const ships = rosterShips(), data = read(), next = (Number(data.cleared) || 0) + 1;
     const gate = Math.min(Math.max(1, Number(data.selected) || next), next);
-    const hp = ships.reduce((s, x) => s + x.hp, 0), dps = ships.reduce((s, x) => s + x.dps, 0);
+    const ready = ships.filter(ship => ship.ratio > 0);
+    const hp = ships.reduce((s, x) => s + x.hp * x.ratio, 0), maxHp = ships.reduce((s, x) => s + x.hp, 0), dps = ready.reduce((s, x) => s + x.dps, 0);
+    const damaged = ships.some(ship => ship.ratio < 1);
     const byType = TYPES.map(type => ({ type, list: ships.filter(ship => ship.type === type) }));
     overlay.innerHTML = `
       <div class="fm-lobby">
@@ -124,11 +162,13 @@
           <div><small>관문</small><b>제 ${gate} 관문</b><em>${gate <= (Number(data.cleared) || 0) ? '돌파 완료' : '미돌파'}</em></div>
           <button type="button" class="fm-gate-step" data-fm="next" ${gate >= next ? 'disabled' : ''} aria-label="다음 관문">›</button>
         </section>
-        <section class="fm-sum"><span>출전 함선<b>${num(ships.length)}척</b></span><span>함대 총 내구도<b>${big(hp)}</b></span><span>함대 총 화력<b>${big(dps)}</b></span></section>
-        <div class="fm-roster">${byType.map(({ type, list }) => `<section><h3>${TYPE_LABEL[type]} <small>${list.length}척</small></h3><div class="fm-chips">${list.map(ship => `<span class="fm-chip" style="--rc:${RARITY_COLOR[ship.rarity]}"><b>${esc(ship.name)}</b><small>${esc(ship.rarity)} · ${ship.stars}성</small></span>`).join('') || '<span class="fm-none">보유 함선이 없습니다.</span>'}</div></section>`).join('')}</div>
+        <section class="fm-sum"><span>출전 함선<b>${num(ready.length)} / ${num(ships.length)}척</b></span><span>함대 내구도<b>${big(hp)} / ${big(maxHp)}</b></span><span>함대 총 화력<b>${big(dps)}</b></span></section>
+        <div class="fm-roster">${byType.map(({ type, list }) => `<section><h3>${TYPE_LABEL[type]} <small>${list.length}척</small></h3><div class="fm-chips">${list.map(ship => `<span class="fm-chip${ship.ratio <= 0 ? ' is-out' : ''}" style="--rc:${RARITY_COLOR[ship.rarity]}"><b>${esc(ship.name)}</b><small>${esc(ship.rarity)} · ${ship.stars}성${ship.ratio <= 0 ? ' · 퇴각' : ship.ratio < 1 ? ` · 내구 ${Math.max(1, Math.round(ship.ratio * 100))}%` : ''}</small></span>`).join('') || '<span class="fm-none">보유 함선이 없습니다.</span>'}</div></section>`).join('')}</div>
         ${note ? `<p class="fm-note">${esc(note)}</p>` : ''}
+        <p class="fm-note">${damaged ? '오늘 입은 피해와 퇴각한 함선은 내일 0시(한국 시간)에 모두 회복됩니다.' : '전투에서 입은 피해는 그날 남고, 다음 날 0시(한국 시간)에 회복됩니다.'}</p>
+        ${ships.length && !ready.length ? '<p class="fm-note">출전할 수 있는 함선이 없습니다. 내일 0시에 다시 출격할 수 있습니다.</p>' : ''}
         <p class="fm-note">시험 운영 중에는 관문 보상이 없습니다.</p>
-        <button type="button" class="fm-launch" data-fm="launch" ${ships.length ? '' : 'disabled'}><span>동원령 발령</span><small>제 ${gate} 관문 출격</small></button>
+        <button type="button" class="fm-launch" data-fm="launch" ${ready.length ? '' : 'disabled'}><span>동원령 발령</span><small>제 ${gate} 관문 출격</small></button>
       </div>`;
     overlay.onclick = event => {
       const action = event.target.closest('[data-fm]')?.dataset.fm;
@@ -136,7 +176,7 @@
       const state = read();
       if (action === 'close') close();
       else if (action === 'prev' || action === 'next') { state.selected = Math.min(next, Math.max(1, gate + (action === 'next' ? 1 : -1))); write(state); renderLobby(); }
-      else if (action === 'launch') startBattle(gate, ships);
+      else if (action === 'launch' && ready.length) startBattle(gate, ships);
     };
   }
 
@@ -205,9 +245,9 @@
 
   function createSim(gate, ships, canvas) {
     const slots = formation(ships);
-    const allies = ships.map((ship, index) => ({ ...ship, maxHp: ship.hp, x: slots[index].x, y: slots[index].y, homeY: slots[index].y, dead: false, fire: Math.random() * .6, phase: Math.random() * 6.28, trait: TRAITS[ship.type] }));
+    const allies = ships.map((ship, index) => ({ ...ship, maxHp: ship.hp, hp: ship.hp * ship.ratio, out: ship.ratio <= 0, x: slots[index].x, y: slots[index].y, homeY: slots[index].y, dead: ship.ratio <= 0, fire: Math.random() * .8, shot: Math.floor(Math.random() * 5), phase: Math.random() * 6.28, trait: TRAITS[ship.type] }));
     const plan = gatePlan(gate);
-    const sim = { gate, canvas, ctx: canvas.getContext('2d'), allies, enemies: [], plan, waveIndex: 0, time: 0, speed: 1, killed: 0, refits: REFIT_USES, tracers: [], booms: [], bubbles: [], bubbleTimer: 2, announce: null, over: false, win: false, reason: '', w: 0, h: 0, dpr: 1 };
+    const sim = { gate, canvas, ctx: canvas.getContext('2d'), allies, enemies: [], plan, waveIndex: 0, time: 0, speed: 1, killed: 0, refits: REFIT_USES, tracers: [], fx: [], warnings: [], booms: [], bubbles: [], bubbleTimer: 2, announce: null, over: false, win: false, reason: '', w: 0, h: 0, dpr: 1 };
     sim.maxHp = allies.reduce((s, a) => s + a.maxHp, 0);
     layout(sim);
     updateHud(sim);
@@ -218,12 +258,11 @@
     const scale = sim.plan.scale;
     wave.squads.forEach((squad, index) => {
       const spec = SQUADS[squad.kind];
-      sim.enemies.push({ kind: squad.kind, label: spec.label, image: spec.image, count: squad.count, unitHp: spec.hp * scale, hp: spec.hp * scale * squad.count, maxHp: spec.hp * scale * squad.count, dps: spec.dps * scale, burst: (spec.burst || 0) * scale, range: spec.range, speed: spec.speed, x: .12 + (index % 5) * .19 + rand(-.04, .04), y: -.05 - Math.floor(index / 5) * .09 - rand(0, .04), dead: false, jitter: Math.random() * 6.28 });
+      sim.enemies.push({ kind: squad.kind, label: spec.label, image: spec.image, count: squad.count, unitHp: spec.hp * scale, hp: spec.hp * scale * squad.count, maxHp: spec.hp * scale * squad.count, dps: spec.dps * scale, burst: (spec.burst || 0) * scale, range: spec.range, speed: spec.speed, x: .1 + (index % 6) * .16 + rand(-.03, .03), y: -.05 - Math.floor(index / 6) * .09 - rand(0, .04), dead: false, jitter: Math.random() * 6.28 });
     });
     if (wave.commander) {
       sim.enemies.push({ kind: 'commander', label: COMMANDER.label, image: COMMANDER.image, count: 1, unitHp: COMMANDER.hp * scale, hp: COMMANDER.hp * scale, maxHp: COMMANDER.hp * scale, dps: COMMANDER.dps * scale, burst: 0, range: COMMANDER.range, speed: COMMANDER.speed, x: .5, y: -.12, dead: false, jitter: 0, commander: true });
       say(sim, '외계 지휘함 출현', 'boss');
-      bubble(sim, sim.enemies[sim.enemies.length - 1], COMMANDER.label, pick(COMMANDER_LINES), true);
     } else if (wave.big) say(sim, '대규모 외계 함대가 몰려오고 있습니다', 'boss');
     else say(sim, `외계 함대 ${sim.waveIndex + 1}차 접근`, '');
   }
@@ -250,7 +289,11 @@
       hitEnemy(sim, target, damage);
       if (ally.trait.splash) liveEnemies.forEach(other => { if (other !== target && !other.dead && dist(other, target, aspect) < .1) hitEnemy(sim, other, damage * ally.trait.splash); });
       ally.fire -= dt;
-      if (ally.fire <= 0) { ally.fire = rand(.35, .7); if (sim.tracers.length < 90) sim.tracers.push({ x1: ally.x, y1: ally.y - .015, x2: target.x + rand(-.02, .02), y2: target.y + rand(-.015, .015), life: .14, color: RARITY_COLOR[ally.rarity] }); }
+      if (ally.fire <= 0) {
+        const weapon = ally.weapons[ally.shot++ % ally.weapons.length], spec = WEAPONS[weapon];
+        ally.fire = spec.cool * rand(.85, 1.15);
+        fireWeapon(sim, ally, target, weapon, spec, liveEnemies, aspect);
+      }
     });
     // 적 이동·공격
     liveEnemies.forEach(enemy => {
@@ -273,6 +316,32 @@
       enemy.fire = (enemy.fire || 0) - dt;
       if (enemy.fire <= 0) { enemy.fire = rand(.5, 1); if (sim.tracers.length < 90) sim.tracers.push({ x1: enemy.x, y1: enemy.y, x2: target.x, y2: target.y, life: .12, color: '#ff5a6e' }); }
     });
+    // 지휘함 광역 포격
+    liveEnemies.forEach(enemy => {
+      if (!enemy.commander || enemy.dead || enemy.y < 0) return;
+      enemy.blast = (enemy.blast ?? COMMANDER_BLAST.first) - dt;
+      if (enemy.blast > 0) return;
+      enemy.blast = COMMANDER_BLAST.every;
+      const aim = pick(sim.allies.filter(a => !a.dead));
+      if (aim) sim.warnings.push({ x: aim.x, y: aim.y, r: COMMANDER_BLAST.radius, life: COMMANDER_BLAST.warn, max: COMMANDER_BLAST.warn, damage: COMMANDER_BLAST.damage * plan.scale, from: enemy });
+    });
+    sim.warnings = sim.warnings.filter(w => {
+      w.life -= dt;
+      if (w.life > 0) return true;
+      sim.allies.forEach(a => { if (!a.dead && dist(a, w, aspect) <= w.r) hitAlly(sim, a, w.damage); });
+      sim.booms.push({ x: w.x, y: w.y, life: .5, size: 4 });
+      sim.fx.push({ kind: 'shock', x: w.x, y: w.y, r: w.r, life: .45, max: .45 });
+      return false;
+    });
+    // 무기 탄 이동
+    sim.fx = sim.fx.filter(f => {
+      f.life -= dt;
+      if (f.kind === 'shell' || f.kind === 'missile' || f.kind === 'fighter') {
+        if (f.life <= 0) { if (f.kind !== 'fighter' && sim.booms.length < 50) sim.booms.push({ x: f.tx, y: f.ty, life: .25, size: f.kind === 'missile' ? 1.1 : .55 }); return false; }
+        return true;
+      }
+      return f.life > 0;
+    });
     // 효과
     sim.tracers = sim.tracers.filter(t => (t.life -= dt) > 0);
     sim.booms = sim.booms.filter(b => (b.life -= dt) > 0);
@@ -281,9 +350,7 @@
     sim.bubbleTimer -= dt;
     if (sim.bubbleTimer <= 0) {
       sim.bubbleTimer = rand(2.6, 4.2);
-      const enemyTalk = Math.random() < .35 && liveEnemies.length;
-      if (enemyTalk) { const e = pick(liveEnemies); bubble(sim, e, e.label, pick(e.commander ? COMMANDER_LINES : ENEMY_LINES), true); }
-      else if (liveAllies.length) { const a = pick(liveAllies); bubble(sim, a, a.name, pick(ALLY_LINES), false); }
+      if (liveAllies.length) { const a = pick(liveAllies); bubble(sim, a, a.name, pick(ALLY_LINES), false); }
     }
     // 끝
     const enemiesLeft = sim.enemies.some(e => !e.dead) || sim.waveIndex < plan.waves.length;
@@ -291,8 +358,36 @@
     else if (!sim.allies.some(a => !a.dead)) end(sim, false, '함대가 모두 퇴각했습니다.');
     else if (!enemiesLeft) end(sim, true, '외계 대함대를 물리쳤습니다.');
     else if (sim.time >= TIME_LIMIT) end(sim, false, '제한 시간이 끝났습니다.');
+    // 전투 도중 앱을 닫아도 그때까지 입은 피해가 남도록 2초마다 저장한다.
+    sim.saveTimer = (sim.saveTimer ?? 2) - dt;
+    if (sim.saveTimer <= 0 && !sim.over) { sim.saveTimer = 2; saveHull(sim.allies); }
     sim.hudTimer = (sim.hudTimer || 0) - dt;
     if (sim.hudTimer <= 0) { sim.hudTimer = .2; updateHud(sim); }
+  }
+
+  function fireWeapon(sim, ally, target, weapon, spec, liveEnemies, aspect) {
+    const fx = sim.fx, room = fx.length < 260;
+    const sx = ally.x, sy = ally.y - .012, tx = target.x + rand(-.02, .02), ty = target.y + rand(-.012, .012);
+    if (weapon === '함포') { if (room) fx.push({ kind: 'shell', sx, sy, tx, ty, life: .32, max: .32 }); return; }
+    if (weapon === '레이저포') { if (room) fx.push({ kind: 'beam', sx, sy, tx, ty, life: .16, max: .16, color: '#ff6f86', width: 1.3 }); return; }
+    if (weapon === '미사일') {
+      if (room) fx.push({ kind: 'missile', sx, sy, tx, ty, bend: rand(-.08, .08), life: .6, max: .6 });
+      return;
+    }
+    if (weapon === '관통레이저') {
+      // 함선에서 대상 방향으로 화면 끝까지 뻗는 굵은 광선(모양만).
+      const dx = (tx - sx) * aspect, dy = ty - sy, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      const ex = sx + ux * 1.4 / aspect, ey = sy + uy * 1.4;
+      if (room) fx.push({ kind: 'beam', sx, sy, tx: ex, ty: ey, life: .3, max: .3, color: '#7ff3ff', width: 3 });
+      return;
+    }
+    if (weapon === '전기') {
+      const chain = liveEnemies.filter(o => o !== target && !o.dead).sort((a, b) => dist(a, target, aspect) - dist(b, target, aspect)).slice(0, 2).filter(o => dist(o, target, aspect) < .16);
+      const points = [[sx, sy], [tx, ty], ...chain.map(o => [o.x, o.y])];
+      if (room) fx.push({ kind: 'bolt', points, life: .2, max: .2 });
+      return;
+    }
+    if (weapon === '함재기' && room) for (let i = 0; i < 2; i += 1) fx.push({ kind: 'fighter', sx: sx + (i ? .015 : -.015), sy, tx: tx + rand(-.03, .03), ty: ty + rand(-.02, .02), life: 1.1, max: 1.1 });
   }
 
   function hitEnemy(sim, enemy, damage) {
@@ -310,7 +405,7 @@
     if (ally.hp <= 0) { ally.hp = 0; ally.dead = true; sim.booms.push({ x: ally.x, y: ally.y, life: .5, size: 1.2 }); say(sim, `${ally.name} 퇴각`, 'danger'); }
   }
   function refit(sim) {
-    const down = sim.allies.filter(a => a.dead);
+    const down = sim.allies.filter(a => a.dead && !a.out);
     if (sim.refits <= 0 || !down.length || sim.over) return;
     sim.refits -= 1;
     down.forEach(a => { a.dead = false; a.hp = a.maxHp * .5; });
@@ -325,6 +420,7 @@
   function end(sim, win, reason) {
     if (sim.over) return;
     sim.over = true; sim.win = win; sim.reason = reason;
+    saveHull(sim.allies);
     if (win) { const data = read(); data.cleared = Math.max(Number(data.cleared) || 0, sim.gate); data.selected = Math.min(data.cleared + 1, sim.gate + 1); write(data); }
     updateHud(sim);
   }
@@ -332,7 +428,7 @@
   function skip(sim) {
     let guard = 0;
     while (!sim.over && guard < 20000) {
-      if (sim.refits > 0 && sim.allies.filter(a => a.dead).length > sim.allies.length / 2) refit(sim);
+      if (sim.refits > 0 && sim.allies.some(a => a.dead && !a.out) && sim.allies.filter(a => a.dead).length > sim.allies.length / 2) refit(sim);
       step(sim, .05); guard += 1;
     }
     draw(sim);
@@ -349,7 +445,7 @@
     if (enemyText) enemyText.textContent = `${num(sim.killed)} / ${num(sim.plan.total)}`;
     if (refitText) refitText.textContent = `${sim.refits}회 남음`;
     const refitButton = overlay.querySelector('.fm-refit');
-    if (refitButton) refitButton.disabled = sim.refits <= 0 || !sim.allies.some(a => a.dead) || sim.over;
+    if (refitButton) refitButton.disabled = sim.refits <= 0 || !sim.allies.some(a => a.dead && !a.out) || sim.over;
     const announce = overlay.querySelector('.fm-announce');
     if (announce) { const text = sim.announce?.text || ''; if (announce.textContent !== text) { announce.textContent = text; announce.dataset.tone = sim.announce?.tone || ''; announce.classList.toggle('show', Boolean(text)); } }
   }
@@ -371,28 +467,65 @@
         const size = Math.min(w * .24, 90);
         if (sprite) ctx.drawImage(sprite, cx - size / 2, cy - size / 2, size, size);
       } else {
-        const shown = Math.min(enemy.count, 9), size = 12;
+        const shown = Math.min(enemy.count, 22), size = 10;
         for (let i = 0; i < shown; i += 1) {
-          const angle = enemy.jitter + i * 2.4, r = 5 + (i % 3) * 6;
+          const angle = enemy.jitter + i * 2.4, r = 4.2 * Math.sqrt(i + .5);
           const x = cx + Math.cos(angle + sim.time * .8) * r, y = cy + Math.sin(angle + sim.time * .8) * r * .6;
           if (sprite) ctx.drawImage(sprite, x - size / 2, y - size / 2, size, size); else { ctx.fillStyle = '#ff5a6e'; ctx.fillRect(x - 3, y - 3, 6, 6); }
         }
       }
-      plate(ctx, cx, cy - (enemy.commander ? 50 : 18), enemy.commander ? enemy.label : `${enemy.label} ${enemy.count}`, '#ff6a7a', enemy.hp / enemy.maxHp);
+      plate(ctx, cx, cy - (enemy.commander ? 50 : 26), enemy.commander ? enemy.label : `${enemy.label} ${enemy.count}`, '#ff6a7a', enemy.hp / enemy.maxHp);
     });
     // 아군 함선
     sim.allies.forEach(ally => {
       const [cx, cy] = P(ally.x, ally.y + (ally.dead ? 0 : Math.sin(sim.time * 1.6 + ally.phase) * .003));
       ctx.globalAlpha = ally.dead ? .25 : 1;
       const sprite = img(ally.image), size = ally.type === 'dreadnought' ? 20 : ally.type === 'battlecruiser' ? 18 : 16;
-      if (sprite) { const ratio = sprite.naturalHeight / sprite.naturalWidth; const sw = ratio > 1 ? size / ratio : size, sh = ratio > 1 ? size : size * ratio; ctx.drawImage(sprite, cx - sw / 2, cy - sh / 2, sw, sh); }
-      else { ctx.fillStyle = RARITY_COLOR[ally.rarity]; ctx.beginPath(); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx + 7, cy + 8); ctx.lineTo(cx - 7, cy + 8); ctx.fill(); }
-      if (!ally.dead) {
-        ctx.fillStyle = 'rgba(160,230,255,.85)';
-        for (let i = 0; i < 3; i += 1) { const a = sim.time * 2.2 + ally.phase + i * 2.09; ctx.fillRect(cx + Math.cos(a) * 12 - .75, cy + Math.sin(a) * 7 - .75, 1.5, 1.5); }
+      if (sprite) {
+        const ratio = sprite.naturalHeight / sprite.naturalWidth, sw = ratio > 1 ? size / ratio : size, sh = ratio > 1 ? size : size * ratio;
+        if (ally.angle) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(ally.angle); ctx.drawImage(sprite, -sw / 2, -sh / 2, sw, sh); ctx.restore(); }
+        else ctx.drawImage(sprite, cx - sw / 2, cy - sh / 2, sw, sh);
       }
+      else { ctx.fillStyle = RARITY_COLOR[ally.rarity]; ctx.beginPath(); ctx.moveTo(cx, cy - 10); ctx.lineTo(cx + 7, cy + 8); ctx.lineTo(cx - 7, cy + 8); ctx.fill(); }
       ctx.globalAlpha = 1;
       plate(ctx, cx, cy + 15, ally.name, RARITY_COLOR[ally.rarity], ally.hp / ally.maxHp, true);
+    });
+    // 지휘함 포격 경고
+    sim.warnings.forEach(wn => {
+      const k = 1 - wn.life / wn.max, rx = wn.r * h / 1, cx = wn.x * w, cy = wn.y * h;
+      ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, rx, rx, 0, 0, 6.28);
+      ctx.fillStyle = `rgba(255,60,70,${.12 + .2 * k})`; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = `rgba(255,90,90,${.5 + .5 * Math.abs(Math.sin(sim.time * 14))})`; ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(cx, cy, rx * k, rx * k, 0, 0, 6.28); ctx.strokeStyle = 'rgba(255,200,120,.8)'; ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+      if (wn.from && !wn.from.dead) { ctx.strokeStyle = `rgba(255,80,90,${.25 + .35 * k})`; ctx.lineWidth = 1; ctx.setLineDash([4, 4]); ctx.beginPath(); ctx.moveTo(wn.from.x * w, wn.from.y * h); ctx.lineTo(cx, cy); ctx.stroke(); ctx.setLineDash([]); }
+    });
+    // 무기
+    sim.fx.forEach(f => {
+      const k = 1 - Math.max(0, f.life) / f.max;
+      if (f.kind === 'shell') { const x = (f.sx + (f.tx - f.sx) * k) * w, y = (f.sy + (f.ty - f.sy) * k) * h; ctx.fillStyle = '#ffe28a'; ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.28); ctx.fill(); }
+      else if (f.kind === 'missile') {
+        const at = t => { const bx = f.sx + (f.tx - f.sx) * t + Math.sin(t * Math.PI) * f.bend, by = f.sy + (f.ty - f.sy) * t; return [bx * w, by * h]; };
+        const [x, y] = at(k), [px, py] = at(Math.max(0, k - .18));
+        ctx.strokeStyle = 'rgba(220,220,230,.45)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+        ctx.fillStyle = '#ffb35a'; ctx.beginPath(); ctx.arc(x, y, 1.8, 0, 6.28); ctx.fill();
+      } else if (f.kind === 'beam') {
+        ctx.globalAlpha = Math.min(1, f.life / f.max * 1.6); ctx.strokeStyle = f.color; ctx.lineWidth = f.width; ctx.shadowColor = f.color; ctx.shadowBlur = 6;
+        ctx.beginPath(); ctx.moveTo(f.sx * w, f.sy * h); ctx.lineTo(f.tx * w, f.ty * h); ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      } else if (f.kind === 'bolt') {
+        ctx.globalAlpha = Math.min(1, f.life / f.max * 1.5); ctx.strokeStyle = '#b9c6ff'; ctx.lineWidth = 1.3; ctx.shadowColor = '#8aa0ff'; ctx.shadowBlur = 5; ctx.beginPath();
+        for (let i = 0; i < f.points.length - 1; i += 1) {
+          const [ax, ay] = f.points[i], [bx, by] = f.points[i + 1];
+          ctx.moveTo(ax * w, ay * h);
+          for (let j = 1; j <= 4; j += 1) { const t = j / 4; ctx.lineTo((ax + (bx - ax) * t) * w + (j < 4 ? rand(-4, 4) : 0), (ay + (by - ay) * t) * h + (j < 4 ? rand(-4, 4) : 0)); }
+        }
+        ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      } else if (f.kind === 'fighter') {
+        const go = k < .5 ? k * 2 : (1 - k) * 2, x = (f.sx + (f.tx - f.sx) * go) * w, y = (f.sy + (f.ty - f.sy) * go) * h, dir = k < .5 ? -1 : 1;
+        ctx.fillStyle = '#d8ecff'; ctx.beginPath(); ctx.moveTo(x, y + 3 * dir); ctx.lineTo(x - 2, y - 2 * dir); ctx.lineTo(x + 2, y - 2 * dir); ctx.closePath(); ctx.fill();
+        if (Math.abs(k - .5) < .06) { ctx.fillStyle = '#ffe28a'; ctx.fillRect(x - .7, y - 6, 1.4, 4); }
+      } else if (f.kind === 'shock') {
+        ctx.strokeStyle = `rgba(255,140,90,${f.life / f.max})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(f.x * w, f.y * h, f.r * h * (.4 + k * .8), 0, 6.28); ctx.stroke();
+      }
     });
     // 탄·폭발
     sim.tracers.forEach(t => { ctx.strokeStyle = t.color; ctx.globalAlpha = Math.min(1, t.life * 8); ctx.lineWidth = 1.4; ctx.beginPath(); ctx.moveTo(t.x1 * w, t.y1 * h); ctx.lineTo(t.x2 * w, t.y2 * h); ctx.stroke(); });

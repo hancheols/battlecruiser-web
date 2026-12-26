@@ -91,3 +91,4 @@
 .fm-result dt{color:#8fb2cf}
 .fm-result dd{margin:0;font-family:var(--font-num)}
 .fm-result button{height:48px;border-radius:12px;border:1px solid #6fd8ff;background:#14507e;color:#fff;font-size:15px}
+.fm-chip.is-out{opacity:.4;filter:grayscale(.8)}
