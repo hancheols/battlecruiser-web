@@ -1136,3 +1136,12 @@
 .mine-blast-warn{position:absolute;left:50%;top:50%;width:160%;aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:2px solid #ff4a3a;background:radial-gradient(circle,#ff4a3a40,transparent 70%);pointer-events:none;animation:mine-hazard-blink .3s steps(2) infinite}
 @keyframes mine-hazard-blink{50%{opacity:.4}}
 @keyframes mine-shield-pulse{50%{opacity:.55}}
+
+/* 관문 패배 안내: 함대 전력을 올리는 방법과 [이동] 버튼 */
+.battle-result article{max-height:calc(100% - 24px);overflow-y:auto}
+.battle-defeat-tips{display:grid;gap:6px;margin:0 0 14px;text-align:left}.battle-defeat-tips[hidden]{display:none}
+.battle-defeat-tips>small{color:#ff9eaa;font:700 10px var(--font-display);letter-spacing:.14em;text-align:center}
+.battle-defeat-tip{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:7px 8px 7px 10px;border:1px solid #6fd3ff33;border-radius:6px 12px 6px 12px;background:#0a1a2acc}
+.battle-defeat-tip b{display:block;color:#eaf7ff;font:700 12px var(--font-body)}
+.battle-defeat-tip span{display:block;margin-top:2px;color:#9fb6c9;font:400 10.5px/1.45 var(--font-body)}
+.battle-defeat-tip button{height:30px;padding:0 13px;border:1px solid #69dfff;border-radius:5px 10px 5px 10px;background:linear-gradient(135deg,#155d78,#092332);color:#e8fcff;font:700 11px var(--font-body);white-space:nowrap}

@@ -229,6 +229,19 @@
     sortie: () => window.show?.('collection'),
     'arena-join': () => { window.show?.('home'); window.openArena?.(); }
   };
+  // 주간명령도 일일명령처럼 진행 중인 항목은 '이동'으로 해당 메뉴에 보내 준다(주간 출석은 이동할 곳이 없다).
+  const WEEKLY_MOVES = {
+    'front-20': () => window.show?.('map'),
+    'destroy-500': () => window.show?.('map'),
+    'research-50': () => { window.openResearchLab?.(); window.summonTab?.('weapon'); },
+    'scan-50': () => { window.openResearchLab?.(); window.summonTab?.('ship'); },
+    'boss-5': () => window.show?.('map'),
+    'arena-5': () => { window.show?.('home'); window.openArena?.(); },
+    'alliance-5': () => window.show?.('earth-union'),
+    'thorium-100': () => window.show?.('map'),
+    'fleet-8': () => (window.openFleetManagement ? window.openFleetManagement() : window.show?.('collection'))
+  };
+  const MOVES = { daily: DAILY_MOVES, weekly: WEEKLY_MOVES };
   const missionMarkup = (mission, category) => {
     const tier = currentTier(category, mission);
     const count = claimedCount(category, mission);
@@ -238,7 +251,7 @@
     const complete = !!tier && progressOf(category, mission) >= tier.goal;
     const done = !tier;
     const percent = done ? 100 : Math.min(100, Math.round((progressOf(category, mission) / shown.goal) * 100));
-    const canMove = category.id === 'daily' && !done && !complete && !!DAILY_MOVES[mission.id];
+    const canMove = !done && !complete && !!MOVES[category.id]?.[mission.id];
     const buttonLabel = done ? '완료' : complete ? '보상 수령' : canMove ? '이동' : '진행 중';
     return `<article class="mission-item${complete ? ' is-complete' : ''}${done ? ' is-claimed' : ''}">
       <span class="mission-symbol" aria-hidden="true">${mission.icon}</span>
@@ -313,7 +326,7 @@
       }
       const goButton = event.target.closest('[data-mission-go]');
       if (goButton) {
-        const move = DAILY_MOVES[goButton.dataset.missionGo];
+        const move = MOVES[category.id]?.[goButton.dataset.missionGo];
         closeMissionBoard();
         move?.();
         return;

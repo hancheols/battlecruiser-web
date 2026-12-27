@@ -13900,6 +13900,7 @@
     if (victory && !reason && startFinalSlowMotion()) return;
     // 업적 '백전노장': 끝난 전투(승패 무관, 아레나·현상수배·광산 포함)를 센다.
     window.dispatchEvent(new CustomEvent('battle-finished', { detail: { victory: Boolean(victory), arena: Boolean(state.arenaMatch), bounty: Boolean(state.bounty), mine: Boolean(state.bounty?.mine) } }));
+    renderDefeatTips(false);
     if (victory && !state.arenaMatch && !state.bounty) {
       // 다함급 전술: 중전함·전투순양함·구축함·프리깃을 모두 출격시킨 전투를 완료하면 +1
       const types = new Set((state.allies || []).map(ally => ally.ship?.type).filter(Boolean));
@@ -13963,6 +13964,7 @@
       refs.battleResultCopy.textContent = reason || '보스 격파 전에 아군 전력이 모두 이탈했습니다.';
       refs.battleRewards.innerHTML = '<span>획득 보상 <b>없음</b></span>';
       if (!state.operation?.mode) window.dispatchEvent(new CustomEvent('battle-operation-defeat', { detail: { operation: state.operation } }));
+      renderDefeatTips(true);
       addResultButton('재도전', () => window.retryCurrentBattle?.());
       addResultButton('함교로 복귀', () => window.show?.('home'));
     }
@@ -14375,6 +14377,36 @@
     balances.thorium += rewards.thorium;
     try { localStorage.setItem('starfleet-game-resources-v1', JSON.stringify(balances)); } catch {}
     window.updateGameResourceHud?.();
+  }
+
+  // 관문 패배 안내: 무엇을 하면 통과할 수 있는지 모르는 플레이어를 위해 함대 전력을 올리는 방법과 [이동] 버튼을 보여 준다.
+  // 아직 열리지 않은 메뉴(연구실 탭·함장 훈련·연합 기술)는 빼고 보여 준다.
+  function renderDefeatTips(show) {
+    let box = document.getElementById('battle-defeat-tips');
+    if (!box && show) {
+      box = document.createElement('div');
+      box.id = 'battle-defeat-tips';
+      box.className = 'battle-defeat-tips';
+      refs.battleRewards.after(box);
+    }
+    if (!box) return;
+    box.hidden = !show;
+    if (!show) { box.replaceChildren(); return; }
+    const labOpen = kind => { const tab = document.querySelector(`.summon-tabs [data-research="${kind}"]`); return !!tab && !tab.disabled; };
+    const lab = kind => () => { window.openResearchLab?.(); window.summonTab?.(kind); };
+    const tips = [
+      { title: '함선 강화·돌파', text: '같은 함선을 재료로 별을 올리면 공격력과 내구도가 오릅니다.', go: () => window.openFleetHangar?.(), open: !!window.openFleetHangar },
+      { title: '함대 편성', text: '더 높은 등급과 별의 함선으로 편성하면 전력이 오릅니다.', go: () => (window.openFleetManagement ? window.openFleetManagement() : window.show?.('collection')), open: true },
+      { title: '함선 탐색', text: '새 함선과 강화 재료를 얻을 수 있습니다.', go: lab('ship'), open: labOpen('ship') },
+      { title: '무기 연구·개발', text: '무장 분야를 개발하면 그 무기를 쓰는 함선이 강해집니다.', go: lab('weapon'), open: labOpen('weapon') },
+      { title: '함장 훈련', text: '함장을 훈련하면 함대 공격력과 내구도가 오릅니다.', go: lab('captain'), open: labOpen('captain') },
+      { title: '연합 기술 개발', text: '연합 CREDIT으로 기술을 개발하면 함선 능력이 오릅니다.', go: () => window.show?.('earth-union'), open: !!window.Online?.devSnapshot?.() }
+    ].filter(tip => tip.open);
+    box.innerHTML = `<small>함대 전력을 올리는 방법</small>${tips.map((tip, index) => `<div class="battle-defeat-tip"><div><b>${tip.title}</b><span>${tip.text}</span></div><button type="button" data-defeat-tip="${index}">이동</button></div>`).join('')}`;
+    box.querySelectorAll('[data-defeat-tip]').forEach(button => button.addEventListener('click', () => {
+      refs.battleResult.hidden = true;
+      tips[Number(button.dataset.defeatTip)]?.go();
+    }));
   }
 
   function addResultButton(label, handler) {
