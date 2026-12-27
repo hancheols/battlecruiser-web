@@ -92,3 +92,65 @@
 .fm-result dd{margin:0;font-family:var(--font-num)}
 .fm-result button{height:48px;border-radius:12px;border:1px solid #6fd8ff;background:#14507e;color:#fff;font-size:15px}
 .fm-chip.is-out{opacity:.4;filter:grayscale(.8)}
+
+/* 퇴각 함선 재정비 칸 */
+button.fm-chip{font:inherit;color:inherit;text-align:left;cursor:pointer;gap:1px}
+.fm-chip.is-out{opacity:1;filter:none;border-style:dashed;border-color:#6fd8ff;background:#071a2c;box-shadow:0 0 10px #3fb8ff33}
+.fm-chip.is-out b,.fm-chip.is-out small{opacity:.5}
+.fm-chip .fm-refit-tag{font-style:normal;font-family:var(--font-display);font-size:13px;letter-spacing:.08em;color:#8ff0ff;text-shadow:0 0 8px #4fd0ff}
+.fm-chip .fm-refit-cost{font-family:var(--font-num);font-size:10px;color:#ffcf6a}
+.fm-chip.is-used{border-color:#3a4a5c;box-shadow:none;cursor:default}
+.fm-chip.is-used .fm-refit-tag{color:#7f93a8;text-shadow:none;font-size:11px}
+.fm-chip.is-used .fm-refit-cost{color:#6f8aa3}
+.fm-confirm{position:absolute;inset:0;z-index:5;display:grid;place-items:center;padding:16px;background:#020610cc}
+.fm-confirm>div{width:min(330px,100%);padding:18px;border-radius:14px;border:1px solid #6fd8ff;background:#081a2e;text-align:center;display:flex;flex-direction:column;gap:8px}
+.fm-confirm small{font-family:var(--font-num);font-size:10px;letter-spacing:.2em;color:#7fc8ff}
+.fm-confirm h3{margin:0;font-family:var(--font-display);font-size:21px;font-weight:400}
+.fm-confirm p{margin:0;font-size:12px;line-height:1.6;color:#b8d2e8}
+.fm-confirm .fm-confirm-have b{font-family:var(--font-num);color:#ffcf6a}
+.fm-confirm-actions{display:grid;grid-template-columns:1fr 1.4fr;gap:8px;margin-top:4px}
+.fm-confirm-actions button{height:44px;border-radius:10px;border:1px solid #2d5a80;background:#0c2038;color:#dff1ff;font-size:13px}
+.fm-confirm-actions .is-go{border-color:#6fd8ff;background:linear-gradient(180deg,#1e6aa0,#0d3b66);color:#fff}
+.fm-confirm-actions button:disabled{opacity:.4}
+
+/* 오늘의 보급 효과 */
+.fm-buffs{padding:8px 10px;border-radius:10px;border:1px solid #6a5420;background:#1a1406}
+.fm-buffs small{display:block;margin-bottom:5px;font-size:11px;color:#ffcf6a}
+.fm-buffs div{display:flex;flex-wrap:wrap;gap:5px}
+.fm-buffs span{padding:3px 8px;border-radius:999px;background:#2e2309;font-family:var(--font-num);font-size:11px;color:#ffe9b0}
+.fm-result .fm-result-card{color:#ffd36a}
+
+/* 보급 카드 */
+.fm-cards-screen{flex:1;overflow-y:auto;padding:calc(18px + env(safe-area-inset-top,0px)) 14px calc(20px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px;background:radial-gradient(120% 55% at 50% 0%,#2a1f08 0%,#030712 68%)}
+.fm-cards-head{text-align:center}
+.fm-cards-head small{font-family:var(--font-num);font-size:10px;letter-spacing:.26em;color:#ffcf6a}
+.fm-cards-head h2{margin:2px 0 6px;font-family:var(--font-display);font-size:25px;font-weight:400;letter-spacing:.06em}
+.fm-cards-head p{margin:0 auto;max-width:34em;font-size:12px;line-height:1.6;color:#b8cbe0;word-break:keep-all}
+.fm-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch;max-width:460px;width:100%;margin:0 auto}
+.fm-card{--c1:#6fd8ff;--c2:#0b2f4a;position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;min-height:216px;padding:12px 6px 10px;border-radius:12px;border:1px solid color-mix(in srgb,var(--c1) 55%,transparent);background:linear-gradient(180deg,var(--c2) 0%,#060b16 78%);color:#eef6ff;text-align:center;overflow:hidden;box-shadow:inset 0 0 0 3px #0008,0 6px 18px #0009;transition:transform .16s ease,box-shadow .16s ease,opacity .16s ease}
+.fm-card::before{content:'';position:absolute;inset:4px;border-radius:9px;border:1px solid color-mix(in srgb,var(--c1) 20%,transparent);pointer-events:none}
+.fm-card-glow{position:absolute;left:50%;top:26%;width:130%;aspect-ratio:1;transform:translate(-50%,-50%);background:radial-gradient(circle,color-mix(in srgb,var(--c1) 32%,transparent) 0,transparent 58%);pointer-events:none}
+.fm-card-kind{position:relative;font-family:var(--font-num);font-size:8px;letter-spacing:.16em;color:var(--c1);white-space:nowrap}
+.fm-card-icon{position:relative;width:46px;height:46px;margin:4px 0 2px;color:var(--c1);filter:drop-shadow(0 0 8px color-mix(in srgb,var(--c1) 55%,transparent))}
+.fm-card-icon svg{display:block;width:100%;height:100%}
+.fm-card-title{position:relative;font-family:var(--font-display);font-size:13px;font-weight:400;line-height:1.25;word-break:keep-all}
+.fm-card-value{position:relative;font-family:var(--font-num);font-size:22px;line-height:1.1;color:var(--c1);text-shadow:0 0 10px color-mix(in srgb,var(--c1) 55%,transparent)}
+.fm-card-desc{position:relative;margin:0;font-size:10px;line-height:1.5;color:#b8cbe0;word-break:keep-all}
+.fm-card-tier{position:relative;margin-top:auto;padding-top:4px;font-size:9px;letter-spacing:.24em;color:var(--c1)}
+.fm-card[data-tier="2"]{box-shadow:inset 0 0 0 3px #0008,0 0 12px color-mix(in srgb,var(--c1) 30%,transparent)}
+.fm-card[data-tier="3"]{border-width:2px;box-shadow:inset 0 0 0 3px #0008,0 0 20px color-mix(in srgb,var(--c1) 45%,transparent)}
+.fm-card[data-kind="atk"]{--c1:#ff9466;--c2:#4a1710}
+.fm-card[data-kind="heal"]{--c1:#6ef0a6;--c2:#0b3524}
+.fm-card[data-kind="refit"]{--c1:#6fd8ff;--c2:#0b2c48}
+.fm-card[data-kind="guard"]{--c1:#a8a4ff;--c2:#1d1b50}
+.fm-card[data-kind="spd"]{--c1:#ffe066;--c2:#3e3108}
+.fm-card[data-kind="legend"]{--c1:#ffd36a;--c2:#5a3c08;border:2px solid #ffd36a;background:linear-gradient(180deg,#6b470c 0%,#2a1a05 48%,#0b0804 100%);box-shadow:inset 0 0 0 3px #0008,0 0 22px #ffc84a77}
+.fm-card[data-kind="legend"]::after{content:'';position:absolute;inset:-50%;background:linear-gradient(115deg,transparent 42%,#fff5d055 50%,transparent 58%);animation:fm-sheen 2.8s linear infinite;pointer-events:none}
+.fm-card[data-kind="legend"] .fm-card-title{color:#fff0c2}
+.fm-card[data-kind="legend"] .fm-card-value{font-size:19px}
+@keyframes fm-sheen{from{transform:translateX(-45%)}to{transform:translateX(45%)}}
+.fm-card.is-picked{transform:translateY(-6px);border-color:var(--c1);box-shadow:0 0 0 2px var(--c1),0 0 26px color-mix(in srgb,var(--c1) 60%,transparent)}
+.fm-cards:has(.is-picked) .fm-card:not(.is-picked){opacity:.5}
+.fm-cards-note{text-align:center;color:#9fc4e0}
+.fm-card-confirm{margin-top:4px;border-color:#ffd36a;background:linear-gradient(180deg,#8a6512,#4a3308);box-shadow:0 0 18px #ffc84a44}
+@media (prefers-reduced-motion:reduce){.fm-card[data-kind="legend"]::after{animation:none}.fm-card{transition:none}}

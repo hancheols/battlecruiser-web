@@ -3,6 +3,8 @@
 // - 전투: 캔버스 한 장에 작게 그리는 자동 전투. 기존 전투 엔진(battle-engine.js)은 쓰지 않고 함선 그림만 빌린다.
 //   스킬 없이 일반 공격만 쓴다. 무기는 모양(연출)만 다르고 피해는 대상 하나에게만 준다.
 // - 피해: 그날 입은 피해(퇴각 포함)는 남고, 한국 시간 다음 날 0시에 모두 회복된다.
+// - 재정비: 퇴각한 함선은 편성 화면에서 토륨(R 10·SR 15·SSR 20·L 30)으로 함선마다 하루 1회 다시 출전시킬 수 있다.
+// - 보급 카드: 그날 처음 돌파한 관문마다 3장 중 1장을 고른다(효과는 다음 날 0시까지).
 // - 수치: 함선 내구도·화력은 아레나와 같은 계산(ArenaCore.stats)을 쓴다. 적은 관문 번호로만 강해진다.
 // - 진입: 함교 아레나 버튼 아래. 정해진 시간에만 열 예정이며, 시험 기간에는 ALWAYS_OPEN 으로 계속 보인다.
 (() => {
@@ -32,6 +34,39 @@
   const GROWTH = 1.32;
   const TIME_LIMIT = 120;
   const REFIT_USES = 1;
+  // 퇴각 함선 재정비(편성 화면): 등급별 토륨 비용, 함선마다 하루 1회. 0시(한국 시간)에 내구도 회복과 함께 기회도 초기화된다.
+  const SHIP_REFIT_COST = { R: 10, SR: 15, SSR: 20, L: 30 };
+  const RESOURCE_KEY = 'starfleet-game-resources-v1';
+  // 보급 카드: 그날 처음 돌파한 관문마다 3장 중 1장을 고른다. 효과는 다음 날 0시(한국 시간)까지 유지된다.
+  // 일반 15장은 중복 등장 가능, 전설 2장은 하루에 한 번만 등장한다(한 번 손패에 나오면 그날은 다시 나오지 않음).
+  const GUARD_CAP = .6; // 적 공격 감소는 합쳐서 최대 60%
+  const CARD_KINDS = {
+    atk: { label: 'ATTACK', title: '화력 증강' },
+    heal: { label: 'REPAIR', title: '긴급 수리' },
+    refit: { label: 'RESERVE', title: '예비 함대 투입' },
+    guard: { label: 'SHIELD', title: '방어막 강화' },
+    spd: { label: 'FIRE CONTROL', title: '사격 통제' },
+    legend: { label: 'LEGEND' }
+  };
+  const CARDS = [
+    ...[5, 10, 15].map((v, i) => ({ id: `atk-${v}`, kind: 'atk', tier: i + 1, value: `+${v}%`, desc: `모든 함선의 공격력이 ${v}% 증가합니다.`, atk: v / 100 })),
+    ...[10, 20, 30].map((v, i) => ({ id: `heal-${v}`, kind: 'heal', tier: i + 1, value: `${v}%`, desc: `출전 함선의 내구도를 최대치의 ${v}%만큼 회복합니다.`, heal: v / 100 })),
+    ...[1, 2, 3].map((v, i) => ({ id: `refit-${v}`, kind: 'refit', tier: i + 1, value: `${v}척`, desc: `퇴각한 함선 ${v}척을 무작위로 재정비합니다.`, refit: v })),
+    ...[10, 15, 20].map((v, i) => ({ id: `guard-${v}`, kind: 'guard', tier: i + 1, value: `-${v}%`, desc: `적 공격으로 받는 피해가 ${v}% 감소합니다.`, guard: v / 100 })),
+    ...[5, 10, 15].map((v, i) => ({ id: `spd-${v}`, kind: 'spd', tier: i + 1, value: `+${v}%`, desc: `모든 함선의 공격 속도가 ${v}% 증가합니다.`, spd: v / 100 })),
+    { id: 'legend-fleet', kind: 'legend', tier: 4, legend: true, title: '전함대 재정비', value: '전 함선', desc: '퇴각한 함선을 모두 재정비하고 모든 함선의 내구도를 전부 회복합니다.', refit: Infinity, heal: 1 },
+    { id: 'legend-commander', kind: 'legend', tier: 4, legend: true, title: '전설의 지휘관', value: '+10%', desc: '공격력과 공격 속도가 10% 증가하고, 출전 함선의 내구도를 20% 회복합니다.', atk: .1, spd: .1, heal: .2 }
+  ];
+  const ICON = (body) => `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-linejoin="round">${body}</svg>`;
+  const CARD_ICONS = {
+    atk: ICON('<path d="M24 4l4.6 11.2L40 11l-5.2 10.8L45 27l-11.6 2.2L35 41l-11-6.4L13 41l1.6-11.8L3 27l10.2-5.2L8 11l11.4 4.2Z" fill="currentColor" fill-opacity=".22" stroke-width="2"/><circle cx="24" cy="24" r="6" fill="currentColor"/>'),
+    heal: ICON('<path d="M24 4l17 10v20L24 44 7 34V14Z" fill="currentColor" fill-opacity=".16" stroke-width="2"/><path d="M24 14v20M14 24h20" stroke-width="6" stroke-linecap="round"/>'),
+    refit: ICON('<path d="M24 5l10 15h-6.5v9h-7v-9H14Z" fill="currentColor" fill-opacity=".28" stroke-width="2"/><path d="M9 35h30M13 41h22" stroke-width="3.2" stroke-linecap="round"/>'),
+    guard: ICON('<path d="M24 4l16 6v12c0 10-6.8 17.4-16 22C14.8 39.4 8 32 8 22V10Z" fill="currentColor" fill-opacity=".2" stroke-width="2.2"/><path d="M24 11v26M24 11c5 3 9 4 11 4M24 11c-5 3-9 4-11 4" stroke-width="2.2" stroke-linecap="round"/>'),
+    spd: ICON('<path d="M28 3L11 27h11l-4 18 19-26H25Z" fill="currentColor" fill-opacity=".3" stroke-width="2.2"/>'),
+    'legend-fleet': ICON('<path d="M24 5l7 15H17Z" fill="currentColor" fill-opacity=".35" stroke-width="2"/><path d="M11 19l6 13H5Z" fill="currentColor" fill-opacity=".25" stroke-width="2"/><path d="M37 19l6 13H31Z" fill="currentColor" fill-opacity=".25" stroke-width="2"/><path d="M6 39h36" stroke-width="3" stroke-linecap="round"/><path d="M24 24v10M19 29h10" stroke-width="3" stroke-linecap="round"/>'),
+    'legend-commander': ICON('<path d="M24 5l4.7 9.6 10.6 1.5-7.7 7.5 1.8 10.5-9.4-5-9.4 5 1.8-10.5-7.7-7.5 10.6-1.5Z" fill="currentColor" fill-opacity=".35" stroke-width="2"/><path d="M7 30c2.5 7.5 9 12 17 12s14.5-4.5 17-12" stroke-width="2.4" stroke-linecap="round"/><path d="M11 35l-3 1M37 35l3 1M16 39.5l-2 2.5M32 39.5l2 2.5" stroke-width="2" stroke-linecap="round"/>')
+  };
   const ALLY_LINES = ['전 함대, 사격 개시!', '간격 유지! 대열을 무너뜨리지 마라!', '적 편대 접근 중!', '포탑 과열, 조금만 버텨!', '측면을 노린다, 집중 사격!', '여기서 물러서면 안 된다!', '탄막을 두껍게 깔아!', '지원 사격 들어간다!'];
   // 무기 연출: 함선 무기(함선 정보의 무기 칸)마다 탄 모양을 다르게 그린다. cool 은 발사 간격(초).
   // 피해는 함선 화력으로 대상 하나에게만 준다(일반 공격). 무기는 모양만 다르다.
@@ -57,6 +92,26 @@
   const shipKeyOf = ship => `${ship.type}|${ship.name}`;
   const readHull = () => { const data = read(); return data.day === today() && data.hull && typeof data.hull === 'object' ? data.hull : {}; };
   const saveHull = allies => { const data = read(); data.day = today(); data.hull = { ...readHull() }; allies.forEach(a => { data.hull[a.key] = Math.max(0, Math.min(1, Math.round(a.hp / a.maxHp * 1000) / 1000)); }); write(data); };
+  // 그날의 동원령 상태(보급 카드 효과·함선별 재정비 사용·카드를 받은 관문). 날짜가 바뀌면 새로 시작한다.
+  const freshDaily = () => ({ day: today(), atk: 0, spd: 0, guard: 0, refitUsed: {}, gates: [], legendShown: false, picks: [], pending: null });
+  const readDaily = (data = read()) => data.daily?.day === today() ? { ...freshDaily(), ...data.daily } : freshDaily();
+  const saveDaily = daily => { const data = read(); data.daily = daily; write(data); };
+  const resources = () => {
+    let balances = window.gameResources;
+    if (!balances || typeof balances !== 'object') balances = { gold: 0, thorium: 0 };
+    if (!window.__inventoryBalancesHydrated) { try { const saved = JSON.parse(localStorage.getItem(RESOURCE_KEY) || 'null'); if (saved && typeof saved === 'object') Object.assign(balances, saved); } catch {} window.__inventoryBalancesHydrated = true; }
+    window.gameResources = balances;
+    return balances;
+  };
+  const spendThorium = cost => {
+    const balances = resources();
+    if ((Number(balances.thorium) || 0) < cost) return false;
+    balances.thorium = (Number(balances.thorium) || 0) - cost;
+    try { localStorage.setItem(RESOURCE_KEY, JSON.stringify(balances)); } catch { balances.thorium += cost; return false; }
+    window.updateGameResourceHud?.();
+    window.dispatchEvent(new Event('game-resources-updated'));
+    return true;
+  };
   const rand = (min, max) => min + Math.random() * (max - min);
   const pick = list => list[Math.floor(Math.random() * list.length)];
 
@@ -147,10 +202,19 @@
 
   function renderLobby(note = '') {
     stop();
-    const ships = rosterShips(), data = read(), next = (Number(data.cleared) || 0) + 1;
+    const data = read(), daily = readDaily(data);
+    if (daily.pending) { renderCards(daily.pending); return; }
+    const ships = rosterShips(), next = (Number(data.cleared) || 0) + 1;
     const gate = Math.min(Math.max(1, Number(data.selected) || next), next);
     const ready = ships.filter(ship => ship.ratio > 0);
-    const hp = ships.reduce((s, x) => s + x.hp * x.ratio, 0), maxHp = ships.reduce((s, x) => s + x.hp, 0), dps = ready.reduce((s, x) => s + x.dps, 0);
+    const hp = ships.reduce((s, x) => s + x.hp * x.ratio, 0), maxHp = ships.reduce((s, x) => s + x.hp, 0), dps = ready.reduce((s, x) => s + x.dps, 0) * (1 + daily.atk) * (1 + daily.spd);
+    const anyOut = ships.some(ship => ship.ratio <= 0);
+    const buffs = [daily.atk && `공격력 +${Math.round(daily.atk * 100)}%`, daily.spd && `공격 속도 +${Math.round(daily.spd * 100)}%`, daily.guard && `적 공격 -${Math.round(Math.min(GUARD_CAP, daily.guard) * 100)}%`].filter(Boolean);
+    const chip = ship => {
+      if (ship.ratio > 0) return `<span class="fm-chip" style="--rc:${RARITY_COLOR[ship.rarity]}"><b>${esc(ship.name)}</b><small>${esc(ship.rarity)} · ${ship.stars}성${ship.ratio < 1 ? ` · 내구 ${Math.max(1, Math.round(ship.ratio * 100))}%` : ''}</small></span>`;
+      const used = Boolean(daily.refitUsed[ship.key]), cost = SHIP_REFIT_COST[ship.rarity] || 10;
+      return `<button type="button" class="fm-chip is-out${used ? ' is-used' : ''}" data-fm="refit-ship" data-key="${esc(ship.key)}" ${used ? 'disabled' : ''} style="--rc:${RARITY_COLOR[ship.rarity]}" aria-label="${esc(ship.name)} ${used ? '오늘 재정비를 이미 사용했습니다' : `재정비, 토륨 ${cost}`}"><b>${esc(ship.name)}</b><small>${esc(ship.rarity)} · ${ship.stars}성 · 퇴각</small><em class="fm-refit-tag">${used ? '재정비 사용함' : '재정비'}</em><span class="fm-refit-cost">${used ? '내일 0시 초기화' : `토륨 ${cost}`}</span></button>`;
+    };
     const damaged = ships.some(ship => ship.ratio < 1);
     const byType = TYPES.map(type => ({ type, list: ships.filter(ship => ship.type === type) }));
     overlay.innerHTML = `
@@ -162,21 +226,107 @@
           <div><small>관문</small><b>제 ${gate} 관문</b><em>${gate <= (Number(data.cleared) || 0) ? '돌파 완료' : '미돌파'}</em></div>
           <button type="button" class="fm-gate-step" data-fm="next" ${gate >= next ? 'disabled' : ''} aria-label="다음 관문">›</button>
         </section>
+        ${buffs.length || daily.picks.length ? `<section class="fm-buffs"><small>오늘의 보급 효과 · 카드 ${daily.picks.length}장</small><div>${(buffs.length ? buffs : ['회복·재정비 카드 사용']).map(text => `<span>${text}</span>`).join('')}</div></section>` : ''}
         <section class="fm-sum"><span>출전 함선<b>${num(ready.length)} / ${num(ships.length)}척</b></span><span>함대 내구도<b>${big(hp)} / ${big(maxHp)}</b></span><span>함대 총 화력<b>${big(dps)}</b></span></section>
-        <div class="fm-roster">${byType.map(({ type, list }) => `<section><h3>${TYPE_LABEL[type]} <small>${list.length}척</small></h3><div class="fm-chips">${list.map(ship => `<span class="fm-chip${ship.ratio <= 0 ? ' is-out' : ''}" style="--rc:${RARITY_COLOR[ship.rarity]}"><b>${esc(ship.name)}</b><small>${esc(ship.rarity)} · ${ship.stars}성${ship.ratio <= 0 ? ' · 퇴각' : ship.ratio < 1 ? ` · 내구 ${Math.max(1, Math.round(ship.ratio * 100))}%` : ''}</small></span>`).join('') || '<span class="fm-none">보유 함선이 없습니다.</span>'}</div></section>`).join('')}</div>
+        <div class="fm-roster">${byType.map(({ type, list }) => `<section><h3>${TYPE_LABEL[type]} <small>${list.length}척</small></h3><div class="fm-chips">${list.map(chip).join('') || '<span class="fm-none">보유 함선이 없습니다.</span>'}</div></section>`).join('')}</div>
         ${note ? `<p class="fm-note">${esc(note)}</p>` : ''}
         <p class="fm-note">${damaged ? '오늘 입은 피해와 퇴각한 함선은 내일 0시(한국 시간)에 모두 회복됩니다.' : '전투에서 입은 피해는 그날 남고, 다음 날 0시(한국 시간)에 회복됩니다.'}</p>
+        ${anyOut ? '<p class="fm-note">퇴각한 함선 칸을 누르면 토륨을 사용해 재정비할 수 있습니다. 재정비는 함선마다 하루 1회입니다.</p>' : ''}
+        <p class="fm-note">관문을 돌파할 때마다 보급 카드 3장 중 1장을 고를 수 있습니다. 카드 효과는 다음 날 0시(한국 시간)까지 유지됩니다.</p>
         ${ships.length && !ready.length ? '<p class="fm-note">출전할 수 있는 함선이 없습니다. 내일 0시에 다시 출격할 수 있습니다.</p>' : ''}
         <p class="fm-note">시험 운영 중에는 관문 보상이 없습니다.</p>
         <button type="button" class="fm-launch" data-fm="launch" ${ready.length ? '' : 'disabled'}><span>동원령 발령</span><small>제 ${gate} 관문 출격</small></button>
       </div>`;
     overlay.onclick = event => {
-      const action = event.target.closest('[data-fm]')?.dataset.fm;
+      const button = event.target.closest('[data-fm]'), action = button?.dataset.fm;
       if (!action) return;
       const state = read();
-      if (action === 'close') close();
+      if (action === 'refit-ship') askRefit(ships.find(ship => ship.key === button.dataset.key));
+      else if (action === 'refit-no') overlay.querySelector('.fm-confirm')?.remove();
+      else if (action === 'refit-yes') doRefit(button.dataset.key);
+      else if (action === 'close') close();
       else if (action === 'prev' || action === 'next') { state.selected = Math.min(next, Math.max(1, gate + (action === 'next' ? 1 : -1))); write(state); renderLobby(); }
       else if (action === 'launch' && ready.length) startBattle(gate, ships);
+    };
+  }
+
+  // ── 퇴각 함선 재정비 ───────────────────────────────────────────────────────
+  function askRefit(ship) {
+    if (!ship || ship.ratio > 0 || readDaily().refitUsed[ship.key]) return;
+    const cost = SHIP_REFIT_COST[ship.rarity] || 10, have = Number(resources().thorium) || 0;
+    overlay.querySelector('.fm-confirm')?.remove();
+    overlay.insertAdjacentHTML('beforeend', `<div class="fm-confirm" role="dialog" aria-label="함선 재정비"><div><small>SHIP REFIT</small><h3>${esc(ship.name)} 재정비</h3><p>토륨 ${cost}을 사용해 내구도를 모두 회복하고 다시 출전시킵니다.<br>재정비는 함선마다 하루 1회만 할 수 있습니다.</p><p class="fm-confirm-have">보유 토륨 <b>${num(have)}</b>${have < cost ? ' · 토륨이 부족합니다' : ''}</p><div class="fm-confirm-actions"><button type="button" data-fm="refit-no">취소</button><button type="button" class="is-go" data-fm="refit-yes" data-key="${esc(ship.key)}" ${have < cost ? 'disabled' : ''}>재정비 · 토륨 ${cost}</button></div></div></div>`);
+  }
+  function doRefit(key) {
+    const ship = rosterShips().find(item => item.key === key);
+    const daily = readDaily();
+    if (!ship || ship.ratio > 0 || daily.refitUsed[key]) { renderLobby(); return; }
+    if (!spendThorium(SHIP_REFIT_COST[ship.rarity] || 10)) { renderLobby('토륨이 부족합니다.'); return; }
+    const data = read(), hull = { ...readHull() };
+    hull[key] = 1;
+    daily.refitUsed[key] = true;
+    data.day = today(); data.hull = hull; data.daily = daily;
+    write(data);
+    renderLobby(`${ship.name} 재정비 완료 · 다시 출전합니다.`);
+  }
+
+  // ── 보급 카드 ─────────────────────────────────────────────────────────────
+  function rollCards(daily) {
+    const pool = CARDS.filter(card => !card.legend || !daily.legendShown), hand = [];
+    while (hand.length < 3 && pool.length) {
+      const card = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+      if (card.legend && hand.some(item => item.legend)) continue;
+      hand.push(card);
+    }
+    if (hand.some(card => card.legend)) daily.legendShown = true;
+    return hand.map(card => card.id);
+  }
+  function applyCard(id) {
+    const card = CARDS.find(item => item.id === id);
+    if (!card) return '';
+    const data = read(), daily = readDaily(data), hull = { ...readHull() }, ships = rosterShips();
+    daily.atk += card.atk || 0; daily.spd += card.spd || 0; daily.guard += card.guard || 0;
+    const down = ships.filter(ship => ship.ratio <= 0);
+    let revived = 0;
+    if (card.refit) {
+      for (let i = down.length - 1; i > 0; i -= 1) { const j = Math.floor(Math.random() * (i + 1)); [down[i], down[j]] = [down[j], down[i]]; }
+      down.slice(0, Math.min(card.refit, down.length)).forEach(ship => { hull[ship.key] = 1; revived += 1; });
+    }
+    if (card.heal) ships.forEach(ship => { if (ship.ratio > 0 && ship.ratio < 1) hull[ship.key] = Math.min(1, Math.round((ship.ratio + card.heal) * 1000) / 1000); });
+    daily.picks.push(id); daily.pending = null;
+    data.day = today(); data.hull = hull; data.daily = daily;
+    write(data);
+    const title = card.title || CARD_KINDS[card.kind].title;
+    return `보급 카드 '${title}' 적용${card.refit ? (revived ? ` · ${revived}척 재정비` : ' · 재정비할 퇴각 함선이 없습니다') : ''}`;
+  }
+  const cardMarkup = card => {
+    const title = card.title || CARD_KINDS[card.kind].title;
+    return `<button type="button" class="fm-card" data-card="${card.id}" data-kind="${card.kind}" data-tier="${card.tier}" aria-label="${title} ${card.value}. ${card.desc}"><span class="fm-card-glow" aria-hidden="true"></span><small class="fm-card-kind">${CARD_KINDS[card.kind].label}</small><span class="fm-card-icon" aria-hidden="true">${CARD_ICONS[card.legend ? card.id : card.kind]}</span><b class="fm-card-title">${title}</b><strong class="fm-card-value">${card.value}</strong><p class="fm-card-desc">${card.desc}</p><span class="fm-card-tier" aria-hidden="true">${card.legend ? '★ 전설 ★' : '◆'.repeat(card.tier)}</span></button>`;
+  };
+  function renderCards(pending) {
+    stop();
+    const cards = pending.cards.map(id => CARDS.find(card => card.id === id)).filter(Boolean);
+    const down = rosterShips().filter(ship => ship.ratio <= 0).length;
+    overlay.innerHTML = `
+      <div class="fm-cards-screen">
+        <div class="fm-cards-head"><small>SUPPLY CARDS</small><h2>보급 카드 선택</h2><p>제 ${pending.gate} 관문 돌파 보상입니다. 3장 중 1장을 고르면 다음 날 0시(한국 시간)까지 효과가 유지됩니다.</p></div>
+        <div class="fm-cards">${cards.map(cardMarkup).join('')}</div>
+        <p class="fm-note fm-cards-note">${down ? `지금 퇴각한 함선 ${down}척` : '지금 퇴각한 함선이 없습니다.'}</p>
+        <button type="button" class="fm-launch fm-card-confirm" data-fm="card-pick" disabled><span>카드 선택</span><small>카드를 눌러 고르세요</small></button>
+      </div>`;
+    let selected = '';
+    const confirm = overlay.querySelector('.fm-card-confirm');
+    overlay.onclick = event => {
+      const card = event.target.closest('[data-card]');
+      if (card) {
+        selected = card.dataset.card;
+        overlay.querySelectorAll('[data-card]').forEach(item => item.classList.toggle('is-picked', item === card));
+        const chosen = CARDS.find(item => item.id === selected);
+        confirm.disabled = false;
+        confirm.querySelector('small').textContent = `${chosen.title || CARD_KINDS[chosen.kind].title} ${chosen.value}`;
+        return;
+      }
+      if (event.target.closest('[data-fm="card-pick"]') && selected) renderLobby(applyCard(selected));
     };
   }
 
@@ -245,9 +395,11 @@
 
   function createSim(gate, ships, canvas) {
     const slots = formation(ships);
-    const allies = ships.map((ship, index) => ({ ...ship, maxHp: ship.hp, hp: ship.hp * ship.ratio, out: ship.ratio <= 0, x: slots[index].x, y: slots[index].y, homeY: slots[index].y, dead: ship.ratio <= 0, fire: Math.random() * .8, shot: Math.floor(Math.random() * 5), phase: Math.random() * 6.28, trait: TRAITS[ship.type] }));
+    const daily = readDaily(), power = (1 + daily.atk) * (1 + daily.spd);
+    const allies = ships.map((ship, index) => ({ ...ship, dps: ship.dps * power, rate: 1 + daily.spd, maxHp: ship.hp, hp: ship.hp * ship.ratio, out: ship.ratio <= 0, x: slots[index].x, y: ship.ratio <= 0 ? 1.3 : slots[index].y, homeY: slots[index].y, dead: ship.ratio <= 0, fire: Math.random() * .8, shot: Math.floor(Math.random() * 5), phase: Math.random() * 6.28, trait: TRAITS[ship.type] }));
     const plan = gatePlan(gate);
     const sim = { gate, canvas, ctx: canvas.getContext('2d'), allies, enemies: [], plan, waveIndex: 0, time: 0, speed: 1, killed: 0, refits: REFIT_USES, tracers: [], fx: [], warnings: [], booms: [], bubbles: [], bubbleTimer: 2, announce: null, over: false, win: false, reason: '', w: 0, h: 0, dpr: 1 };
+    sim.guard = Math.min(GUARD_CAP, daily.guard);
     sim.maxHp = allies.reduce((s, a) => s + a.maxHp, 0);
     layout(sim);
     updateHud(sim);
@@ -280,6 +432,12 @@
     const aspect = sim.w / sim.h || .5;
     const plan = sim.plan;
     while (sim.waveIndex < plan.waves.length && sim.time >= plan.waves[sim.waveIndex].at) { spawnWave(sim, plan.waves[sim.waveIndex]); sim.waveIndex += 1; }
+    // 퇴각한 함선은 화면 아래로 물러나 사라지고, 재정비로 돌아오면 아래에서 제자리로 올라온다.
+    sim.allies.forEach(ally => {
+      if (ally.out) return;
+      if (ally.dead) { if (ally.y < 1.3) { ally.retreatV = Math.min(.55, (ally.retreatV || .03) + dt * .45); ally.y += ally.retreatV * dt; } }
+      else if (ally.y > ally.homeY) { ally.retreatV = 0; ally.y = Math.max(ally.homeY, ally.y - .32 * dt); }
+    });
     const liveAllies = sim.allies.filter(a => !a.dead), liveEnemies = sim.enemies.filter(e => !e.dead);
     // 아군 사격
     liveAllies.forEach(ally => {
@@ -291,7 +449,7 @@
       ally.fire -= dt;
       if (ally.fire <= 0) {
         const weapon = ally.weapons[ally.shot++ % ally.weapons.length], spec = WEAPONS[weapon];
-        ally.fire = spec.cool * rand(.85, 1.15);
+        ally.fire = spec.cool * rand(.85, 1.15) / (ally.rate || 1);
         fireWeapon(sim, ally, target, weapon, spec, liveEnemies, aspect);
       }
     });
@@ -401,7 +559,7 @@
   }
   function hitAlly(sim, ally, damage) {
     if (ally.dead) return;
-    ally.hp -= damage * ally.trait.taken;
+    ally.hp -= damage * ally.trait.taken * (1 - (sim.guard || 0));
     if (ally.hp <= 0) { ally.hp = 0; ally.dead = true; sim.booms.push({ x: ally.x, y: ally.y, life: .5, size: 1.2 }); say(sim, `${ally.name} 퇴각`, 'danger'); }
   }
   function refit(sim) {
@@ -426,6 +584,8 @@
     if (sim.killed > 0) window.addMissionProgress?.('daily', 'sweep', sim.killed);
     window.addAchievementValue?.('battles', 1);
     if (win) { const data = read(); data.cleared = Math.max(Number(data.cleared) || 0, sim.gate); data.selected = Math.min(data.cleared + 1, sim.gate + 1); write(data); }
+    // 보급 카드: 그날 처음 돌파한 관문이면 3장을 뽑아 둔다(앱을 닫아도 다음에 열 때 고를 수 있게 저장).
+    if (win) { const daily = readDaily(); if (!daily.gates.includes(sim.gate)) { daily.gates.push(sim.gate); daily.pending = { gate: sim.gate, cards: rollCards(daily) }; saveDaily(daily); sim.cardPending = true; } }
     updateHud(sim);
   }
   // 결과 보기: 남은 전투를 같은 규칙으로 끝까지 계산한다(재정비는 함대가 절반 넘게 퇴각하면 자동으로 쓴다).
@@ -482,8 +642,10 @@
     });
     // 아군 함선
     sim.allies.forEach(ally => {
-      const [cx, cy] = P(ally.x, ally.y + (ally.dead ? 0 : Math.sin(sim.time * 1.6 + ally.phase) * .003));
-      ctx.globalAlpha = ally.dead ? .25 : 1;
+      if (ally.out || ally.y > 1.12) return;
+      const [cx, cy] = P(ally.x + (ally.dead ? Math.sin(sim.time * 9 + ally.phase) * .002 : 0), ally.y + (ally.dead ? 0 : Math.sin(sim.time * 1.6 + ally.phase) * .003));
+      if (ally.dead) for (let i = 0; i < 3; i += 1) { ctx.fillStyle = `rgba(150,160,178,${.28 - i * .08})`; ctx.beginPath(); ctx.arc(cx + Math.sin(sim.time * 5 + i) * 2, cy - 9 - i * 6, 3 + i * 1.6, 0, 6.28); ctx.fill(); }
+      ctx.globalAlpha = 1;
       const sprite = img(ally.image), size = ally.type === 'dreadnought' ? 20 : ally.type === 'battlecruiser' ? 18 : 16;
       if (sprite) {
         const ratio = sprite.naturalHeight / sprite.naturalWidth, sw = ratio > 1 ? size / ratio : size, sh = ratio > 1 ? size : size * ratio;
@@ -570,7 +732,8 @@
     panel.className = `fm-result ${sim.win ? 'win' : 'lose'}`;
     panel.innerHTML = `<div><small>${sim.win ? 'GATE CLEAR' : 'MOBILIZATION ENDED'}</small><h3>${sim.win ? '관문 돌파' : '동원 종료'}</h3><p>${esc(sim.reason)}</p>
       <dl><div><dt>격파</dt><dd>${num(sim.killed)} / ${num(sim.plan.total)}</dd></div><div><dt>생존 함선</dt><dd>${num(alive)} / ${num(sim.allies.length)}척</dd></div><div><dt>전투 시간</dt><dd>${Math.round(sim.time)}초</dd></div></dl>
-      <button type="button" data-fm="result">${sim.win ? '다음 관문으로' : '편성 화면으로'}</button></div>`;
+      ${sim.cardPending ? '<p class="fm-result-card">보급 카드 3장 중 1장을 고를 수 있습니다.</p>' : ''}
+      <button type="button" data-fm="result">${sim.cardPending ? '보급 카드 선택' : sim.win ? '다음 관문으로' : '편성 화면으로'}</button></div>`;
     overlay.querySelector('.fm-battle')?.append(panel);
     overlay.querySelector('.fm-status')?.replaceChildren(document.createTextNode(sim.win ? '돌파 완료' : '동원 종료'));
     const done = sim;
@@ -594,5 +757,5 @@
     setTimeout(() => clearInterval(timer), 20000);
   }
   window.openFleetMobilization = open;
-  window.FleetMobilization = { open, close, rosterShips, gatePlan, current: () => sim, clearedGates: () => Number(read().cleared) || 0 };
+  window.FleetMobilization = { open, close, rosterShips, gatePlan, current: () => sim, clearedGates: () => Number(read().cleared) || 0, cards: CARDS, daily: () => readDaily() };
 })();
