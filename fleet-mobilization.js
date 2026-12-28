@@ -6,10 +6,11 @@
 // - 재정비: 퇴각한 함선은 편성 화면에서 토륨(R 10·SR 15·SSR 20·L 30)으로 함선마다 하루 1회 다시 출전시킬 수 있다.
 // - 보급 카드: 그날 처음 돌파한 관문마다 3장 중 1장을 고른다(효과는 다음 날 0시까지).
 // - 수치: 함선 내구도·화력은 아레나와 같은 계산(ArenaCore.stats)을 쓴다. 적은 관문 번호로만 강해진다.
-// - 진입: 함교 아레나 버튼 아래. 정해진 시간에만 열 예정이며, 시험 기간에는 ALWAYS_OPEN 으로 계속 보인다.
+// - 진입: 함교 아레나 버튼 아래. 한국 시간 금·토·일요일에만 열린다(OPEN_DAYS).
 (() => {
   'use strict';
-  const ALWAYS_OPEN = true;
+  const OPEN_DAYS = [5, 6, 0]; // 금·토·일 (한국 시간 요일, 일요일=0)
+  const OPEN_EVERY_DAY = true; // 테스트 기간: 요일 제한 없이 매일 개방. 정식 운영 때 false 로 바꾸면 금·토·일만 열린다.
   const KEY = 'starfleet-fleet-mobilization-v1';
   const RESEARCH_KEY = 'starfleet-tactical-weapon-research-v1';
   const TYPES = ['dreadnought', 'battlecruiser', 'destroyer'];
@@ -186,6 +187,7 @@
 
   function open() {
     if (overlay) return;
+    if (!isOpenNow()) { window.notice?.('함대 동원령은 금·토·일요일(한국 시간)에만 열립니다.'); syncButton(); return; }
     overlay = document.createElement('div');
     overlay.className = 'fm-overlay';
     overlay.setAttribute('role', 'dialog');
@@ -246,7 +248,7 @@
       else if (action === 'refit-yes') doRefit(button.dataset.key);
       else if (action === 'close') close();
       else if (action === 'prev' || action === 'next') { state.selected = Math.min(next, Math.max(1, gate + (action === 'next' ? 1 : -1))); write(state); renderLobby(); }
-      else if (action === 'launch' && ready.length) startBattle(gate, ships);
+      else if (action === 'launch' && ready.length) { if (!isOpenNow()) { close(); syncButton(); window.notice?.('함대 동원령 기간이 끝났습니다. 금·토·일요일(한국 시간)에 다시 열립니다.'); } else startBattle(gate, ships); }
     };
   }
 
@@ -581,6 +583,7 @@
     saveHull(sim.allies);
     // 일일 명령 '전선 순찰'(출격 1회)·'함대 소탕'(격파 수), 업적 '백전노장'에 동원령 전투를 넣는다.
     window.addMissionProgress?.('daily', 'patrol', 1);
+    window.addMissionProgress?.('daily', 'mobilize', 1);
     if (sim.killed > 0) window.addMissionProgress?.('daily', 'sweep', sim.killed);
     window.addAchievementValue?.('battles', 1);
     if (win) { const data = read(); data.cleared = Math.max(Number(data.cleared) || 0, sim.gate); data.selected = Math.min(data.cleared + 1, sim.gate + 1); write(data); }
@@ -741,8 +744,10 @@
   }
 
   // ── 함교 진입 버튼 ─────────────────────────────────────────────────────────
-  // 정해진 시간에만 보이게 할 때는 isOpenNow 에 시간 조건을 넣는다.
-  const isOpenNow = () => ALWAYS_OPEN;
+  // 한국 시간 요일로 판단한다. 전투 중에 0시가 지나도 그 전투는 끝까지 진행된다.
+  const isOpenNow = () => OPEN_EVERY_DAY || OPEN_DAYS.includes(new Date(Date.now() + 9 * 3600e3).getUTCDay());
+  const syncButton = () => { const button = document.querySelector('#command-deck .mobilization-menu'); if (button) button.hidden = !isOpenNow(); };
+  setInterval(syncButton, 60000);
   function mountButton() {
     const arena = document.querySelector('#command-deck .arena-menu');
     if (!arena || document.querySelector('#command-deck .mobilization-menu')) return Boolean(arena);
@@ -757,5 +762,6 @@
     setTimeout(() => clearInterval(timer), 20000);
   }
   window.openFleetMobilization = open;
-  window.FleetMobilization = { open, close, rosterShips, gatePlan, current: () => sim, clearedGates: () => Number(read().cleared) || 0, cards: CARDS, daily: () => readDaily() };
+  window.isFleetMobilizationOpen = isOpenNow;
+  window.FleetMobilization = { open, close, isOpen: isOpenNow, rosterShips, gatePlan, current: () => sim, clearedGates: () => Number(read().cleared) || 0, cards: CARDS, daily: () => readDaily() };
 })();

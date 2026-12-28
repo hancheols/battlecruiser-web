@@ -1148,15 +1148,18 @@
   // 타파오 통 행성(챕터 4): 모든 지역이 외계 함대 전투다. 지역 키는 tapao-near(행성 인근)·tapao-orbit(위성 궤도)·tapao-colony·tapao-gate.
   // 지역별 외계 함선 강화(체력·공격력): 행성인근·위성궤도 +10%, 콜로니 +15%, 게이트 +20%.
   // 아스만 사령부는 적의 심장부: 기본 1.7배(이전 1.4)에 관문마다 4%씩 더 강해진다(10관문 약 2.3배).
-  const TAPAO_ALIEN_SCALES = { 'tapao-near': 1.1, 'tapao-orbit': 1.1, 'tapao-colony': 1.15, 'tapao-gate': 1.2, 'neptune-gate': 1.2, 'asman-supply': 1.2, 'asman-hq': 1.7 };
-  const ASMAN_HQ_GATE_GROWTH = .04;
+  // 황금길은 사령부 8관문 수준(1.9배)에서 시작해 관문마다 2.5%씩 더 강해진다(15관문 약 2.6배, 사령부 10관문보다 조금 셈).
+  const TAPAO_ALIEN_SCALES = { 'tapao-near': 1.1, 'tapao-orbit': 1.1, 'tapao-colony': 1.15, 'tapao-gate': 1.2, 'neptune-gate': 1.2, 'asman-supply': 1.2, 'asman-hq': 1.7, 'golden-road': 1.9 };
+  const ASMAN_HQ_GATE_GROWTH = .04, GOLDEN_ROAD_GATE_GROWTH = .025;
   // 후반부(아스만 사령부부터) 난이도 완화: 적 내구도·공격력에 마지막으로 곱한다. 악몽 난이도 배율에도 함께 곱해진다.
-  const LATE_REGION_EASE = { 'asman-hq': { hp: .4, attack: .35 }, 'golden-road': { hp: .8, attack: .8 }, 'golden-spire': { hp: .7, attack: .6 } };
+  // 2026-12-28: 사령부는 낮추기 전(1)과 12-20 완화값(.4/.35)의 체감 중간인 .55/.5. 황금길은 외계 함선으로 바뀌어 같은 .55/.5.
+  const LATE_REGION_EASE = { 'asman-hq': { hp: .55, attack: .5 }, 'golden-road': { hp: .55, attack: .5 }, 'golden-spire': { hp: .7, attack: .6 } };
   const lateRegionEase = (key, operation = state?.operation) => (Number(operation?.chapter) === 5 && !operation?.arenaMatch && !operation?.bounty && LATE_REGION_EASE[String(operation?.region || '').toLowerCase()]?.[key]) || 1;
   const tapaoAlienScale = (operation = state?.operation) => {
     const region = String(operation?.region || '').toLowerCase();
     const base = TAPAO_ALIEN_SCALES[region] || 1.1;
-    return region === 'asman-hq' ? base * (1 + ASMAN_HQ_GATE_GROWTH * (Math.max(1, Number(operation?.gate) || 1) - 1)) : base;
+    const step = Math.max(1, Number(operation?.gate) || 1) - 1;
+    return region === 'asman-hq' ? base * (1 + ASMAN_HQ_GATE_GROWTH * step) : region === 'golden-road' ? base * (1 + GOLDEN_ROAD_GATE_GROWTH * step) : base;
   };
   // 함종 상성(타파오 통부터, 아군이 외계 함선을 칠 때만): 중전함 > 구축함 > 순양함 > 중전함. 유리하면 피해 +10%, 불리하면 -10%.
   // 외계 함선의 공격에는 적용하지 않는다. 함재기·포탑처럼 함종이 없는 대상은 상성이 없다.
@@ -1179,7 +1182,7 @@
   const NEPTUNE_ALIEN_HP_FACTOR = 1.2;
   function isNeptuneAlienOperation(operation = state?.operation) {
     const region = String(operation?.region || '').toLowerCase();
-    return Number(operation?.chapter) === 5 && ((region === 'neptune-gate' && Number(operation?.gate) >= 3) || region === 'asman-supply' || region === 'asman-hq');
+    return Number(operation?.chapter) === 5 && ((region === 'neptune-gate' && Number(operation?.gate) >= 3) || region === 'asman-supply' || region === 'asman-hq' || region === 'golden-road');
   }
 
   // 아스만 사령부: 관문마다 작전 규칙이 있어, 외계 함선이 무기종류·함종에 따라 받는 피해가 달라진다.
@@ -1522,6 +1525,29 @@
         [flag, [an, an, sc], [an, an, an]]
       ][Math.min(10, Math.max(1, gate)) - 1];
       return reinforcement ? [...plan, reinforcement] : plan;
+    }
+    // 황금길: 아스만 영토 깊숙한 길. 사령부보다 안젤라 비중이 높고, 5·10·15관문은 우주항모 기함 편대가 앞장선다.
+    if (region === 'golden-road') {
+      const esc = 'escort', sc = 'starcruiser', an = 'angela';
+      const flag = Object.assign(['carrier', esc, esc], { xs: [.67, .4, .15] });
+      const e5 = [esc, esc, esc, esc, esc];
+      return [
+        [[sc, sc, sc], [an, esc, esc], [an, sc, sc]],
+        [e5, [an, sc, sc], [an, an, sc]],
+        [[an, sc, sc], [sc, sc, sc], [an, an, esc]],
+        [[an, an, sc], e5, [an, sc, sc], [sc, sc, sc]],
+        [flag, [an, an, sc], [an, sc, sc]],
+        [[an, an, sc], [an, an, sc], [sc, sc, sc]],
+        [e5, [an, an, an], [an, sc, sc]],
+        [[an, an, sc], [sc, sc, sc], [an, an, an], e5],
+        [[an, an, an], [an, an, sc], [an, an, sc]],
+        [flag, [an, an, an], [an, an, sc]],
+        [[an, an, an], [sc, sc, sc], [an, an, an]],
+        [e5, [an, an, an], [an, an, an], [sc, sc, sc]],
+        [[an, an, an], [an, an, an], [an, an, sc], e5],
+        [[an, an, an], [an, an, an], [an, an, an], [sc, sc, sc]],
+        [flag, [an, an, an], [an, an, an], [an, an, sc]]
+      ][Math.min(15, Math.max(1, gate)) - 1];
     }
     if (region === 'asman-supply') return gate === 1 ? [Object.assign(['carrier', 'escort', 'escort'], { xs: [.67, .4, .15] })] : [['carrier']];
     if (region === 'tapao-near') return gate === 5 || gate === 10 ? [flagship] : [cruisers];

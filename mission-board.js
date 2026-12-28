@@ -1,10 +1,16 @@
 (() => {
+  // 함대 동원령은 한국 시간 금·토·일요일에만 열린다. 그날은 일일명령에 '함대 동원령' 1개가 더해져 8개 중 7개를 채우면 모두 완료된다.
+  const MOBILIZE_EVERY_DAY = true; // 테스트 기간: 동원령 임무를 매일 표시. 정식 운영 때 false (fleet-mobilization.js OPEN_EVERY_DAY 와 함께)
+  const isMobilizationDay = () => MOBILIZE_EVERY_DAY || [5, 6, 0].includes(new Date(Date.now() + 9 * 3600e3).getUTCDay());
+  const DAILY_TARGET = 7;
+  const MOBILIZE_MISSION = { id: 'mobilize', icon: '◈', title: '함대 동원령', detail: MOBILIZE_EVERY_DAY ? '함대 동원령 1회 참여' : '함대 동원령 1회 참여 (금·토·일)', tiers: [{ goal: 1, reward: { gold: 3000, thorium: 40 } }] };
   // 미션 한 개는 tiers 배열을 가진다. 일일·주간 명령은 단계가 하나이고, 업적은 단계별로 차례대로 달성한다.
   // reward: { gold, thorium, items: [{ itemId, amount }] } — items는 탐색 보급품(탐색드론 등).
   const categories = [
     {
-      id: 'daily', label: 'DAILY', code: 'DAILY OPERATIONS', reset: '갱신 13H 42M',
-      missions: [
+      id: 'daily', label: 'DAILY', code: 'DAILY OPERATIONS', reset: '갱신 13H 42M', target: DAILY_TARGET,
+      get missions() { return isMobilizationDay() ? [...this.baseMissions, MOBILIZE_MISSION] : this.baseMissions; },
+      baseMissions: [
         { id: 'research', icon: '⌬', title: '첫 연구', detail: '연구실에서 연구 1회 완료', tiers: [{ goal: 1, reward: { gold: 1500, thorium: 20 } }] },
         { id: 'patrol', icon: '◎', title: '전선 순찰', detail: '전선 전투 또는 함대 동원령 3회 완료', tiers: [{ goal: 3, reward: { gold: 2400, thorium: 30 } }] },
         { id: 'sweep', icon: '✦', title: '함대 소탕', detail: '적 50기 격파 (함대 동원령 포함)', tiers: [{ goal: 50, reward: { gold: 3000, thorium: 40 } }] },
@@ -156,6 +162,8 @@
     return Number(achievementValues()[metricOf(mission, tier)]) || 0;
   };
   const format = value => Number(value).toLocaleString('ko-KR');
+  // 화면에 보이는 '완료 / 전체' 수: 일일명령은 7개를 채우면 모두 완료(금·토·일은 8개 중 7개).
+  const targetOf = category => Math.min(category.missions.length, category.target || category.missions.length);
   const categoryFor = id => categories.find(category => category.id === id) || categories[0];
   const claimKey = (categoryId, mission, index) => `${categoryId}:${mission.id}:${index}`;
   // 지금까지 받은 단계 수 = 다음에 받을 단계의 번호
@@ -215,7 +223,7 @@
     const daily = categoryFor('daily');
     const completed = daily.missions.filter(mission => achieved(daily, mission)).length;
     const counter = document.querySelector('.mission-button em');
-    if (counter) counter.textContent = `${completed} / ${daily.missions.length}`;
+    if (counter) counter.textContent = `${Math.min(completed, targetOf(daily))} / ${targetOf(daily)}`;
     syncMissionAlert();
   };
 
@@ -227,7 +235,8 @@
     resource: () => window.show?.('map'),
     scan: () => { window.openResearchLab?.(); window.summonTab?.('ship'); },
     sortie: () => window.show?.('collection'),
-    'arena-join': () => { window.show?.('home'); window.openArena?.(); }
+    'arena-join': () => { window.show?.('home'); window.openArena?.(); },
+    mobilize: () => { window.show?.('home'); window.openFleetMobilization?.(); }
   };
   // 주간명령도 일일명령처럼 진행 중인 항목은 '이동'으로 해당 메뉴에 보내 준다(주간 출석은 이동할 곳이 없다).
   const WEEKLY_MOVES = {
@@ -429,7 +438,7 @@
     milestones.hidden = !category.milestones.length;
     milestones.innerHTML = category.milestones.map((milestone, index) => milestoneMarkup(milestone, index, category, completed)).join('');
     modal.querySelector('.mission-list').innerHTML = category.missions.map(mission => missionMarkup(mission, category)).join('');
-    modal.querySelector('.mission-reset b').textContent = `${String(completed).padStart(2, '0')} / ${String(category.missions.length).padStart(2, '0')}`;
+    modal.querySelector('.mission-reset b').textContent = `${String(Math.min(completed, targetOf(category))).padStart(2, '0')} / ${String(targetOf(category)).padStart(2, '0')}`;
     syncMissionAlert();
   };
 
