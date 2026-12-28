@@ -731,6 +731,7 @@
       state.tapaoColony.lastV = firstGapY - cyclePrefill / 2;
       state.tapaoColony.gapDone = false;
     }
+    if (isGoldenRoadOperation(normalizedOperation)) spawnGoldenRoadTurrets(normalizedOperation);
     if (isTapaoGateFinal(normalizedOperation)) {
       state.tapaoGateMap = { nextDecor: 160, ground: [] };
       createTapaoGroundLayer();
@@ -1187,6 +1188,32 @@
 
   // 아스만 사령부: 관문마다 작전 규칙이 있어, 외계 함선이 무기종류·함종에 따라 받는 피해가 달라진다.
   // 규칙 표는 command-deck.js의 NEPTUNE_REGIONS['asman-hq'].rules 를 읽는다. 값 +0.2 는 20% 더 받음, -0.2 는 20% 덜 받음.
+  // ── 지상·공중 유닛 구분(2026-12-28) ──
+  // 지상 유닛: 타파오 포탑·외계 수호탑·4족 보행 전차(tapao-turret), 황금첨탑의 탑(spire-tower), 해왕성 기지의 시설·로봇(neptune-unit).
+  // 관통·전이·도탄·폭발 범위 같은 2차 피해는 처음 맞은(겨눈) 대상과 같은 층(지상/공중)에만 번진다.
+  // 관통레이저는 지상 유닛을 뚫지 못한다(지상을 겨누면 그 대상에서 멈추고 그 대상만 맞는다. 공중을 겨누면 공중 유닛만 뚫는다).
+  // 행성파괴자 핵심기술 '초신성'만 이 제한 없이 지상·공중을 함께 맞힌다(firePlanetDestroyerSupernova 는 거르지 않는다).
+  // 무기별 지상 피해 배율: 미사일 +20%, 함포 -30%, 전기 -40%(GROUND_*_TAKEN, 레이저·관통레이저는 그대로).
+  const GROUND_VARIANTS = new Set(['tapao-turret', 'spire-tower', 'neptune-unit']);
+  function isGroundUnit(unit) {
+    return !!unit && (GROUND_VARIANTS.has(unit.variant) || GROUND_VARIANTS.has(unit.proxyOf?.variant));
+  }
+  // 겨눈 대상(ref)과 같은 층의 적만 남긴다. ref 가 없으면 공중으로 본다.
+  function layerPeers(list, ref) {
+    const ground = isGroundUnit(ref);
+    return list.filter(unit => isGroundUnit(unit) === ground);
+  }
+  // 겨눈 대상이 따로 없는 범위 공격: 그 지점에서 가장 가까운 적의 층을 따른다.
+  function layerPeersAt(list, point) {
+    let ref = null, best = Infinity;
+    list.forEach(unit => { const d = Math.hypot(unit.x - point.x, unit.y - point.y); if (d < best) { best = d; ref = unit; } });
+    return ref ? layerPeers(list, ref) : list;
+  }
+  // 관통 광선이 맞힐 수 있는 적: 지상을 겨누면 그 대상 하나, 공중을 겨누면 공중 유닛만.
+  function beamPeers(list, aimed) {
+    if (isGroundUnit(aimed)) return list.filter(unit => unit === aimed);
+    return list.filter(unit => !isGroundUnit(unit));
+  }
   const WEAPON_BY_ATTACK = { cannon: '함포', missile: '미사일', laser: '레이저포', piercing: '관통레이저', electric: '전기', thunder: '전기' };
   const SHIP_TYPE_LABEL = { dreadnought: '중전함', battlecruiser: '전투순양함', destroyer: '구축함' };
   // 아스만 사령부 배경: 사령부 건물과 앞쪽 원형 시설물이 주기적으로 맥동한다. 배경 그림 좌표에 붙은 작은 빛 두 개(투명도·크기만 변함)가
@@ -2991,6 +3018,7 @@
         refs.viewport?.style.setProperty('--tapao-bg-y', `${state.tapaoBgY.toFixed(2)}px`);
       }
       if (state.tapaoColony) updateTapaoColonyTurrets(dt);
+      else if (state.goldenRoadTurrets) updateGoldenRoadTurrets(dt);
       if (state.tapaoGateMap) updateTapaoGateMap(dt);
       if (state.neptuneBase) updateNeptuneBase(dt);
       if (state.mineMap) positionMineMap();
@@ -5513,7 +5541,7 @@
     if(profile.fx==='cannon')playCannonFireSound();
 
     if (profile.chains) {
-      const chained = [target, ...targets.filter(candidate => candidate !== target).sort(() => Math.random() - .5)].slice(0, profile.chains);
+      const chained = [target, ...layerPeers(targets, target).filter(candidate => candidate !== target).sort(() => Math.random() - .5)].slice(0, profile.chains);
       chained.forEach((chainTarget, index) => {
         drawFriendlyShot(ally, chainTarget, profile, index * 45);
         const packets = profile.hits;
@@ -5643,7 +5671,7 @@
     const field = refs.field?.getBoundingClientRect();
     const width = field?.width || 480, height = field?.height || 720;
     const center = pointOf(target);
-    const nearest = livingEnemyTargets()
+    const nearest = layerPeers(livingEnemyTargets(), target)
       .filter(enemy => enemy !== target && !enemy.dead)
       .map(enemy => ({ enemy, distance: Math.hypot((enemy.x - center.x) * width, (enemy.y - center.y) * height) }))
       .filter(entry => entry.distance <= fieldPx(DOUBLE_TARGET.radius))
@@ -5856,7 +5884,8 @@
     })).sort((a, b) => b.members.length - a.members.length)[0]?.members || targets;
     return {
       x: cluster.reduce((sum, target) => sum + target.x, 0) / cluster.length,
-      y: cluster.reduce((sum, target) => sum + target.y, 0) / cluster.length
+      y: cluster.reduce((sum, target) => sum + target.y, 0) / cluster.length,
+      ref: cluster[0] || null   // 폭격 범위는 이 무리와 같은 층(지상/공중)에만 들어간다
     };
   }
 
@@ -5865,7 +5894,7 @@
     const width = field?.width || 480;
     const height = field?.height || 720;
     const radius = furyBarrageRadius(ally);
-    return hostileTargetsFor(ally).filter(target => Math.hypot((target.x - center.x) * width, (target.y - center.y) * height) <= radius);
+    return (center.ref ? layerPeers(hostileTargetsFor(ally), center.ref) : layerPeersAt(hostileTargetsFor(ally), center)).filter(target => Math.hypot((target.x - center.x) * width, (target.y - center.y) * height) <= radius);
   }
 
   function applyFuryStun(target) {
@@ -6225,7 +6254,7 @@
           shooterDamage(impactTarget, BATTLECRUISER_MAIN_BATTERY.hits, ally);
           if (auxUnlocked) {
             const field = refs.field.getBoundingClientRect();
-            hostileTargetsFor(ally).filter(candidate => candidate !== impactTarget && !candidate.dead &&
+            layerPeers(hostileTargetsFor(ally), impactTarget).filter(candidate => candidate !== impactTarget && !candidate.dead &&
               Math.hypot((candidate.x - impactPoint.x) * field.width, (candidate.y - impactPoint.y) * field.height) <= fieldPx(BATTLECRUISER_MAIN_BATTERY.photonSplashRadius))
               .forEach(candidate => shooterDamage(candidate, BATTLECRUISER_MAIN_BATTERY.hits, ally));
           }
@@ -6264,7 +6293,7 @@
     const sequence = [primary];
     let source = primary;
     while (sequence.length < TANK_ELECTRIC.maxTargets) {
-      const next = inRangeTargetsFor(ally)
+      const next = layerPeers(inRangeTargetsFor(ally), primary)
         .filter(target => !sequence.includes(target))
         .sort((a, b) => Math.hypot(a.x - source.x, a.y - source.y) - Math.hypot(b.x - source.x, b.y - source.y))[0];
       if (!next) break;
@@ -6449,7 +6478,8 @@
     schedule(() => flash.remove(), 460);
   }
 
-  // 징벌의 칼(5성): 뱃머리에서 대검 한 자루를 날린다. 페가수스의 창과 같은 방식으로 날아가며 닿은 적을 관통한다.
+  // 징벌의 칼(5성): 뱃머리에서 대검 한 자루를 날린다. 페가수스의 창과 같은 방식으로 날아간다.
+  // 노린 적이 공중이면 공중 적만 관통하고, 지상이면 첫 지상 목표에 꽂혀 멈춘다(관통하지 못한다).
   function launchAngelaSword(ally) {
     if (ally.dead || state.status !== 'combat') return;
     const field = refs.field?.getBoundingClientRect();
@@ -6465,7 +6495,7 @@
     sword.style.top = `${start.y}px`;
     sword.style.setProperty('--angela-angle', `${angle}rad`);
     refs.effects.append(sword);
-    state.angelaSwords.push({ el: sword, owner: ally, start, dx, dy, distance: ahead, elapsed: 0, hit: new Set() });
+    state.angelaSwords.push({ el: sword, owner: ally, ref: shooterTargetsFor(ally)[0] || null, start, dx, dy, distance: ahead, elapsed: 0, hit: new Set() });
     angelaSwordMuzzleFlash(ally, angle);
     playPenetrateBeamSound();
   }
@@ -6482,7 +6512,8 @@
       sword.el.style.left = `${sword.start.x + sword.dx * tipDistance}px`;
       sword.el.style.top = `${sword.start.y + sword.dy * tipDistance}px`;
       const field = refs.field.getBoundingClientRect();
-      for (const target of hostileTargetsFor(sword.owner)) {
+      let blocked = false;   // 지상 목표물은 관통하지 못한다: 첫 지상 목표에 꽂히면 대검이 멈춘다
+      for (const target of layerPeers(hostileTargetsFor(sword.owner), sword.ref)) {
         if (sword.hit.has(target) || target.dead) continue;
         const relativeX = target.x * field.width - sword.start.x;
         const relativeY = target.y * field.height - sword.start.y;
@@ -6495,9 +6526,10 @@
         sword.hit.add(target);
         shooterDamage(target, ANGELA_SWORD.hits, sword.owner);
         createExplosion(pointOf(target), 'laser');
+        if (isGroundUnit(target)) { blocked = true; break; }
         if (state.status !== 'combat') break;
       }
-      if (sword.elapsed < ANGELA_SWORD.travel && state.status === 'combat') return true;
+      if (!blocked && sword.elapsed < ANGELA_SWORD.travel && state.status === 'combat') return true;
       sword.el.remove();
       return false;
     });
@@ -6562,7 +6594,7 @@
     const rect = refs.field?.getBoundingClientRect();
     const width = rect?.width || 480;
     const height = rect?.height || 720;
-    const next = hostileTargetsFor(ally)
+    const next = layerPeers(hostileTargetsFor(ally), target)
       .filter(enemy => enemy !== target)
       .map(enemy => ({ enemy, distance: Math.hypot((enemy.x - impact.x) * width, (enemy.y - impact.y) * height) }))
       .filter(candidate => candidate.distance <= fieldPx(120))
@@ -6696,7 +6728,7 @@
       refs.effects.append(splash);
       schedule(() => splash.remove(), 380);
       // 폭발 범위 대상: 아군은 적(몬스터), 아레나 상대 함선은 아군을 고른다.
-      const splashTargets = ally.isArenaShip ? state.allies.filter(candidate => !candidate.dead) : hostileTargetsFor(ally);
+      const splashTargets = ally.isArenaShip ? state.allies.filter(candidate => !candidate.dead) : layerPeers(hostileTargetsFor(ally), target);
       splashTargets.filter(candidate => Math.hypot((candidate.x - to.x) * field.width, (candidate.y - to.y) * field.height) <= fieldPx(VARYAG_MISSILE.splashRadius))
         .forEach(candidate => shooterDamage(candidate, Math.round(VARYAG_MISSILE.hits * (ally.varyagStars >= 5 ? VARYAG_MISSILE.valorDamage : 1)), ally, 'missile'));
     }, VARYAG_MISSILE.travel);
@@ -6852,7 +6884,7 @@
       laser.remove();
       if (ally.dead || state.status !== 'combat') return;
       createExplosion(current, 'missile');
-      hostileTargetsFor(ally).filter(candidate => !candidate.dead && Math.hypot(candidate.x - current.x, candidate.y - current.y) <= VARYAG_DRONE.radius)
+      layerPeers(hostileTargetsFor(ally), target).filter(candidate => !candidate.dead && Math.hypot(candidate.x - current.x, candidate.y - current.y) <= VARYAG_DRONE.radius)
         .forEach(candidate => shooterDamage(candidate, VARYAG_DRONE.hits, ally));
     };
     const trackTarget = () => {
@@ -6866,7 +6898,7 @@
       const now = performance.now();
       if (target.dead) {
         // 이동 중 대상이 사라지면 곧바로 살아 있는 다른 대상 중 무작위로 바꿔 계속 날아간다(남은 대상이 없으면 마지막 위치로).
-        const alive = hostileTargetsFor(ally).filter(candidate => !candidate.dead);
+        const alive = layerPeers(hostileTargetsFor(ally), target).filter(candidate => !candidate.dead);   // 같은 층(지상/공중)에서만 다시 고른다
         if (alive.length) {
           const remaining = Math.max(700, legDuration - (now - legStart) * battleSpeed);
           target = alive[Math.floor(Math.random() * alive.length)];
@@ -6925,7 +6957,7 @@
       refs.effects.append(beam);
       [0, 1000].forEach(delay => schedule(() => {
         if (ally.dead || state.status !== 'combat') return;
-        hostileTargetsFor(ally).filter(enemy => yamatoBeamTouchesTarget(enemy, from, end, 12))
+        beamPeers(hostileTargetsFor(ally), target).filter(enemy => yamatoBeamTouchesTarget(enemy, from, end, 12))
           .forEach(enemy => shooterDamage(enemy, PANDORA_MAIN.hopeHitsPerSecond, ally, 'piercing'));
       }, delay));
       schedule(() => { beam.remove(); ally.pandoraFacingLocked = false; }, PANDORA_MAIN.charge);
@@ -6962,7 +6994,7 @@
         electricField.innerHTML = '<i></i><i></i><i></i><i></i><i></i><i></i>';
         refs.effects.append(electricField);
         schedule(() => electricField.remove(), PANDORA_MAIN.burstDuration);
-        hostileTargetsFor(ally).filter(enemy => Math.hypot((enemy.x - impact.x) * field.width, (enemy.y - impact.y) * field.height) <= fieldPx(PANDORA_MAIN.burstRadius))
+        layerPeers(hostileTargetsFor(ally), impactTarget).filter(enemy => Math.hypot((enemy.x - impact.x) * field.width, (enemy.y - impact.y) * field.height) <= fieldPx(PANDORA_MAIN.burstRadius))
           .forEach(enemy => shooterDamage(enemy, PANDORA_MAIN.burstHits, ally, 'electric'));
       }, PANDORA_MAIN.travel + PANDORA_MAIN.burstDelay);
       schedule(() => { ally.charging = false; }, PANDORA_MAIN.travel);
@@ -7006,9 +7038,10 @@
     playPenetrateBeamSound();
     const from = omegaMuzzlePoint(ally);
     const heading = Math.atan2(target.y - from.y, target.x - from.x);
+    const groundAim = isGroundUnit(target), reach = Math.hypot(target.x - from.x, target.y - from.y);
     const beams = [-OMEGA_LASER.spread, 0, OMEGA_LASER.spread].map(offset => {
       const angle = heading + offset;
-      return { from, to: omegaBeamEnd(from, angle) };
+      return { from, to: groundAim ? { x: from.x + Math.cos(angle) * reach, y: from.y + Math.sin(angle) * reach } : omegaBeamEnd(from, angle) };
     });
     beams.forEach(beam => drawOmegaBeam(beam.from, beam.to, 'omega-piercing-laser', OMEGA_LASER.duration));
     ally.omegaFacingLocked = true;
@@ -7020,7 +7053,7 @@
     for (let tick = 0; tick < OMEGA_LASER.duration; tick += OMEGA_LASER.tick) {
       schedule(() => {
         if (ally.dead || state.status !== 'combat') return;
-        inRangeTargetsFor(ally).forEach(candidate => {
+        beamPeers(inRangeTargetsFor(ally), target).forEach(candidate => {
           if (beams.some(beam => distanceToBeam(pointOf(candidate), beam.from, beam.to) <= OMEGA_LASER.width)) shooterDamage(candidate, OMEGA_LASER.hits, ally);
         });
       }, tick);
@@ -7057,7 +7090,7 @@
     const height = field?.height || 720;
     const enhanced = ally.deimosStars >= 3 ? 1.3 : 1;
     const heading = Math.atan2((target.y - muzzle.y) * height, (target.x - muzzle.x) * width);
-    return hostileTargetsFor(ally).filter(candidate => {
+    return layerPeers(hostileTargetsFor(ally), target).filter(candidate => {
       const dx = (candidate.x - muzzle.x) * width;
       const dy = (candidate.y - muzzle.y) * height;
       const distance = Math.hypot(dx, dy);
@@ -7222,7 +7255,7 @@
     const field = refs.field?.getBoundingClientRect();
     const width = field?.width || 480;
     const height = field?.height || 720;
-    return hostileTargetsFor(ally).filter(candidate => Math.hypot((candidate.x - point.x) * width, (candidate.y - point.y) * height) <= fieldPx(URANUS_BARRAGE.radius));
+    return layerPeersAt(hostileTargetsFor(ally), point).filter(candidate => Math.hypot((candidate.x - point.x) * width, (candidate.y - point.y) * height) <= fieldPx(URANUS_BARRAGE.radius));
   }
 
   function fireUranusFocusBarrage(ally) {
@@ -7306,7 +7339,7 @@
             const field = refs.field?.getBoundingClientRect();
             const width = field?.width || 480;
             const height = field?.height || 720;
-            hostileTargetsFor(ally).filter(candidate => Math.hypot((candidate.x - impact.x) * width, (candidate.y - impact.y) * height) <= fieldPx(SPEAR_VOLLEY.blastRadius))
+            layerPeers(hostileTargetsFor(ally), target).filter(candidate => Math.hypot((candidate.x - impact.x) * width, (candidate.y - impact.y) * height) <= fieldPx(SPEAR_VOLLEY.blastRadius))
               .forEach(candidate => shooterDamage(candidate, SPEAR_VOLLEY.hits, ally));
           } else {
             shooterDamage(target, SPEAR_VOLLEY.hits, ally);
@@ -7328,8 +7361,8 @@
 
   function bladeBeamEnd(from, target) {
     const targetPoint = pointOf(target);
-    // 타파오 콜로니 포탑이 대상이면 관통레이저가 포탑에서 멈춘다(뒤쪽 적에게 이어지지 않는다).
-    if (target?.variant === 'tapao-turret' || target?.variant === 'spire-tower') return targetPoint;
+    // 지상 유닛이 대상이면 관통레이저가 그 대상에서 멈춘다(뒤쪽 적에게 이어지지 않는다).
+    if (isGroundUnit(target)) return targetPoint;
     const dx = targetPoint.x - from.x;
     const dy = targetPoint.y - from.y;
     if (Math.abs(dx) < .0001 && Math.abs(dy) < .0001) return targetPoint;
@@ -7372,7 +7405,7 @@
     for (let elapsed = 0; elapsed < profile.duration; elapsed += profile.tick) {
       schedule(() => {
         if (!active || ally.dead || state?.status !== 'combat') return;
-        hostileTargetsFor(ally).forEach(candidate => {
+        beamPeers(hostileTargetsFor(ally), targetForBeam() || initialTarget).forEach(candidate => {
           const touchesBeam = ally.isYamato
             ? yamatoBeamTouchesTarget(candidate, geometry.from, geometry.to, profile.width)
             : distanceToBeam(pointOf(candidate), geometry.from, geometry.to) <= profile.width;
@@ -7470,7 +7503,7 @@
         const field = refs.field?.getBoundingClientRect();
         const width = field?.width || 480;
         const height = field?.height || 720;
-        hostileTargetsFor(ally).forEach(enemy => {
+        layerPeers(hostileTargetsFor(ally), target).forEach(enemy => {
           const distance = Math.hypot((enemy.x - impact.x) * width, (enemy.y - impact.y) * height);
           if (distance <= fieldPx(OMEGA_LASER.blastRadius)) shooterDamage(enemy, OMEGA_LASER.blastDamage, ally, 'laser');
         });
@@ -7656,7 +7689,7 @@
       const sequence = [primary];
       let source = primary;
       for (let jump = 0; jump < KDDX_CHAIN.transfers; jump += 1) {
-        const next = inRangeTargetsFor(ally)
+        const next = layerPeers(inRangeTargetsFor(ally), primary)
           .filter(target => !sequence.includes(target))
           .sort((a, b) => distance(a, source) - distance(b, source))[0];
         if (!next) break;
@@ -7680,7 +7713,7 @@
           refs.effects.append(burst);
           schedule(() => burst.remove(), 420);
           const damage = Math.max(1, Math.round(KDDX_CHAIN.hits * Math.pow(KDDX_CHAIN.falloff, index)));
-          hostileTargetsFor(ally).filter(enemy => distance(enemy, impact) <= fieldPx(KDDX_CHAIN.splashRadius)).forEach(enemy => {
+          layerPeers(hostileTargetsFor(ally), target).filter(enemy => distance(enemy, impact) <= fieldPx(KDDX_CHAIN.splashRadius)).forEach(enemy => {
             shooterDamage(enemy, damage, ally, 'electric');
             applyKddxElectrocution(enemy);
           });
@@ -7720,7 +7753,7 @@
       exposeBigeokWeakness(primary);
     }
     createExplosion(point, 'plasma');
-    hostileTargetsFor(grenade.owner)
+    layerPeers(hostileTargetsFor(grenade.owner), primary)
       .filter(target => target !== primary && (target.kind === 'boss' || target.deployed))
       .sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y))
       .slice(0, 3)
@@ -8086,7 +8119,7 @@
     const field = refs.field?.getBoundingClientRect();
     const width = field?.width || 480;
     const height = field?.height || 720;
-    return hostileTargetsFor(ally).filter(target => Math.hypot((target.x - point.x) * width, (target.y - point.y) * height) <= fieldPx(HAMMER_DRONE.radius));
+    return layerPeersAt(hostileTargetsFor(ally), point).filter(target => Math.hypot((target.x - point.x) * width, (target.y - point.y) * height) <= fieldPx(HAMMER_DRONE.radius));
   }
 
   function launchHammerDrone(ally, initialTarget, index, hits = HAMMER_DRONE.hits) {
@@ -8459,7 +8492,7 @@
     shield.style.top = percent(origin.y);
     shield.style.setProperty('--colossus-shield-angle', `${angle}rad`);
     refs.effects.append(shield);
-    state.colossusShieldThrows.push({ el: shield, source, damage: Math.round(remaining), origin, vx, vy, distance, elapsed: 0, hit: new Set() });
+    state.colossusShieldThrows.push({ el: shield, source, ref: shooterTargetsFor(ally)[0] || null, damage: Math.round(remaining), origin, vx, vy, distance, elapsed: 0, hit: new Set() });
   }
 
   function updateColossusShieldThrows(dt) {
@@ -8478,7 +8511,7 @@
       throwing.el.style.top = percent(toY / height);
       const segmentX = toX - fromX, segmentY = toY - fromY;
       const segmentLength = segmentX * segmentX + segmentY * segmentY;
-      const touched = hostileTargetsFor(throwing.source).filter(target => {
+      const touched = layerPeers(hostileTargetsFor(throwing.source), throwing.ref).filter(target => {
         if (throwing.hit.has(target)) return false;
         const enemyX = target.x * width, enemyY = target.y * height;
         const ratio = segmentLength ? Math.max(0, Math.min(1, ((enemyX - fromX) * segmentX + (enemyY - fromY) * segmentY) / segmentLength)) : 0;
@@ -8607,11 +8640,11 @@
       if (liveTarget) shooterDamage(liveTarget, hits, null, 'missile');
       if (enhanced) {
         const field = refs.field.getBoundingClientRect();
-        hostileTargetsFor(ally).filter(candidate => candidate !== liveTarget && !candidate.dead &&
+        (liveTarget ? layerPeers(hostileTargetsFor(ally), liveTarget) : layerPeersAt(hostileTargetsFor(ally), impact)).filter(candidate => candidate !== liveTarget && !candidate.dead &&
           Math.hypot((candidate.x - impact.x) * field.width, (candidate.y - impact.y) * field.height) <= fieldPx(IOWA_TOMAHAWK.splashRadius))
           .forEach(candidate => shooterDamage(candidate, hits, null, 'missile'));
       }
-      if (commandSkill) hostileTargetsFor(ally).filter(candidate => !candidate.dead &&
+      if (commandSkill) (liveTarget ? layerPeers(hostileTargetsFor(ally), liveTarget) : layerPeersAt(hostileTargetsFor(ally), impact)).filter(candidate => !candidate.dead &&
         Math.hypot((candidate.x - impact.x) * refs.field.clientWidth, (candidate.y - impact.y) * refs.field.clientHeight) <= fieldPx(IOWA_TOMAHAWK.splashRadius))
         .forEach(candidate => applyTimedEnemyStun(candidate, IOWA_TOMAHAWK.stun));
       if (commandSkill) boostAlliedFleetAttackSpeed(IOWA_TOMAHAWK.fleetSpeedBonus, IOWA_TOMAHAWK.fleetSpeedDuration, `${ally.ship.name} · 지휘`);
@@ -8640,7 +8673,7 @@
     const targets = shooterTargetsFor(ally);
     if (!targets.length) return false;
     const sequence = [targets[0]];
-    const candidates = targets.slice(1);
+    const candidates = layerPeers(targets.slice(1), targets[0]);
     for (let index = 0; index < HELIOS_REFRACTION.chains && candidates.length; index += 1) {
       const pick = Math.floor(Math.random() * candidates.length);
       sequence.push(candidates.splice(pick, 1)[0]);
@@ -9130,6 +9163,7 @@
 
   function extendPegasusBeam(from, target) {
     const targetPoint = pointOf(target);
+    if (isGroundUnit(target)) return targetPoint;
     return {
       x: from.x + (targetPoint.x - from.x) * 4.5,
       y: from.y + (targetPoint.y - from.y) * 4.5
@@ -9184,7 +9218,7 @@
       schedule(() => {
         const geometry = refreshBeam();
         if (!geometry) return;
-        inRangeTargetsFor(ally).forEach(candidate => {
+        beamPeers(inRangeTargetsFor(ally), target).forEach(candidate => {
           if (!candidate.dead && distanceToBeam(pointOf(candidate), geometry.from, geometry.to) < profile.width) {
             shooterDamage(candidate, profile.hits, ally);
           }
@@ -9237,7 +9271,7 @@
     lance.style.top = `${start.y}px`;
     lance.style.setProperty('--pegasus-lance-angle', `${angle}rad`);
     refs.effects.append(lance);
-    state.pegasusLances.push({ el: lance, owner: ally, start, dx, dy, distance: behind + ahead, elapsed: 0, hit: new Set() });
+    state.pegasusLances.push({ el: lance, owner: ally, ref: shooterTargetsFor(ally)[0] || null, start, dx, dy, distance: behind + ahead, elapsed: 0, hit: new Set() });
     announce(`${ally.ship.name} · 벨레로폰의 창`, 'friendly');
   }
 
@@ -9253,7 +9287,7 @@
       lance.el.style.left = `${lance.start.x + lance.dx * tipDistance}px`;
       lance.el.style.top = `${lance.start.y + lance.dy * tipDistance}px`;
       const field = refs.field.getBoundingClientRect();
-      for (const target of hostileTargetsFor(lance.owner)) {
+      for (const target of beamPeers(hostileTargetsFor(lance.owner), lance.ref)) {
         if (lance.hit.has(target)) continue;
         const relativeX = target.x * field.width - lance.start.x;
         const relativeY = target.y * field.height - lance.start.y;
@@ -9328,18 +9362,18 @@
     const beams = nemesisMuzzlePoints(ally).map((from, index) => {
       const target = index ? shooterTargetsFor(ally)[1] || primary : primary;
       const targetPoint = pointOf(target);
-      const to = { x: from.x + (targetPoint.x - from.x) * 5, y: from.y + (targetPoint.y - from.y) * 5 };
+      const to = isGroundUnit(target) ? targetPoint : { x: from.x + (targetPoint.x - from.x) * 5, y: from.y + (targetPoint.y - from.y) * 5 };
       const beam = document.createElement('i');
       beam.className = 'fx-line nemesis-piercing-laser';
       positionLine(beam, from, to);
       refs.effects.append(beam);
       schedule(() => beam.remove(), NEMESIS_LASER.duration);
-      return { from, to };
+      return { from, to, target };
     });
     for (let tick = 0; tick < NEMESIS_LASER.duration / NEMESIS_LASER.tick; tick += 1) {
       schedule(() => {
         beams.forEach(beam => {
-          inRangeTargetsFor(ally).forEach(target => {
+          beamPeers(inRangeTargetsFor(ally), beam.target).forEach(target => {
             if (!target.dead && distanceToBeam(pointOf(target), beam.from, beam.to) < .035) shooterDamage(target, NEMESIS_LASER.hits);
           });
         });
@@ -9449,7 +9483,7 @@
     }
     for (let second = 0; second < 3; second += 1) {
       schedule(() => {
-        hostileTargetsFor(ally)
+        layerPeers(hostileTargetsFor(ally), anchor)
           .filter(target => Math.hypot(target.x - point.x, target.y - point.y) <= MAGELLAN_MAIN.radius)
           .forEach(target => {
             shooterDamage(target, enhanced ? MAGELLAN_MAIN.enhancedHits : MAGELLAN_MAIN.hits);
@@ -10130,7 +10164,8 @@
       });
     }
     turtleShockCracks(bow, range);
-    const shockTargets = hostileTargetsFor(unit);
+    const shockRef = unit ? shooterTargetsFor(unit)[0] : null;
+    const shockTargets = shockRef ? layerPeers(hostileTargetsFor(unit), shockRef) : layerPeersAt(hostileTargetsFor(unit), destination);
     shockTargets.forEach(target => {
       const point = pointOf(target);
       const dx = (point.x - bow.x) * width;
@@ -10251,7 +10286,7 @@
       const impact = target.dead ? to : pointOf(target);
       if (ally.turtleShipStars >= 3) {
         const field = refs.field.getBoundingClientRect();
-        const nearby = hostileTargetsFor(ally).filter(candidate => candidate !== target && !candidate.dead &&
+        const nearby = layerPeers(hostileTargetsFor(ally), target).filter(candidate => candidate !== target && !candidate.dead &&
           Math.hypot((candidate.x - impact.x) * field.width, (candidate.y - impact.y) * field.height) <= fieldPx(TURTLE_SHIP_MISSILE.splashRadius));
         nearby.forEach(candidate => shooterDamage(candidate, Math.round(damage * TURTLE_SHIP_MISSILE.splashRatio), null, 'missile'));
       }
@@ -10278,7 +10313,7 @@
   function fireGungnirElectric(ally) {
     const first = shooterTargetFor(ally);
     if (!first) return false;
-    const pool = inRangeTargetsFor(ally);
+    const pool = layerPeers(inRangeTargetsFor(ally), first);
     const wings = gungnirWingPoints(ally);
     const second = pool.filter(target => target !== first).sort((a, b) => Math.hypot(a.x - first.x, a.y - first.y) - Math.hypot(b.x - first.x, b.y - first.y))[0] || first;
     [first, second].forEach((primary, wing) => {
@@ -10408,7 +10443,7 @@
     const sequence = [primary];
     let source = primary;
     for (let chain = 0; chain < ATLAS_ELECTRIC.chains; chain += 1) {
-      const next = inRangeTargetsFor(ally)
+      const next = layerPeers(inRangeTargetsFor(ally), primary)
         .filter(target => !sequence.includes(target))
         .sort((a, b) => Math.hypot(a.x - source.x, a.y - source.y) - Math.hypot(b.x - source.x, b.y - source.y))[0];
       if (!next) break;
@@ -10463,7 +10498,7 @@
   }
 
   function dealAtlasPlasmaBlast(ally, point, primary, hits = ATLAS_PLASMA.hits) {
-    const targets = hostileTargetsFor(ally)
+    const targets = (primary ? layerPeers(hostileTargetsFor(ally), primary) : layerPeersAt(hostileTargetsFor(ally), point))
       .filter(target => target.kind === 'boss' || target.deployed)
       .filter(target => Math.hypot(target.x - point.x, target.y - point.y) <= ATLAS_PLASMA.radius);
     if (primary && !primary.dead && !targets.includes(primary)) targets.unshift(primary);
@@ -10488,6 +10523,7 @@
     const origin = pointOf(ally);
     const bossCharge = Boolean(state.boss && !state.boss.dead && !state.boss.machineAirborne);
     const chargeTarget = bossCharge ? state.boss : targets[0];
+    ally.assaultTurtleRamRef = chargeTarget;
     const destination = assaultTurtleChargeDestination(origin, pointOf(chargeTarget), bossCharge, ally.isArenaShip);
     playTurtleChargeSound();
     ally.charging = true;
@@ -10595,7 +10631,7 @@
       if (!state || state.status !== 'combat') return;
       const impact = target.dead ? to : pointOf(target);
       const field = refs.field.getBoundingClientRect();
-      const nearby = ally.assaultTurtleStars >= 3 ? hostileTargetsFor(ally).filter(candidate => candidate !== target && !candidate.dead &&
+      const nearby = ally.assaultTurtleStars >= 3 ? layerPeers(hostileTargetsFor(ally), target).filter(candidate => candidate !== target && !candidate.dead &&
         Math.hypot((candidate.x - impact.x) * field.width, (candidate.y - impact.y) * field.height) <= fieldPx(ASSAULT_TURTLE_MISSILE.splashRadius * ASSAULT_TURTLE_MISSILE.enhancedRadiusRatio)) : [];
       [target, ...nearby].forEach(candidate => {
         if (!candidate || candidate.dead) return;
@@ -10613,7 +10649,7 @@
     const damage = Math.round(ally.assaultTurtleBarrageDamage * ASSAULT_TURTLE_CHARGE.returnBlastRatio);
     createExplosion(point, 'assault-turtle-return');
     if (damage <= 0) return;
-    hostileTargetsFor(ally).filter(target => !target.dead &&
+    layerPeersAt(hostileTargetsFor(ally), point).filter(target => !target.dead &&
       Math.hypot((target.x - point.x) * field.width, (target.y - point.y) * field.height) <= fieldPx(ASSAULT_TURTLE_CHARGE.returnBlastRadius))
       .forEach(target => shooterDamage(target, damage, ally, 'explosion'));
   }
@@ -10653,7 +10689,7 @@
         if (!state || state.status !== 'combat' || ally.dead) return;
         const progress = step / steps;
         const headX = from.x + dx * progress, headY = from.y + dy * progress;
-        hostileTargetsFor(ally).forEach(target => {
+        layerPeers(hostileTargetsFor(ally), ally.assaultTurtleRamRef).forEach(target => {
           if (!target || target.dead || hit.has(target) || !(target.kind === 'boss' || target.deployed)) return;
           const point = pointOf(target);
           const distance = Math.hypot((point.x - headX) * fieldWidth, (point.y - headY) * fieldHeight);
@@ -10695,7 +10731,7 @@
       }, delay);
     };
     // 충돌 지점까지 지나온 항로도 충파 폭발 범위로 판정한다.
-    hostileTargetsFor(ally)
+    layerPeers(hostileTargetsFor(ally), ally.assaultTurtleRamRef)
       .filter(target => target.kind === 'boss' || target.deployed)
       .forEach(target => {
         const point = pointOf(target);
@@ -10706,7 +10742,7 @@
         const closestY = from.y + projection * dy;
         if (Math.hypot(point.x - closestX, point.y - closestY) <= .065) hitTarget(target);
       });
-    hostileTargetsFor(ally)
+    layerPeers(hostileTargetsFor(ally), ally.assaultTurtleRamRef)
       .filter(target => target.kind === 'boss' || target.deployed)
       .forEach(target => {
       const point = pointOf(target);
@@ -11116,7 +11152,7 @@
       source.explosiveShellFxAt = now;
       createExplosion(center, 'cannon-splash');
     }
-    livingEnemyTargets()
+    layerPeers(livingEnemyTargets(), target)
       .filter(enemy => enemy !== target && !enemy.dead && Math.hypot((enemy.x - center.x) * width, (enemy.y - center.y) * height) <= fieldPx(EXPLOSIVE_SHELL.radius))
       .forEach(enemy => shooterDamage(enemy, splash, source, 'cannon-splash'));
   }
@@ -11153,7 +11189,7 @@
   function applyThunderCascade(target, packets, source, attackType) {
     if (attackType !== 'electric' || !target || target.dead || !source || source.isArenaShip) return;
     if (!(Number(state?.tacticalResearch?.electricTree?.thunderCascade) > 0)) return;
-    const sequence = livingEnemyTargets()
+    const sequence = layerPeers(livingEnemyTargets(), target)
       .filter(enemy => enemy !== target && !enemy.dead)
       .sort((a, b) => Math.hypot(a.x - target.x, a.y - target.y) - Math.hypot(b.x - target.x, b.y - target.y))
       .slice(0, THUNDER_CASCADE.count);
@@ -11202,7 +11238,7 @@
       source.explodingLaserFxAt = now;
       createExplosion(center, 'cannon-splash');
     }
-    livingEnemyTargets()
+    layerPeers(livingEnemyTargets(), target)
       .filter(enemy => enemy !== target && !enemy.dead && Math.hypot((enemy.x - center.x) * width, (enemy.y - center.y) * height) <= fieldPx(EXPLODING_LASER.radius))
       .forEach(enemy => shooterDamage(enemy, splash, source, 'cannon-splash'));
   }
@@ -11275,8 +11311,8 @@
     source ||= activeDamageSource;
     const weaknessMultiplier = source?.isSuPanokseon && Number(target.weakExposedUntil) > performance.now() ? 2 : 1;
     const plasmaBugMissileMultiplier = target.monsterType === 'plasma-bug' && attackType === 'missile' ? 2 : 1;
-    // 타파오 콜로니 포탑(돔 포탑·수호탑)은 미사일에 20% 더 받고, 함포(레이저 포)는 30% 덜 받는다.
-    const tapaoTurretMultiplier = target.variant === 'tapao-turret' ? (attackType === 'missile' ? TAPAO_TURRET_MISSILE_TAKEN : attackType === 'cannon' ? TAPAO_TURRET_CANNON_TAKEN : attackType === 'electric' || attackType === 'thunder' ? TAPAO_TURRET_ELECTRIC_TAKEN : 1) : 1;
+    // 지상 유닛(타파오 포탑·황금첨탑 탑·해왕성 기지 등)은 미사일에 20% 더, 함포에 30%·전기에 40% 덜 받는다.
+    const tapaoTurretMultiplier = isGroundUnit(target) ? (attackType === 'missile' ? TAPAO_TURRET_MISSILE_TAKEN : attackType === 'cannon' ? TAPAO_TURRET_CANNON_TAKEN : attackType === 'electric' || attackType === 'thunder' ? TAPAO_TURRET_ELECTRIC_TAKEN : 1) : 1;
     const pandoraDespairMultiplier = source?.isPandora && source.pandoraDespairActive && source.pandoraStars < 5 ? 2 : 1;
     // 폭렬탄 스플래시(cannon-splash)는 이미 계산이 끝난 피해의 50%라서 배율·연구 보너스를 다시 곱하지 않는다.
     const fixedPackets = attackType === 'shield' || attackType === 'cannon-splash' || attackType === 'melt' || attackType === 'thunder';
@@ -12197,7 +12233,7 @@
     const { fieldWidth } = tapaoField();
     const x = side < 0 ? edgePx / fieldWidth : 1 - edgePx / fieldWidth;
     const turret = {
-      id: `tapao-dome-${++state.tapaoColony.spawned}`,
+      id: `tapao-dome-${state.tapaoColony ? ++state.tapaoColony.spawned : ++state.goldenRoadTurrets.spawned}`,
       kind: 'boss',
       variant: 'tapao-turret',
       dome: true,
@@ -12389,6 +12425,50 @@
         const target = targets[Math.floor(Math.random() * targets.length)];
         enemyProjectile(source, target, 'monster-spike', TAPAO_DOME.damage, null, { x: turret.x, y: turret.y }, 'tapao-laser');
       }
+    });
+  }
+
+  // 황금길: 길 양옆에 타파오 돔 포탑 2기를 고정 배치한다(지형이 흐르지 않는 맵이라 움직이지 않는다).
+  // 공격 방식은 타파오 돔 포탑과 같다(2초마다 레이저 1발, 미사일 +20%·함포 -30%·전기 -40% 피해 배율).
+  // 콜로니 수치(내구 3000)로는 5장 함대가 쏘기도 전에 부수므로, 내구는 같은 관문의 외계 호위함과 같게(25000 × 황금길 배율 × 1.2),
+  // 공격은 레이저 100 × 황금길 배율로 맞춘다. 황금길 완화 배율(LATE_REGION_EASE)은 다른 적과 똑같이 받는다. 승패에는 영향이 없다.
+  const GOLDEN_ROAD_TURRETS = [[-1, .29, 70], [1, .29, 70]];   // [방향(-1 왼쪽/1 오른쪽), 탑 중심의 화면 높이 비율, 가장자리에서의 px] — 탑 아래쪽이 길 양옆 원형 광장에 선다
+  const GOLDEN_ROAD_TOWER = { w: 44, h: 105, hpBase: 25000 };   // golden-road-tower-v1.webp(168×400)를 화면 44×105px 로(맵의 다른 구조물 크기에 맞춤)
+  function isGoldenRoadOperation(operation = state?.operation) {
+    return String(operation?.region || '').toLowerCase() === 'golden-road';
+  }
+  function spawnGoldenRoadTurrets(operation) {
+    state.goldenRoadTurrets = { spawned: 0 };
+    GOLDEN_ROAD_TURRETS.forEach(([side, y, edgePx]) => spawnTapaoDome(side, y, edgePx));
+    const scale = tapaoAlienScale(operation);
+    (state.midBosses || []).filter(unit => unit.dome && unit.id.startsWith('tapao-dome-')).forEach(turret => {
+      const { w, h } = GOLDEN_ROAD_TOWER;
+      turret.fixed = true;
+      turret.name = '황금길 포탑';
+      turret.hp = turret.maxHp = Math.round(GOLDEN_ROAD_TOWER.hpBase * scale * NEPTUNE_ALIEN_HP_FACTOR);
+      turret.damage = Math.round(TAPAO_DOME.damage * scale);
+      Object.assign(turret.el.style, { width: `${w}px`, height: `${h}px`, marginLeft: `${-w / 2}px`, marginTop: `${-h / 2}px` });
+      turret.revealed = true;
+      turret.concealed = false;
+      turret.nextShot = 1500 + Math.random() * 1000;
+      turret.el.classList.add('revealed', 'golden-road');
+      turret.el.insertAdjacentHTML('afterbegin', '<i class="tt-shadow"></i>');   // 맵의 다른 구조물처럼 바닥 그림자
+    });
+  }
+  function updateGoldenRoadTurrets(dt) {
+    const turrets = (state.midBosses || []).filter(unit => unit.fixed && unit.variant === 'tapao-turret' && !unit.dead);
+    turrets.forEach(turret => {
+      turret.el.querySelector('.tt-hp i').style.width = `${Math.max(0, turret.hp / turret.maxHp * 100)}%`;
+      turret.nextShot -= dt;
+      if (turret.nextShot > 0) return;
+      const targets = shieldOrAllyShips();
+      if (!targets.length) return;
+      turret.nextShot = TAPAO_DOME.interval;
+      turret.el.classList.add('firing');
+      schedule(() => turret.el?.classList.remove('firing'), 130);
+      const target = targets[Math.floor(Math.random() * targets.length)];
+      const orbY = turret.y + GOLDEN_ROAD_TOWER.h * .09 / tapaoField().fieldHeight;   // 탑 가운데 아래쪽 푸른 구슬에서 쏜다
+      enemyProjectile({ kind: 'turret', variant: 'tapao-turret', x: turret.x, y: turret.y }, target, 'monster-spike', turret.damage || TAPAO_DOME.damage, null, { x: turret.x, y: orbY }, 'tapao-laser');
     });
   }
 
@@ -13287,7 +13367,7 @@
     const hitWithSplash = (target, damage, kind) => {
       const impact = pointOf(target);
       const field = refs.field.getBoundingClientRect();
-      const nearby = livingEnemyTargets().filter(candidate => candidate !== target && !candidate.dead &&
+      const nearby = layerPeers(livingEnemyTargets(), target).filter(candidate => candidate !== target && !candidate.dead &&
         Math.hypot((candidate.x - impact.x) * field.width, (candidate.y - impact.y) * field.height) <= fieldPx(splashRadius[kind]));
       shooterDamage(target, damage, null, kind);
       nearby.forEach(candidate => shooterDamage(candidate, Math.round(damage * .2), null, kind));
@@ -13454,7 +13534,7 @@
           const rect = refs.field?.getBoundingClientRect();
           const width = rect?.width || 480;
           const height = rect?.height || 720;
-          livingEnemyTargets().forEach(target => {
+          layerPeers(livingEnemyTargets(), source).forEach(target => {
             const distance = Math.hypot((target.x - origin.x) * width, (target.y - origin.y) * height);
             if (target !== source && distance > fieldPx(skill.radius)) return;
             const ratio = target.kind === 'boss' ? .02 : skill.ratio;
@@ -14705,7 +14785,7 @@
   function dealPlasmaSplash(source, amount) {
     if (!state || state.status !== 'combat' || !source) return;
     const origin = pointOf(source);
-    const nearby = livingEnemyTargets()
+    const nearby = layerPeers(livingEnemyTargets(), source)
       .filter(candidate => candidate !== source && !candidate.dead && (candidate.kind === 'boss' || candidate.deployed))
       .filter(candidate => Math.hypot(candidate.x - origin.x, candidate.y - origin.y) <= .18)
       .sort((a, b) => Math.hypot(a.x - origin.x, a.y - origin.y) - Math.hypot(b.x - origin.x, b.y - origin.y))
