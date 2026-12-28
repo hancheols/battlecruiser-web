@@ -731,11 +731,27 @@
 .battle-viewport.kepler-secret-base-gate::before{display:block;content:"";position:absolute;inset:0;z-index:0;background:linear-gradient(180deg,#02071166 0%,#02071100 40%,#020711b3 100%),url('kepler-secret-base-background.png') center var(--kepler-secret-base-y, 0%)/auto 260% no-repeat;opacity:1;animation:none}
 
 /* 앙헬라 징벌의 검(5성): 뱃머리에서 날아가는 대검과 발사 섬광. 페가수스의 창과 같은 방식이고 색과 모양이 다르다(황금빛 대검). */
-.fx-angela-sword{position:absolute;z-index:36;width:0;height:0;transform:rotate(var(--angela-angle));pointer-events:none;filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 10px #ffe38a) drop-shadow(0 0 20px #ff9f3d)}
-.fx-angela-sword::before{content:"";position:absolute;left:-118px;top:-9px;width:120px;height:18px;clip-path:polygon(0 18%,76% 0,100% 50%,76% 100%,0 82%);background:linear-gradient(180deg,#b9761e 0%,#fff1b8 30%,#fffdf0 46%,#ffd45a 62%,#a86418 100%)}
+/* 2026-12-28 다시 그림: 실제 칼이 아니라 대검 모양의 광자 에너지. 날개(흰 깃털·옅은 하늘색 빛)와 같은 색을 쓰고, 칼날 모양만 보이고 코등이·손잡이는 없다.
+   요소의 원점이 칼끝이고 +x 가 날아가는 방향이다. 칼날은 약 120px 이고 뒤쪽 절반은 점점 흐려져 잔광으로 이어진다. */
+.fx-angela-sword{position:absolute;z-index:36;width:0;height:0;transform:rotate(var(--angela-angle));pointer-events:none;filter:drop-shadow(0 0 3px #fff) drop-shadow(0 0 9px #a9c9ff) drop-shadow(0 0 18px #7f8cff)}
+.fx-angela-sword>span{position:absolute;display:block}
+.fx-angela-sword .as-trail{left:-290px;top:-11px;width:190px;height:22px;background:radial-gradient(ellipse 100% 44% at 100% 50%,rgba(233,243,255,.55),rgba(190,210,255,.3) 40%,rgba(150,170,255,.12) 70%,transparent 92%);filter:blur(1.5px)}
+.fx-angela-sword .as-trail::after{content:"";position:absolute;inset:3px 0;background:radial-gradient(circle,#fff 0 1.1px,transparent 1.8px) 0 0/19px 7px,radial-gradient(circle,#dfe9ff 0 .9px,transparent 1.6px) 9px 3px/23px 8px;opacity:.85;animation:angela-sword-sparkle .18s linear infinite}
+.fx-angela-sword .as-aura{left:-124px;top:-19px;width:132px;height:38px;clip-path:polygon(0 30%,80% 20%,100% 50%,80% 80%,0 70%);background:linear-gradient(180deg,transparent,rgba(127,140,255,.55) 22%,rgba(169,201,255,.75) 50%,rgba(127,140,255,.55) 78%,transparent);filter:blur(2.5px);-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 22%,#000 58%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 22%,#000 58%);animation:angela-sword-aura .12s ease-in-out infinite alternate}
+.fx-angela-sword .as-blade{left:-118px;top:-11px;width:119px;height:22px;clip-path:polygon(0 26%,80% 14%,100% 50%,80% 86%,0 74%);background:linear-gradient(180deg,#8fb0ff 0,#c9dcff 20%,#f4f8ff 38%,#fff 46%,#fff 54%,#f4f8ff 62%,#c9dcff 80%,#8fb0ff 100%);-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 22%,#000 58%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 22%,#000 58%);opacity:.92;transform-origin:50% 50%;animation:angela-sword-pulse .09s ease-in-out infinite alternate}
+.fx-angela-sword .as-core{left:-112px;top:-1.5px;width:104px;height:3px;-webkit-mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 22%,#000 58%);mask-image:linear-gradient(90deg,transparent 0,rgba(0,0,0,.35) 22%,#000 58%);border-radius:2px;background:linear-gradient(90deg,rgba(255,255,255,.2),#fff 18%,#fff 82%,rgba(255,255,255,0));box-shadow:0 0 4px #fff,0 0 8px #cfe0ff;animation:angela-sword-core .07s linear infinite alternate}
+@keyframes angela-sword-pulse{from{transform:scaleY(.86)}to{transform:scaleY(1.08)}}
+@keyframes angela-sword-aura{from{opacity:.55;transform:scale(.96,.9)}to{opacity:.95;transform:scale(1.03,1.12)}}
+@keyframes angela-sword-core{from{opacity:.75}to{opacity:1}}
+@keyframes angela-sword-sparkle{from{background-position:0 0,9px 3px}to{background-position:-19px 0,-14px 3px}}
+.fx-angela-impact{position:absolute;z-index:37;width:0;height:0;transform:rotate(var(--angela-angle));pointer-events:none}
+.fx-angela-impact::before{content:"";position:absolute;left:-30px;top:-30px;width:60px;height:60px;border-radius:50%;background:radial-gradient(circle,#fff 0 16%,#e9f3ff 30%,rgba(169,201,255,.6) 48%,rgba(127,140,255,.25) 62%,transparent 72%);animation:angela-impact .4s ease-out forwards}
+.fx-angela-impact::after{content:"";position:absolute;left:-36px;top:-36px;width:72px;height:72px;background:linear-gradient(90deg,transparent 0,#fff 50%,transparent 100%) center/100% 3px no-repeat,linear-gradient(180deg,transparent 0,#fff 50%,transparent 100%) center/3px 100% no-repeat;filter:drop-shadow(0 0 4px #a9c9ff);animation:angela-impact-cross .4s ease-out forwards}
+@keyframes angela-impact{0%{opacity:0;transform:scale(.3)}18%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.6)}}
+@keyframes angela-impact-cross{0%{opacity:0;transform:rotate(45deg) scale(.4)}20%{opacity:1;transform:rotate(45deg) scale(1)}100%{opacity:0;transform:rotate(45deg) scale(1.4)}}
 .fx-angela-muzzle{position:absolute;z-index:37;width:0;height:0;transform:rotate(var(--angela-angle));pointer-events:none}
-.fx-angela-muzzle::before{content:"";position:absolute;left:-20px;top:-20px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle,#fff 0 20%,#fff1b0 42%,rgba(255,196,80,.55) 62%,transparent 74%);animation:angela-flash .42s ease-out forwards}
-.fx-angela-muzzle::after{content:"";position:absolute;left:0;top:-5px;width:84px;height:10px;background:linear-gradient(90deg,#fff,#ffe38a 45%,transparent);filter:drop-shadow(0 0 6px #ffd45a);transform-origin:0 50%;animation:angela-flash-beam .42s ease-out forwards}
+.fx-angela-muzzle::before{content:"";position:absolute;left:-22px;top:-22px;width:44px;height:44px;border-radius:50%;background:radial-gradient(circle,#fff 0 20%,#e9f3ff 38%,rgba(169,201,255,.6) 58%,rgba(127,140,255,.2) 68%,transparent 74%);animation:angela-flash .42s ease-out forwards}
+.fx-angela-muzzle::after{content:"";position:absolute;left:0;top:-9px;width:90px;height:18px;background:radial-gradient(ellipse 100% 50% at 0 50%,#fff,rgba(207,224,255,.7) 35%,rgba(169,201,255,.25) 65%,transparent 90%);filter:drop-shadow(0 0 6px #a9c9ff);transform-origin:0 50%;animation:angela-flash-beam .42s ease-out forwards}
 @keyframes angela-flash{0%{opacity:0;transform:scale(.3)}22%{opacity:1;transform:scale(1.15)}100%{opacity:0;transform:scale(1.7)}}
 @keyframes angela-flash-beam{0%{opacity:0;transform:scaleX(.2)}22%{opacity:1;transform:scaleX(1)}100%{opacity:0;transform:scaleX(1.25)}}
 
@@ -1063,7 +1079,7 @@
 
 /* 폭발 범위 그림: 판정 범위(fieldPx)와 같은 배율. 애니메이션의 transform 과 겹치지 않도록 scale 속성을 쓴다 */
 .fx-explosion,.fx-varyag-splash,.fx-kddx-splash,.fx-pandora-electric-field,.hyperion-emp-field{scale:var(--battle-fx-scale,1)}
-.fx-pegasus-silver-lance,.fx-angela-sword{scale:var(--battle-fx-scale-x,1)}
+.fx-pegasus-silver-lance,.fx-angela-sword,.fx-angela-impact{scale:var(--battle-fx-scale-x,1)}
 /* 아레나: 함선을 30% 줄여 양 함대 사이를 넓힌다(이름표는 읽히도록 크게). */
 .battle-viewport.arena-battle .ally-unit,.battle-viewport.arena-battle .arena-enemy-ship{scale:.7}
 .battle-viewport.arena-battle .arena-enemy-ship b{font-size:13px;bottom:-22px}

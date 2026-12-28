@@ -6467,6 +6467,19 @@
   }
 
   // 대검이 발사될 때 앙헬라 뱃머리에서 터지는 섬광
+  // 징벌의 검이 닿은 자리: 날개 빛깔(흰색·옅은 하늘색)의 섬광과 십자 광채.
+  function angelaSwordImpact(target, sword) {
+    if (!refs.effects) return;
+    const point = pointOf(target);
+    const burst = document.createElement('i');
+    burst.className = 'fx-angela-impact';
+    burst.style.left = percent(point.x);
+    burst.style.top = percent(point.y);
+    burst.style.setProperty('--angela-angle', `${Math.atan2(sword.dy, sword.dx)}rad`);
+    refs.effects.append(burst);
+    schedule(() => burst.remove(), 420);
+  }
+
   function angelaSwordMuzzleFlash(ally, angle) {
     const muzzle = orientedAllyPoint(ally, 0, -.105);
     const flash = document.createElement('i');
@@ -6491,6 +6504,8 @@
     const ahead = pegasusRayToEdge(start.x, start.y, dx, dy, field.width, field.height) + 80;
     const sword = document.createElement('i');
     sword.className = 'fx-angela-sword';
+    // 광자 에너지로 된 대검: 칼날 모양만 남기고(코등이·손잡이 없음) 칼날 뒤쪽은 흐려져 잔광으로 이어진다.
+    sword.innerHTML = '<span class="as-trail"></span><span class="as-aura"></span><span class="as-blade"></span><span class="as-core"></span>';
     sword.style.left = `${start.x}px`;
     sword.style.top = `${start.y}px`;
     sword.style.setProperty('--angela-angle', `${angle}rad`);
@@ -6526,6 +6541,7 @@
         sword.hit.add(target);
         shooterDamage(target, ANGELA_SWORD.hits, sword.owner);
         createExplosion(pointOf(target), 'laser');
+        angelaSwordImpact(target, sword);
         if (isGroundUnit(target)) { blocked = true; break; }
         if (state.status !== 'combat') break;
       }
