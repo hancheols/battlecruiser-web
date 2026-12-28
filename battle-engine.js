@@ -365,8 +365,8 @@
   const ANGELA_CANNON = { hits: 350, shots: 2, shotInterval: 200, reload: 1500, travel: 90 };
   const ANGELA_WINGS = { immunity: 2000, shield: 500, angelaShield: 500, taunt: 5000, cannonInterval: 150, bladeDuration: 900 };
   // 아군 앙헬라의 천사의 날개: 기본 면역 1초·보호막 500, 강화(3성) 면역 2초·보호막 1000. 날개 효과는 5초 동안 유지되며,
-  // 징벌의 칼(5성)은 그 동안 1초마다 뱃머리 레이저를 쏜다.
-  // 징벌의 칼(5성): 날개 효과 동안 뱃머리에서 대검을 1초마다 쏜다. 대검은 앞으로 날며 닿은 모든 적을 관통해 피해를 준다.
+  // 징벌의 검(5성)은 그 동안 1초마다 뱃머리 레이저를 쏜다.
+  // 징벌의 검(5성): 날개 효과 동안 뱃머리에서 대검을 1초마다 쏜다. 대검은 앞으로 날며 닿은 모든 적을 관통해 피해를 준다.
   const ANGELA_SWORD = { travel: 500, length: 120, hits: 1000, pierceWidth: 22 };
   const ANGELA_WING_EFFECT = { immunity: 1000, shield: 500, enhancedImmunity: 2000, enhancedShield: 1000, duration: 5000, judgmentDamage: 1000, judgmentInterval: 1000, judgmentWidth: .035 };
   const CARRIER_INTERCEPTOR = { hits: 55, count: 6, interval: 330, travel: 260 };
@@ -6478,7 +6478,7 @@
     schedule(() => flash.remove(), 460);
   }
 
-  // 징벌의 칼(5성): 뱃머리에서 대검 한 자루를 날린다. 페가수스의 창과 같은 방식으로 날아간다.
+  // 징벌의 검(5성): 뱃머리에서 대검 한 자루를 날린다. 페가수스의 창과 같은 방식으로 날아간다.
   // 노린 적이 공중이면 공중 적만 관통하고, 지상이면 첫 지상 목표에 꽂혀 멈춘다(관통하지 못한다).
   function launchAngelaSword(ally) {
     if (ally.dead || state.status !== 'combat') return;
