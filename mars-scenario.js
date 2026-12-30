@@ -1397,11 +1397,11 @@
     'n5-gr5-bridge':[
       {speaker:'han',name:HAN,text:'유키히사에게서 연락을 받았겠지.'},
       {speaker:'captain',name:'함장',text:'...알고 계셨습니까?'},
-      {speaker:'han',name:HAN,text:'이제 말해 주마. 20년 전, 아스만 사절선이 지구에 왔을 때의 일이다.'},
+      {speaker:'han',name:HAN,text:'...20년 전, 아스만 사절단이 지구에 왔을 때의 일이다.'},
       {speaker:'han',name:HAN,text:'교류를 맡은 장교가 너희 아버지 레온이었다. 레온은 사절단의 한 사람과 사랑에 빠졌지.'},
       {speaker:'han',name:HAN,text:'그리고 너희 남매가 태어났다.'},
       {speaker:'captain',name:'함장',text:'......!'},
-      {speaker:'han',name:HAN,text:'그날 사절선이 공격받았을 때, 레온은 너희를 지키다 죽었다.'},
+      {speaker:'han',name:HAN,text:'사절단이 공격 받았을 때, 레온은 너희를 지키다 죽었다.'},
       {speaker:'han',name:HAN,text:'유키히사가 갓난 너희를 안고 빠져나갔고, 나는... 다른 사람을 빼내야 했다.'},
       {speaker:'captain',name:'함장',text:'다른 사람이요?'},
       {speaker:'han',name:HAN,text:'그건 왕궁에 가면 알게 될 거다.'},
