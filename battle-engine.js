@@ -13982,11 +13982,23 @@
     layer.style.setProperty('--x', `${fieldRect.left - viewRect.left + fieldRect.width * x}px`);
     layer.style.setProperty('--y', `${fieldRect.top - viewRect.top + fieldRect.height * y}px`);
     refs.viewport.append(layer);
-    let zoom = null;
+    let zoom = null, bgZoom = null, bgLayer = null;
     if (!calm) {
       refs.field.style.transformOrigin = `${x * 100}% ${y * 100}%`;
       zoom = refs.field.animate?.([{ scale: 1 }, { scale: FINAL_SLOW.zoom }], { duration: FINAL_SLOW.ms, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' });
       if (zoom) zoom.id = 'final-slow';
+      // 수퍼 넵튠 지역 지도 배경(황금길 등)은 전장 밖(뷰포트)에 그려져 확대되지 않는다: 그 순간의 배경을 같은 자리에 한 장 복사해
+      // 전장과 같은 중심·배율로 함께 확대한다(우주 배경 관문은 그대로).
+      if (refs.viewport.classList.contains('neptune-region-bg')) {
+        const look = getComputedStyle(refs.viewport);
+        bgLayer = document.createElement('div');
+        bgLayer.className = 'battle-final-bg';
+        bgLayer.setAttribute('aria-hidden', 'true');
+        Object.assign(bgLayer.style, { backgroundImage: look.backgroundImage, backgroundSize: look.backgroundSize, backgroundPosition: look.backgroundPosition, backgroundRepeat: look.backgroundRepeat, backgroundColor: look.backgroundColor, transformOrigin: `${fieldRect.left - viewRect.left + fieldRect.width * x}px ${fieldRect.top - viewRect.top + fieldRect.height * y}px` });
+        refs.viewport.prepend(bgLayer);
+        bgZoom = bgLayer.animate?.([{ scale: 1 }, { scale: FINAL_SLOW.zoom }], { duration: FINAL_SLOW.ms, easing: 'cubic-bezier(.15,.7,.3,1)', fill: 'forwards' });
+        if (bgZoom) bgZoom.id = 'final-slow';
+      }
       window.playMonsterDeath?.({ layer: refs.effects, x: percent(point.x), y: percent(point.y), size: 120, tier: 'large', color: '#ffb347' });
     }
     const startedAt = realPerformance.now();
@@ -14002,6 +14014,8 @@
       window.cancelAnimationFrame(watcher);
       window.battleFinalSlow = false;
       zoom?.cancel();
+      bgZoom?.cancel();
+      bgLayer?.remove();
       refs.field.style.transformOrigin = '';
       layer.remove();
       if (state !== battle || generation !== token) { setBattleClockSpeed(1); return; }
@@ -14524,7 +14538,16 @@
       { title: '함장 훈련', text: '함장을 훈련하면 함대 공격력과 내구도가 오릅니다.', go: lab('captain'), open: labOpen('captain') },
       { title: '연합 기술 개발', text: '연합 CREDIT으로 기술을 개발하면 함선 능력이 오릅니다.', go: () => window.show?.('earth-union'), open: !!window.Online?.devSnapshot?.() }
     ].filter(tip => tip.open);
-    box.innerHTML = `<small>함대 전력을 올리는 방법</small>${tips.map((tip, index) => `<div class="battle-defeat-tip"><div><b>${tip.title}</b><span>${tip.text}</span></div><button type="button" data-defeat-tip="${index}">이동</button></div>`).join('')}`;
+    // 제목 오른쪽 체크 상자(글자를 눌러도 된다)로 안내 목록을 보이거나 숨긴다. 처음에는 체크되어 보이고, 고른 상태는 기기에 기억한다.
+    const TIPS_KEY = 'starfleet-defeat-tips-open-v1';
+    let tipsOpen = true;
+    try { tipsOpen = localStorage.getItem(TIPS_KEY) !== '0'; } catch {}
+    box.innerHTML = `<label class="battle-defeat-toggle"><small>함대 전력을 올리는 방법</small><input type="checkbox"${tipsOpen ? ' checked' : ''}><i aria-hidden="true"></i></label><div class="battle-defeat-list"${tipsOpen ? '' : ' hidden'}>${tips.map((tip, index) => `<div class="battle-defeat-tip"><div><b>${tip.title}</b><span>${tip.text}</span></div><button type="button" data-defeat-tip="${index}">이동</button></div>`).join('')}</div>`;
+    const toggle = box.querySelector('.battle-defeat-toggle input');
+    toggle.addEventListener('change', () => {
+      box.querySelector('.battle-defeat-list').hidden = !toggle.checked;
+      try { localStorage.setItem(TIPS_KEY, toggle.checked ? '1' : '0'); } catch {}
+    });
     box.querySelectorAll('[data-defeat-tip]').forEach(button => button.addEventListener('click', () => {
       refs.battleResult.hidden = true;
       tips[Number(button.dataset.defeatTip)]?.go();
