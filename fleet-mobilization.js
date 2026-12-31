@@ -97,6 +97,15 @@
   // 관문 진행: 0시(한국 시간)가 지나면 제 1 관문부터 다시 시작한다. best 는 지금까지 가장 멀리 간 관문(업적용).
   const gateProgress = (data = read()) => data.gateDay === today() ? { cleared: Math.max(0, Number(data.cleared) || 0), selected: Math.max(1, Number(data.selected) || 1) } : { cleared: 0, selected: 1 };
   const bestGate = (data = read()) => Math.max(Number(data.best) || 0, Number(data.cleared) || 0);
+  // 관문 돌파 보상: 그날 처음 돌파한 관문마다 한 번 뽑는다(같은 관문을 다시 돌파하면 없음). 확률은 홈페이지 확률 정보 9절과 같게 둔다.
+  const GATE_LOOT = [
+    { itemId: 'promotionCert', name: '진급 증서', got: '진급 증서 1개를', image: 'icons/promotion-certificate.svg', chance: .02 },
+    { itemId: 'captainTicket', name: '훈련티켓', got: '훈련티켓 1장을', image: 'icons/captain-training-ticket.svg', chance: .15 }
+  ];
+  // 제 10 관문은 그날 처음 돌파하면 뽑기 없이 진급 증서 1개를 반드시 준다.
+  const GUARANTEED_CERT_GATE = 10;
+  const gateLootFor = gate => gate === GUARANTEED_CERT_GATE ? GATE_LOOT[0] : rollGateLoot();
+  const rollGateLoot = () => { let roll = Math.random(); for (const loot of GATE_LOOT) { if (roll < loot.chance) return loot; roll -= loot.chance; } return null; };
   const freshDaily = () => ({ day: today(), atk: 0, spd: 0, guard: 0, refitUsed: {}, gates: [], legendShown: false, picks: [], pending: null });
   const readDaily = (data = read()) => data.daily?.day === today() ? { ...freshDaily(), ...data.daily } : freshDaily();
   const saveDaily = daily => { const data = read(); data.daily = daily; write(data); };
@@ -240,7 +249,7 @@
         <p class="fm-note">관문을 돌파할 때마다 보급 카드 3장 중 1장을 고를 수 있습니다. 카드 효과는 다음 날 0시(한국 시간)까지 유지됩니다.</p>
         <p class="fm-note">관문은 매일 0시(한국 시간)에 제 1 관문부터 다시 시작하며, 관문 돌파 보상도 다시 받을 수 있습니다.</p>
         ${ships.length && !ready.length ? '<p class="fm-note">출전할 수 있는 함선이 없습니다. 내일 0시에 다시 출격할 수 있습니다.</p>' : ''}
-        <p class="fm-note">시험 운영 중에는 관문 보상이 없습니다.</p>
+        <p class="fm-note">그날 처음 돌파한 관문마다 2% 확률로 진급 증서 1개, 15% 확률로 훈련티켓 1장을 받습니다. 제 10 관문을 돌파하면 진급 증서 1개를 반드시 받습니다.</p>
         <button type="button" class="fm-launch" data-fm="launch" ${ready.length ? '' : 'disabled'}><span>동원령 발령</span><small>제 ${gate} 관문 출격</small></button>
       </div>`;
     overlay.onclick = event => {
@@ -593,7 +602,7 @@
     const sameDay = sim.day === today();
     if (win && sameDay) { const data = read(), progress = gateProgress(data); data.best = Math.max(bestGate(data), sim.gate); data.cleared = Math.max(progress.cleared, sim.gate); data.selected = Math.min(data.cleared + 1, sim.gate + 1); data.gateDay = today(); write(data); }
     // 보급 카드: 그날 처음 돌파한 관문이면 3장을 뽑아 둔다(앱을 닫아도 다음에 열 때 고를 수 있게 저장).
-    if (win && sameDay) { const daily = readDaily(); if (!daily.gates.includes(sim.gate)) { daily.gates.push(sim.gate); daily.pending = { gate: sim.gate, cards: rollCards(daily) }; saveDaily(daily); sim.cardPending = true; } }
+    if (win && sameDay) { const daily = readDaily(); if (!daily.gates.includes(sim.gate)) { daily.gates.push(sim.gate); daily.pending = { gate: sim.gate, cards: rollCards(daily) }; saveDaily(daily); sim.cardPending = true; const loot = gateLootFor(sim.gate); if (loot && window.grantExplorationLoot?.(loot.itemId, 1) !== false) sim.loot = loot; } }
     updateHud(sim);
   }
   // 결과 보기: 남은 전투를 같은 규칙으로 끝까지 계산한다(재정비는 함대가 절반 넘게 퇴각하면 자동으로 쓴다).
@@ -740,6 +749,7 @@
     panel.className = `fm-result ${sim.win ? 'win' : 'lose'}`;
     panel.innerHTML = `<div><small>${sim.win ? 'GATE CLEAR' : 'MOBILIZATION ENDED'}</small><h3>${sim.win ? '관문 돌파' : '동원 종료'}</h3><p>${esc(sim.reason)}</p>
       <dl><div><dt>격파</dt><dd>${num(sim.killed)} / ${num(sim.plan.total)}</dd></div><div><dt>생존 함선</dt><dd>${num(alive)} / ${num(sim.allies.length)}척</dd></div><div><dt>전투 시간</dt><dd>${Math.round(sim.time)}초</dd></div></dl>
+      ${sim.loot ? `<p class="fm-result-loot"><img src="${sim.loot.image}" alt=""/>${esc(sim.loot.got)} 획득했습니다.</p>` : ''}
       ${sim.cardPending ? '<p class="fm-result-card">보급 카드 3장 중 1장을 고를 수 있습니다.</p>' : ''}
       <button type="button" data-fm="result">${sim.cardPending ? '보급 카드 선택' : sim.win ? '다음 관문으로' : '편성 화면으로'}</button></div>`;
     overlay.querySelector('.fm-battle')?.append(panel);
@@ -768,5 +778,5 @@
   }
   window.openFleetMobilization = open;
   window.isFleetMobilizationOpen = isOpenNow;
-  window.FleetMobilization = { open, close, isOpen: isOpenNow, rosterShips, gatePlan, current: () => sim, clearedGates: () => bestGate(), cards: CARDS, daily: () => readDaily() };
+  window.FleetMobilization = { open, close, isOpen: isOpenNow, rosterShips, gatePlan, current: () => sim, clearedGates: () => bestGate(), cards: CARDS, daily: () => readDaily(), gateLoot: GATE_LOOT, rollGateLoot, gateLootFor };
 })();
