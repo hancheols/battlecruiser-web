@@ -276,6 +276,10 @@
   const fighterLaunchAudio=window.createGameAudio('sound/jetcut.ogg');fighterLaunchAudio.preload='auto';fighterLaunchAudio.volume=.42;
   const fighterLaunchVoices=Array.from({length:8},()=>fighterLaunchAudio.cloneNode());registerBattleAudioPool(fighterLaunchVoices,.42);
   let fighterLaunchVoiceIndex=0,lastFighterLaunchSoundAt=-Infinity;
+  // 파란 집게몬 돌진음: 함재기 출격음을 작고 빠르게 재생한다. 여러 마리가 겹쳐도 0.45초에 한 번만.
+  const clawDashVoices=Array.from({length:3},()=>fighterLaunchAudio.cloneNode());registerBattleAudioPool(clawDashVoices,.2);
+  let clawDashVoiceIndex=0,lastClawDashSoundAt=-Infinity;
+  function playClawDashSound(){const now=performance.now();if(now-lastClawDashSoundAt<450)return;lastClawDashSoundAt=now;const audio=clawDashVoices[clawDashVoiceIndex++%clawDashVoices.length];try{audio.currentTime=0;audio.playbackRate=1.35;audio.play().catch(()=>{});}catch{}}
   function playFighterLaunchSound(){const now=performance.now();if(now-lastFighterLaunchSoundAt<90)return;lastFighterLaunchSoundAt=now;const audio=fighterLaunchVoices[fighterLaunchVoiceIndex++%fighterLaunchVoices.length];try{audio.currentTime=0;audio.play().catch(()=>{});}catch{}}
   const fighterShotAudio=window.createGameAudio('sound/fighter_shot.ogg');fighterShotAudio.preload='auto';fighterShotAudio.volume=.46;
   const fighterShotVoices=Array.from({length:12},()=>fighterShotAudio.cloneNode());registerBattleAudioPool(fighterShotVoices,.46,3);
@@ -3060,6 +3064,8 @@
     appliedAnimationSpeed = battleSpeed;
   }
 
+  // 1/1 PD 지시: 파란 집게몬(마젠타·케플러, 근접 공격)은 화면 위쪽과 아군 함대의 중간(화면 높이 40%)까지 빠르게 돌진한 뒤 원래 속도로 다가온다. 한 번만, 예고 동작 없음.
+  const CLAW_DASH = { type: 'blue-claw', until: .4, speed: 4.5 };
   function updateNormalEnemies(dt) {
     for (const enemy of state.enemies) {
       if (enemy.dead) {
@@ -3103,7 +3109,16 @@
         enemy.wasAtSlot = false;
         enemy.el.classList.remove('attacking');
         const distance = Math.hypot(dx, dy);
-        const step = enemy.speed * dt;
+        let dash = 1;
+        if (enemy.monsterType === CLAW_DASH.type && !enemy.clawDashDone) {
+          if (enemy.y < CLAW_DASH.until && dy > 0) {
+            dash = CLAW_DASH.speed;
+            if (!enemy.clawDashing) { enemy.clawDashing = true; enemy.el.classList.add('claw-dashing'); if (enemy.y > -.02) playClawDashSound(); }
+          } else if (enemy.y >= CLAW_DASH.until) {
+            enemy.clawDashDone = true; enemy.clawDashing = false; enemy.el.classList.remove('claw-dashing');
+          }
+        }
+        const step = enemy.speed * dt * dash;
         if (distance <= step) {
           enemy.x = destination.x;
           enemy.y = destination.y;
@@ -12084,7 +12099,8 @@
       variant: tasRightArm ? 'tas-right-arm' : tasLongArm ? 'tas-long-arm' : greenOverlord ? 'green-overlord' : machineBeast ? 'machine-beast' : fourWingBeast ? 'four-wing-beast' : magentaPair ? 'flame-beast' : toxicBeast ? 'toxic-beast' : oortFinalBoss ? 'oort-final-boss' : ancientBeast ? 'ancient-beast' : primitiveRaptor ? 'primitive-raptor' : raptor ? 'raptor' : flameBeast ? 'flame-beast' : redOverlord ? 'red-overlord' : giantGasimon ? 'giant-gasimon' : giantDokchimmon ? 'giant-dokchimmon' : 'standard',
       hp: machineBeast ? (keplerAtmosphereMachineBeast ? 160000 : keplerMachineBeast ? 140000 : 120000) : fourWingBeast ? 35000 : tasRightArm ? 30000 : tasLongArm ? 40000 : greenOverlord ? 70000 : magentaPair ? 50000 : toxicBeast ? 100000 : oortFinalBoss ? 90000 : ancientBeast ? 100000 : raptor ? Math.round(2000 * raptorGrowth * raptorStrength) : flameBeast ? 30000 : redOverlord ? (oortRedOverlord ? 30000 : 20000) : giantGasimon ? giantGasimonHp : giantDokchimmon ? 10000 : 10000,
       maxHp: machineBeast ? (keplerAtmosphereMachineBeast ? 160000 : keplerMachineBeast ? 140000 : 120000) : fourWingBeast ? 35000 : tasRightArm ? 30000 : tasLongArm ? 40000 : greenOverlord ? 70000 : magentaPair ? 50000 : toxicBeast ? 100000 : oortFinalBoss ? 90000 : ancientBeast ? 100000 : raptor ? Math.round(2000 * raptorGrowth * raptorStrength) : flameBeast ? 30000 : redOverlord ? (oortRedOverlord ? 30000 : 20000) : giantGasimon ? giantGasimonHp : giantDokchimmon ? 10000 : 10000,
-      x: tasRightArm ? .8 : tasLongArm ? .2 : magentaPair ? .34 : .5,
+      // 원시랩터는 일반 몹처럼 가로 아무 곳에서나 내려온다(1/1 PD 지시).
+      x: tasRightArm ? .8 : tasLongArm ? .2 : magentaPair ? .34 : primitiveRaptor ? .2 + Math.random() * .6 : .5,
       y: tasRightArm ? .38 : tasLongArm ? .48 : -.23,
       entryStartY: -.23,
       entryTargetY: .17,
@@ -12200,6 +12216,8 @@
     updateHud(true);
     if (!raptor || ancientBeast) updateBossHud();
     requestAnimationFrame(() => element.classList.add('entered'));
+    // 1/1 PD 지시: 원시랩터(케플러·마젠타 대기권)는 일반 몹처럼 조용히 등장한다. 보스 경고음·WARNING 띠·'출현' 안내·보스 음악 전환 없음(격파 연출은 그대로).
+    if (primitiveRaptor) return;
     if (!state.arenaMatch && !isKeplerOperation() && Number(state.operation?.gate) > 0 && Number(state.operation.gate) % 10 === 0) window.setBattleBossMusic?.(true);
     focusBattleAudio('boss');
     if(isOortColonyGate())playBossRoarSound();
