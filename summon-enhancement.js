@@ -671,14 +671,15 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   };
   let researchSession={journal:0,core:0,failed:false};
-  // 고급연구인력: 무기 연구 1회마다 5% 확률로 1명을 얻는다. 10회 연구를 시작하면 1명이 자동으로 참여해, 연구일지를 50% 더 얻는다(소수는 올림).
-  const ELITE_ID='eliteStaff',ELITE_IMAGE='icons/elite-research-personnel.webp',ELITE_RATE=.05,ELITE_JOURNAL_BONUS=1.5,ELITE_GUIDE_KEY='starfleet-elite-staff-guide-v1';
+  // 고급연구인력: 무기 연구 1회마다 5% 확률로 1명을 얻는다. 10회 연구를 시작하면 1명이 자동으로 참여해, 연구일지를 100% 더 얻는다(2배).
+  const ELITE_ID='eliteStaff',ELITE_IMAGE='icons/elite-research-personnel.webp',ELITE_RATE=.05,ELITE_JOURNAL_BONUS=2,ELITE_GUIDE_KEY='starfleet-elite-staff-guide-v1';
   const eliteOwned=()=>Math.max(0,Math.floor(Number(window.getExplorationLootInventory?.()[ELITE_ID])||0));
   // 연구실 튜토리얼 중에는 안내가 겹치지 않도록 나오지 않는다.
   const eva9TutorialActive=()=>{try{const step=JSON.parse(localStorage.getItem('starfleet-eva9-tutorial-v1')||'null')?.step;return Boolean(step)&&step!=='complete';}catch{return false;}};
+  const eliteMarkMarkup=()=>{const owned=eliteOwned();return owned?`<img class="elite-staff-mark" src="${ELITE_IMAGE}" alt="고급연구인력 참여" title="고급연구인력 보유 ${owned.toLocaleString('ko-KR')}명"/>`:'';};
   const eliteCostMarkup=()=>{const owned=eliteOwned();return owned?`<span class="elite-staff-cost"><img src="${ELITE_IMAGE}" alt="고급연구인력"/>1<small>보유 ${owned.toLocaleString('ko-KR')}</small></span>`:'';};
   // 처음 얻었을 때 한 번만 EVA-9가 쓰임새를 설명한다(연구로 얻거나 상점에서 사거나 같다).
-  const ELITE_GUIDE=['함장님, 고급연구인력이 합류했습니다. 무기 연구를 1회 할 때마다 5% 확률로 만날 수 있는 인재입니다.','10회 연구를 시작하면 고급연구인력 1명이 자동으로 참여합니다. 연구는 반드시 성공하고, 연구일지를 50% 더 얻습니다.','보유한 인원은 10회 연구 버튼과 물자창고에서 확인할 수 있습니다. 1회 연구에는 참여하지 않습니다.'];
+  const ELITE_GUIDE=['함장님, 고급연구인력이 합류했습니다. 무기 연구를 1회 할 때마다 5% 확률로 만날 수 있는 인재입니다.','10회 연구를 시작하면 고급연구인력 1명이 자동으로 참여합니다. 연구는 반드시 성공하고, 연구일지를 100% 더 얻습니다.','보유한 인원은 10회 연구 버튼과 물자창고에서 확인할 수 있습니다. 1회 연구에는 참여하지 않습니다.'];
   window.introduceEliteStaff=()=>{
     try{if(localStorage.getItem(ELITE_GUIDE_KEY))return;}catch{return;}
     if(document.querySelector('.elite-staff-guide'))return;
@@ -696,7 +697,7 @@ window.addEventListener('DOMContentLoaded', () => {
   const showEliteReward=count=>{
     document.querySelector('.elite-staff-pop')?.remove();
     const pop=document.createElement('div');pop.className='elite-staff-pop';pop.setAttribute('role','status');
-    pop.innerHTML=`<i class="elite-rays" aria-hidden="true"></i><i class="elite-halo" aria-hidden="true"></i><img src="${ELITE_IMAGE}" alt=""/><strong>고급연구인력 ${count}명 획득</strong><p>10회 연구에 자동으로 참여해<br/>연구일지를 50% 더 얻습니다.</p>`;
+    pop.innerHTML=`<i class="elite-rays" aria-hidden="true"></i><i class="elite-halo" aria-hidden="true"></i><img src="${ELITE_IMAGE}" alt=""/><strong>고급연구인력 ${count}명 획득</strong><p>10회 연구에 자동으로 참여해<br/>연구일지를 100% 더 얻습니다.</p>`;
     let closed=false;const close=()=>{if(closed)return;closed=true;pop.remove();window.introduceEliteStaff();};
     pop.onclick=close;document.body.append(pop);setTimeout(close,3200);
   };
@@ -738,7 +739,7 @@ window.addEventListener('DOMContentLoaded', () => {
     const popup=document.createElement('div');popup.id='tactical-research-result-overlay';popup.className='tactical-research-result-overlay';
     const requiredGold=count===10?9000:1000;
     const costMarkup=`<em class="tactical-result-repeat-cost"><span data-cost-resource="personnel"><img src="icons/research-personnel-20261002.png" alt="연구인력"/>${count}</span><span data-cost-resource="gold"><img src="gold-resource-icon.svg" alt="골드"/>${requiredGold.toLocaleString('ko-KR')}</span>${count===10?'<span data-elite-cost></span>':''}</em>`;
-    popup.innerHTML=`<section class="tactical-research-result" role="dialog" aria-modal="true" aria-label="전술무기 연구 결과"><div class="tactical-research-animation"><img src="tactical-research-chip.png" alt=""/><i class="research-circuit-node node-one"></i><i class="research-circuit-node node-two"></i><i class="research-circuit-node node-three"></i><i class="research-circuit-node node-four"></i><i class="research-circuit-node node-five"></i><b class="research-circuit-core"></b></div><div class="tactical-research-result-copy" hidden><h2>연구성공</h2><p class="tactical-research-result-summary"></p><p class="elite-staff-note" hidden><img src="${ELITE_IMAGE}" alt=""/>고급연구인력 1명 참여 · 연구일지 50% 증가</p><div class="tactical-research-result-actions"><button type="button" class="tactical-research-again"><span>${count}회 연구</span>${costMarkup}</button><button type="button" class="tactical-research-finish">확인</button></div></div></section>`;
+    popup.innerHTML=`<section class="tactical-research-result" role="dialog" aria-modal="true" aria-label="전술무기 연구 결과"><div class="tactical-research-animation"><img src="tactical-research-chip.png" alt=""/><i class="research-circuit-node node-one"></i><i class="research-circuit-node node-two"></i><i class="research-circuit-node node-three"></i><i class="research-circuit-node node-four"></i><i class="research-circuit-node node-five"></i><b class="research-circuit-core"></b></div><div class="tactical-research-result-copy" hidden><h2>연구성공</h2><p class="tactical-research-result-summary"></p><p class="elite-staff-note" hidden><img src="${ELITE_IMAGE}" alt=""/>고급연구인력 1명 참여 · 연구일지 100% 증가</p><div class="tactical-research-result-actions"><button type="button" class="tactical-research-again"><span>${count}회 연구</span>${costMarkup}</button><button type="button" class="tactical-research-finish">확인</button></div></div></section>`;
     document.body.append(popup);updateResearchResultText(popup);
     const animation=popup.querySelector('.tactical-research-animation'),copy=popup.querySelector('.tactical-research-result-copy');
     const applyOutcome=()=>{const failed=researchSession.failed;animation.classList.toggle('failed',failed);animation.classList.toggle('success',!failed);copy.classList.toggle('failed',failed);const label=failed?'연구 실패':'연구성공';copy.querySelector('h2').textContent=label;animation.querySelector('.research-circuit-core').textContent=failed?'':label;};
@@ -785,7 +786,7 @@ window.addEventListener('DOMContentLoaded', () => {
     weaponPool.innerHTML = `<div class="tactical-research-head"><div class="tactical-research-heading"><small>TACTICAL ARSENAL</small><b>전술무기 연구</b></div><div class="tactical-research-inventory"><span class="journal-count"><img src="icons/research-journal.png" alt=""/><em>연구일지</em><b>${researchJournal.toLocaleString('ko-KR')}</b></span><span class="core-count"><img src="icons/research-core.png" alt=""/><em>범용연구코어</em><b>${researchCore.toLocaleString('ko-KR')}</b></span></div></div>${jobStrip()}<div class="tactical-research-grid">${tacticalFields.map(([id, name, icon]) => {
       const progress = tacticalProgress(id);
       return `<article class="tactical-field" data-tactical-field="${id}"><header><i>${tacticalBadge(id,icon,'field')}</i><div><b>${name}</b></div><button type="button" data-tactical-develop="${id}">개발</button></header></article>`;
-    }).join('')}</div><div class="tactical-research-actions"><button type="button" data-tactical-pull="1"><span>1회 연구</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>1</span><span><img src="gold-resource-icon.svg" alt="골드"/>1,000</span></em></button><button type="button" data-tactical-pull="10"><span>10회 연구</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>10</span><span><img src="gold-resource-icon.svg" alt="골드"/>9,000</span>${eliteCostMarkup()}</em></button></div>`;
+    }).join('')}</div><div class="tactical-research-actions"><button type="button" data-tactical-pull="1"><span>1회 연구</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>1</span><span><img src="gold-resource-icon.svg" alt="골드"/>1,000</span></em></button><button type="button" data-tactical-pull="10"><span>10회 연구${eliteMarkMarkup()}</span><em class="tactical-pull-cost"><span><img src="icons/research-personnel-20261002.png" alt="연구인력"/>10</span><span><img src="gold-resource-icon.svg" alt="골드"/>9,000</span></em></button></div>`;
     shownElite=eliteOwned();
     weaponPool.querySelectorAll('.research-coming-soon,.weapon-research-coming-soon').forEach(message=>message.remove());
     weaponPool.querySelectorAll('[data-tactical-pull]').forEach(button=>button.onclick=()=>beginWeaponResearch(Number(button.dataset.tacticalPull)||1));

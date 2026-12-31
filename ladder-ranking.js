@@ -3,7 +3,7 @@
   const categories = [
     { id: 'total', label: '종합', code: 'TOP FLEET', metric: '함종별 최고 함선 3척' },
     { id: 'dreadnought', label: '중전함', code: 'DREADNOUGHT', metric: '최고 함선' },
-    { id: 'battlecruiser', label: '배틀크루저', code: 'BATTLECRUISER', metric: '최고 함선' },
+    { id: 'battlecruiser', label: '전투순양함', code: 'BATTLECRUISER', metric: '최고 함선' },
     { id: 'destroyer', label: '구축함', code: 'DESTROYER', metric: '최고 함선' },
     { id: 'alliance', label: '연합', code: 'ALLIANCE', metric: '연합 점수' },
     { id: 'arena', label: '아레나', code: 'ARENA', metric: '시즌 점수' }

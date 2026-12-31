@@ -1,5 +1,5 @@
 (() => {
-  // 함대 동원령은 한국 시간 금·토·일요일에만 열린다. 그날은 일일명령에 '함대 동원령' 1개가 더해져 8개 중 7개를 채우면 모두 완료된다.
+  // 함대 동원령은 한국 시간 금·토·일요일에만 열린다. 그날은 일일명령에 '함대 동원령' 1개가 더해진다. 일일명령은 몇 개가 있든 7개를 채우면 모두 완료된다(마일스톤도 7개까지).
   const MOBILIZE_EVERY_DAY = true; // 테스트 기간: 동원령 임무를 매일 표시. 정식 운영 때 false (fleet-mobilization.js OPEN_EVERY_DAY 와 함께)
   const isMobilizationDay = () => MOBILIZE_EVERY_DAY || [5, 6, 0].includes(new Date(Date.now() + 9 * 3600e3).getUTCDay());
   const DAILY_TARGET = 7;
@@ -17,7 +17,8 @@
         { id: 'resource', icon: '▰', title: '자원 확보', detail: '골드 2,000 획득', tiers: [{ goal: 2000, reward: { gold: 1800, thorium: 30 } }] },
         { id: 'scan', icon: '◇', title: '함선 탐색', detail: '함선 탐색 1회 완료', tiers: [{ goal: 1, reward: { gold: 2700, thorium: 40 } }] },
         { id: 'sortie', icon: '➤', title: '신속 출격', detail: '프리깃 함선 1회 출격', tiers: [{ goal: 1, reward: { gold: 2100, thorium: 30 } }] },
-        { id: 'arena-join', icon: '♜', title: '아레나 참여', detail: '아레나 전투 1회 참여', tiers: [{ goal: 1, reward: { gold: 3600, thorium: 50 } }] }
+        { id: 'arena-join', icon: '♜', title: '아레나 참여', detail: '아레나 전투 1회 참여', tiers: [{ goal: 1, reward: { gold: 3600, thorium: 50 } }] },
+        { id: 'union-give', icon: '⬡', title: '연합 기여', detail: '연합 R&D센터에 CREDIT 1회 기여', tiers: [{ goal: 1, reward: { gold: 3000, thorium: 40 } }] }
       ],
       milestones: [
         { goal: 2, gold: 3000, thorium: 50 },
@@ -162,7 +163,7 @@
     return Number(achievementValues()[metricOf(mission, tier)]) || 0;
   };
   const format = value => Number(value).toLocaleString('ko-KR');
-  // 화면에 보이는 '완료 / 전체' 수: 일일명령은 7개를 채우면 모두 완료(금·토·일은 8개 중 7개).
+  // 화면에 보이는 '완료 / 전체' 수: 일일명령은 7개를 채우면 모두 완료(평일 8개, 금·토·일 9개 중 7개).
   const targetOf = category => Math.min(category.missions.length, category.target || category.missions.length);
   const categoryFor = id => categories.find(category => category.id === id) || categories[0];
   const claimKey = (categoryId, mission, index) => `${categoryId}:${mission.id}:${index}`;
@@ -236,6 +237,7 @@
     scan: () => { window.openResearchLab?.(); window.summonTab?.('ship'); },
     sortie: () => window.show?.('collection'),
     'arena-join': () => { window.show?.('home'); window.openArena?.(); },
+    'union-give': () => { window.show?.('earth-union'); window.openUnionFacility?.('rnd'); },
     mobilize: () => { window.show?.('home'); window.openFleetMobilization?.(); }
   };
   // 주간명령도 일일명령처럼 진행 중인 항목은 '이동'으로 해당 메뉴에 보내 준다(주간 출석은 이동할 곳이 없다).

@@ -1181,3 +1181,5 @@
 
 /* 전투 종료 슬로우모션: 지역 지도 배경을 복사한 층(전장 아래). 전장과 함께 확대된다. */
 .battle-final-bg{position:absolute;inset:0;z-index:0;pointer-events:none}
+/* 관문 전투: 아군 함선을 10% 작게(화면 크기별 transform 배율과 따로 곱해진다). */
+.battle-viewport.gate-battle .ally-unit{scale:.9}

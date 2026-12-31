@@ -94,6 +94,9 @@
   const readHull = () => { const data = read(); return data.day === today() && data.hull && typeof data.hull === 'object' ? data.hull : {}; };
   const saveHull = allies => { const data = read(); data.day = today(); data.hull = { ...readHull() }; allies.forEach(a => { data.hull[a.key] = Math.max(0, Math.min(1, Math.round(a.hp / a.maxHp * 1000) / 1000)); }); write(data); };
   // 그날의 동원령 상태(보급 카드 효과·함선별 재정비 사용·카드를 받은 관문). 날짜가 바뀌면 새로 시작한다.
+  // 관문 진행: 0시(한국 시간)가 지나면 제 1 관문부터 다시 시작한다. best 는 지금까지 가장 멀리 간 관문(업적용).
+  const gateProgress = (data = read()) => data.gateDay === today() ? { cleared: Math.max(0, Number(data.cleared) || 0), selected: Math.max(1, Number(data.selected) || 1) } : { cleared: 0, selected: 1 };
+  const bestGate = (data = read()) => Math.max(Number(data.best) || 0, Number(data.cleared) || 0);
   const freshDaily = () => ({ day: today(), atk: 0, spd: 0, guard: 0, refitUsed: {}, gates: [], legendShown: false, picks: [], pending: null });
   const readDaily = (data = read()) => data.daily?.day === today() ? { ...freshDaily(), ...data.daily } : freshDaily();
   const saveDaily = daily => { const data = read(); data.daily = daily; write(data); };
@@ -206,8 +209,8 @@
     stop();
     const data = read(), daily = readDaily(data);
     if (daily.pending) { renderCards(daily.pending); return; }
-    const ships = rosterShips(), next = (Number(data.cleared) || 0) + 1;
-    const gate = Math.min(Math.max(1, Number(data.selected) || next), next);
+    const progress = gateProgress(data), ships = rosterShips(), next = progress.cleared + 1;
+    const gate = Math.min(Math.max(1, progress.selected), next);
     const ready = ships.filter(ship => ship.ratio > 0);
     const hp = ships.reduce((s, x) => s + x.hp * x.ratio, 0), maxHp = ships.reduce((s, x) => s + x.hp, 0), dps = ready.reduce((s, x) => s + x.dps, 0) * (1 + daily.atk) * (1 + daily.spd);
     const anyOut = ships.some(ship => ship.ratio <= 0);
@@ -225,7 +228,7 @@
         <p class="fm-lead">보유한 함선이 종류마다 1척씩 모두 출격합니다. 파견 중인 함선은 남은 함선 중 가장 높은 등급이 출전합니다.</p>
         <section class="fm-gate">
           <button type="button" class="fm-gate-step" data-fm="prev" ${gate <= 1 ? 'disabled' : ''} aria-label="이전 관문">‹</button>
-          <div><small>관문</small><b>제 ${gate} 관문</b><em>${gate <= (Number(data.cleared) || 0) ? '돌파 완료' : '미돌파'}</em></div>
+          <div><small>관문</small><b>제 ${gate} 관문</b><em>${gate <= progress.cleared ? '돌파 완료' : '미돌파'}</em></div>
           <button type="button" class="fm-gate-step" data-fm="next" ${gate >= next ? 'disabled' : ''} aria-label="다음 관문">›</button>
         </section>
         ${buffs.length || daily.picks.length ? `<section class="fm-buffs"><small>오늘의 보급 효과 · 카드 ${daily.picks.length}장</small><div>${(buffs.length ? buffs : ['회복·재정비 카드 사용']).map(text => `<span>${text}</span>`).join('')}</div></section>` : ''}
@@ -235,6 +238,7 @@
         <p class="fm-note">${damaged ? '오늘 입은 피해와 퇴각한 함선은 내일 0시(한국 시간)에 모두 회복됩니다.' : '전투에서 입은 피해는 그날 남고, 다음 날 0시(한국 시간)에 회복됩니다.'}</p>
         ${anyOut ? '<p class="fm-note">퇴각한 함선 칸을 누르면 토륨을 사용해 재정비할 수 있습니다. 재정비는 함선마다 하루 1회입니다.</p>' : ''}
         <p class="fm-note">관문을 돌파할 때마다 보급 카드 3장 중 1장을 고를 수 있습니다. 카드 효과는 다음 날 0시(한국 시간)까지 유지됩니다.</p>
+        <p class="fm-note">관문은 매일 0시(한국 시간)에 제 1 관문부터 다시 시작하며, 관문 돌파 보상도 다시 받을 수 있습니다.</p>
         ${ships.length && !ready.length ? '<p class="fm-note">출전할 수 있는 함선이 없습니다. 내일 0시에 다시 출격할 수 있습니다.</p>' : ''}
         <p class="fm-note">시험 운영 중에는 관문 보상이 없습니다.</p>
         <button type="button" class="fm-launch" data-fm="launch" ${ready.length ? '' : 'disabled'}><span>동원령 발령</span><small>제 ${gate} 관문 출격</small></button>
@@ -247,7 +251,7 @@
       else if (action === 'refit-no') overlay.querySelector('.fm-confirm')?.remove();
       else if (action === 'refit-yes') doRefit(button.dataset.key);
       else if (action === 'close') close();
-      else if (action === 'prev' || action === 'next') { state.selected = Math.min(next, Math.max(1, gate + (action === 'next' ? 1 : -1))); write(state); renderLobby(); }
+      else if (action === 'prev' || action === 'next') { const progress = gateProgress(state); state.best = bestGate(state); state.cleared = progress.cleared; state.gateDay = today(); state.selected = Math.min(progress.cleared + 1, Math.max(1, gate + (action === 'next' ? 1 : -1))); write(state); renderLobby(); }
       else if (action === 'launch' && ready.length) { if (!isOpenNow()) { close(); syncButton(); window.notice?.('함대 동원령 기간이 끝났습니다. 금·토·일요일(한국 시간)에 다시 열립니다.'); } else startBattle(gate, ships); }
     };
   }
@@ -400,7 +404,7 @@
     const daily = readDaily(), power = (1 + daily.atk) * (1 + daily.spd);
     const allies = ships.map((ship, index) => ({ ...ship, dps: ship.dps * power, rate: 1 + daily.spd, maxHp: ship.hp, hp: ship.hp * ship.ratio, out: ship.ratio <= 0, x: slots[index].x, y: ship.ratio <= 0 ? 1.3 : slots[index].y, homeY: slots[index].y, dead: ship.ratio <= 0, fire: Math.random() * .8, shot: Math.floor(Math.random() * 5), phase: Math.random() * 6.28, trait: TRAITS[ship.type] }));
     const plan = gatePlan(gate);
-    const sim = { gate, canvas, ctx: canvas.getContext('2d'), allies, enemies: [], plan, waveIndex: 0, time: 0, speed: 1, killed: 0, refits: REFIT_USES, tracers: [], fx: [], warnings: [], booms: [], bubbles: [], bubbleTimer: 2, announce: null, over: false, win: false, reason: '', w: 0, h: 0, dpr: 1 };
+    const sim = { day: today(), gate, canvas, ctx: canvas.getContext('2d'), allies, enemies: [], plan, waveIndex: 0, time: 0, speed: 1, killed: 0, refits: REFIT_USES, tracers: [], fx: [], warnings: [], booms: [], bubbles: [], bubbleTimer: 2, announce: null, over: false, win: false, reason: '', w: 0, h: 0, dpr: 1 };
     sim.guard = Math.min(GUARD_CAP, daily.guard);
     sim.maxHp = allies.reduce((s, a) => s + a.maxHp, 0);
     layout(sim);
@@ -586,9 +590,10 @@
     window.addMissionProgress?.('daily', 'mobilize', 1);
     if (sim.killed > 0) window.addMissionProgress?.('daily', 'sweep', sim.killed);
     window.addAchievementValue?.('battles', 1);
-    if (win) { const data = read(); data.cleared = Math.max(Number(data.cleared) || 0, sim.gate); data.selected = Math.min(data.cleared + 1, sim.gate + 1); write(data); }
+    const sameDay = sim.day === today();
+    if (win && sameDay) { const data = read(), progress = gateProgress(data); data.best = Math.max(bestGate(data), sim.gate); data.cleared = Math.max(progress.cleared, sim.gate); data.selected = Math.min(data.cleared + 1, sim.gate + 1); data.gateDay = today(); write(data); }
     // 보급 카드: 그날 처음 돌파한 관문이면 3장을 뽑아 둔다(앱을 닫아도 다음에 열 때 고를 수 있게 저장).
-    if (win) { const daily = readDaily(); if (!daily.gates.includes(sim.gate)) { daily.gates.push(sim.gate); daily.pending = { gate: sim.gate, cards: rollCards(daily) }; saveDaily(daily); sim.cardPending = true; } }
+    if (win && sameDay) { const daily = readDaily(); if (!daily.gates.includes(sim.gate)) { daily.gates.push(sim.gate); daily.pending = { gate: sim.gate, cards: rollCards(daily) }; saveDaily(daily); sim.cardPending = true; } }
     updateHud(sim);
   }
   // 결과 보기: 남은 전투를 같은 규칙으로 끝까지 계산한다(재정비는 함대가 절반 넘게 퇴각하면 자동으로 쓴다).
@@ -763,5 +768,5 @@
   }
   window.openFleetMobilization = open;
   window.isFleetMobilizationOpen = isOpenNow;
-  window.FleetMobilization = { open, close, isOpen: isOpenNow, rosterShips, gatePlan, current: () => sim, clearedGates: () => Number(read().cleared) || 0, cards: CARDS, daily: () => readDaily() };
+  window.FleetMobilization = { open, close, isOpen: isOpenNow, rosterShips, gatePlan, current: () => sim, clearedGates: () => bestGate(), cards: CARDS, daily: () => readDaily() };
 })();

@@ -824,3 +824,6 @@
 #summon .weapon-dev-strip b{grid-row:2;font:600 13px var(--font-body);word-break:keep-all}
 #summon .weapon-dev-strip em{grid-column:2;grid-row:2;font:700 16px var(--font-num);font-style:normal;color:#ffe2a6}
 #summon .weapon-dev-strip span{grid-column:2;grid-row:1;font:500 11px var(--font-body);color:#cdb9ea;text-align:right}
+/* 고급연구인력 보유 시 10회 연구 버튼의 '연구' 글자 오른쪽 아이콘: 버튼 높이를 늘리지 않는다. */
+#summon .tactical-research-actions button>span{display:inline-flex;align-items:center;gap:3px}
+#summon .tactical-research-actions .elite-staff-mark{display:block;flex:none;width:20px;height:20px;margin:-4px 0;object-fit:contain;filter:drop-shadow(0 0 4px #ffd66b) drop-shadow(0 1px 2px #000a)}

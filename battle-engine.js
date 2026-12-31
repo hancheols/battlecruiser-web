@@ -617,6 +617,8 @@
       mode: operation.mode || null   // 우주지도 난이도(악몽 등): { id, name, en, hp, attack }
     };
     refs.viewport?.classList.remove('mine-battle');
+    // 관문 전투(현상수배·광산전 제외)에서는 아군 함선을 10% 작게 그린다(battle-engine.css 의 .gate-battle).
+    refs.viewport?.classList.toggle('gate-battle', !operation.bounty);
     refs.viewport?.classList.toggle('difficulty-battle', !!normalizedOperation.mode);
     refs.viewport && (refs.viewport.dataset.difficulty = normalizedOperation.mode?.id || '');
     if (normalizedOperation.mode && refs.battleOperationLabel) refs.battleOperationLabel.textContent = `CHAPTER 0${normalizedOperation.chapter} · ${normalizedOperation.mode.en}`;
@@ -776,7 +778,7 @@
     refs.battleBossHud.hidden=true;refs.battleGateProgressHud.hidden=true;refs.battleStart.hidden=false;
     refs.battleForfeit.disabled=false;refs.battleForfeit.textContent='함대관리';refs.battleForfeit.classList.remove('combat-forfeit');
     refs.battleMap.disabled=false;refs.battleMap.textContent=match.mineWar?'광산으로':'아레나로';refs.field.classList.remove('combat-active');
-    refs.viewport?.classList.remove('oort-colony-gate','oort-camera-active');refs.viewport?.classList.add('arena-battle');
+    refs.viewport?.classList.remove('oort-colony-gate','oort-camera-active','gate-battle');refs.viewport?.classList.add('arena-battle');
     refs.frigateSkill.hidden=true;refs.frigateSkill.disabled=true;refs.frigateAutoLabel.hidden=true;
     refs.battleOperationLabel.textContent=match.mineWar?'THORIUM MINE · WAR':'ASYNC ARENA · OPPONENT';
     refs.battleOperationName.textContent=match.enemy.name;
@@ -14129,13 +14131,18 @@
     syncTapaoGroundLayer();
     const { fieldWidth, fieldHeight } = tapaoField();
     const spec = map.spec;
-    const w = Math.max(fieldWidth, fieldHeight * spec.w / spec.h);
+    // 전투판은 화면 위 표시줄 아래에서 시작해 화면 맨 아래보다 조금 위에서 끝난다. 그림은 화면 전체(위·아래 빈 띠 포함)를 덮게 한다.
+    const fieldTop = Math.max(0, refs.field.offsetTop || 0);
+    const viewHeight = Math.max(fieldTop + fieldHeight, refs.viewport?.clientHeight || 0);
+    const w = Math.max(fieldWidth, viewHeight * spec.w / spec.h);
     if (Math.abs(w - map.w) > .5) {
       map.w = w; map.h = w * spec.h / spec.w;
       map.el.style.cssText = `width:${w}px;height:${map.h}px;left:${(fieldWidth - w) / 2}px`;
     }
     const t = Math.min(1, state.elapsed / Math.max(1, Number(state.bounty?.limit) || 60));
-    map.el.style.top = `${((fieldHeight - map.h) * (1 - t)).toFixed(1)}px`;
+    // 시작: 그림 아래 끝 = 화면 맨 아래, 끝: 그림 위 끝 = 화면 맨 위(지형 층은 전투판 위치에 붙어 있어 fieldTop 만큼 뺀다).
+    const startTop = viewHeight - fieldTop - map.h, endTop = -fieldTop;
+    map.el.style.top = `${(startTop + (endTop - startTop) * t).toFixed(1)}px`;
   }
 
   // ── 토륨광산 토벌: 해적의 반격 ──

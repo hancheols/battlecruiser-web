@@ -802,7 +802,7 @@ ${panel('연합 기록 순위 <small>LEADERBOARD</small>', `<ol class="fac-rank"
     on('[data-dev-give]', e => {
       keepDevTree();
       const { devGive, amount } = e.currentTarget.dataset;
-      run(() => window.Online.giveDevCredit(devGive, Number(amount)), result => { if (result.started) window.UnionHelp?.sync(); return result.started ? 'CREDIT을 모두 모아 연구를 시작했습니다. 기술협력소에서 시간을 줄일 수 있습니다.' : `CREDIT ${num(result.given)}을 기여했습니다.`; });
+      run(() => window.Online.giveDevCredit(devGive, Number(amount)), result => { window.addMissionProgress?.('daily', 'union-give', 1); if (result.started) window.UnionHelp?.sync(); return result.started ? 'CREDIT을 모두 모아 연구를 시작했습니다. 기술협력소에서 시간을 줄일 수 있습니다.' : `CREDIT ${num(result.given)}을 기여했습니다.`; });
     });
     on('[data-dev-focus]', e => { keepDevTree(); run(() => window.Online.setDevFocus(e.currentTarget.dataset.devFocus || null), '연구 목표를 바꿨습니다.'); });
     on('[data-dev-goto]', e => {

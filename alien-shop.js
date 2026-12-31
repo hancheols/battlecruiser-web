@@ -343,7 +343,7 @@
   function membershipDescriptor(slot) {
     if (slot.kind === 'ship') return { title: 'L급 함선', sub: slot.shipName, image: slot.shipImage, price: 75, currency: 'lionToken', unit: '사자증표' };
     if (slot.kind === 'drone') return { title: `정밀탐색드론 ×${slot.amount}`, image: 'icons/precision-scout-drone.webp', price: slot.amount * 2, currency: 'lionToken', unit: '사자증표' };
-    if (slot.kind === 'research') return { title: `고급연구인력 ×${slot.amount}`, sub: '10회 연구 자동 참여 · 연구일지 +50%', image: 'icons/elite-research-personnel.webp', price: slot.amount, currency: 'lionToken', unit: '사자증표' };
+    if (slot.kind === 'research') return { title: `고급연구인력 ×${slot.amount}`, sub: '10회 연구 자동 참여 · 연구일지 +100%', image: 'icons/elite-research-personnel.webp', price: slot.amount, currency: 'lionToken', unit: '사자증표' };
     return { title: `토륨 ${format(slot.amount)}`, image: 'thorium-crystal-icon.png', price: slot.amount === 1000 ? 8 : 15, currency: 'lionToken', unit: '사자증표' };
   }
   function membershipSlotMarkup(slot) {
