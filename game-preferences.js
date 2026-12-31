@@ -54,16 +54,29 @@
   battleMusic.preload='auto';battleMusic.loop=true;battleMusic.volume=.42;
   const battleBossMusic=window.createGameAudio('sound/battle_boss_bgm.mp3','music');
   battleBossMusic.preload='auto';battleBossMusic.loop=true;battleBossMusic.volume=.48;
+  // 챕터별 관문 전투 음악(12/31 PD 선정, Pixabay). 챕터 2 마젠타 · 3 케플러 · 5 넵튠(마지막)은 전용 곡, 1·4 챕터는 공통 곡.
+  // 현상수배·광산 토벌·아레나는 기존 전투 음악, 보스 등장 때는 기존 보스 음악 그대로. 음량은 기존 전투 음악과 크기를 맞춘 값.
+  const CHAPTER_MUSIC={2:['sound/battle_bgm_magenta.mp3',.7],3:['sound/battle_bgm_kepler.mp3',1],5:['sound/battle_bgm_neptune.mp3',.46],common:['sound/battle_bgm_chapter.mp3',.76]};
+  const chapterTracks={};
+  const chapterTrack=chapter=>{
+    if(!chapter)return null;
+    const key=CHAPTER_MUSIC[chapter]?chapter:'common';
+    if(!chapterTracks[key]){const [src,volume]=CHAPTER_MUSIC[key];const track=window.createGameAudio(src,'music');track.preload='auto';track.loop=true;track.volume=volume;chapterTracks[key]=track;}
+    return chapterTracks[key];
+  };
   let unlocked=false;
   let bossBattleMusic=false;
+  let battleChapter=0;
   const syncMusic=()=>{
     const battleScreen=document.querySelector('.screen.active')?.id==='battle';
-    const selectedMusic=battleScreen?(bossBattleMusic?battleBossMusic:battleMusic):music;
-    [music,battleMusic,battleBossMusic].forEach(track=>{if(track!==selectedMusic)track.pause();});
+    const selectedMusic=battleScreen?(bossBattleMusic?battleBossMusic:(chapterTrack(battleChapter)||battleMusic)):music;
+    [music,battleMusic,battleBossMusic,...Object.values(chapterTracks)].forEach(track=>{if(track!==selectedMusic)track.pause();});
     if(!unlocked||window.__introActive||window.__endingActive||document.hidden||!state.music.enabled||state.music.volume===0){selectedMusic.pause();return;}
     selectedMusic.play().catch(()=>{});
   };
   window.setBattleBossMusic=enabled=>{bossBattleMusic=Boolean(enabled);syncMusic();};
+  // 전투 엔진이 전투를 준비할 때 챕터 번호를 알려 준다(0 이면 챕터 곡 없이 기존 전투 음악).
+  window.setBattleChapterMusic=chapter=>{const next=Number(chapter)||0;if(next===battleChapter)return;battleChapter=next;const track=chapterTrack(next);if(track)track.currentTime=0;syncMusic();};
   const unlock=()=>{unlocked=true;syncMusic();};
   document.addEventListener('pointerdown',unlock,{once:true});
   document.addEventListener('keydown',unlock,{once:true});

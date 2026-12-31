@@ -573,6 +573,8 @@
 
   function prepareBattle(operation) {
     if (!operation?.arenaMatch && !operation?.bounty && !operation?.mode && window.beforeSortieHook?.(operation, () => prepareBattle(operation))) return;
+    // 챕터별 전투 음악: 관문 전투만 챕터 곡, 아레나·현상수배·광산 토벌은 기존 전투 음악(game-preferences.js CHAPTER_MUSIC).
+    window.setBattleChapterMusic?.(operation?.arenaMatch || operation?.bounty ? 0 : Number(operation?.chapter) || 1);
     if (operation?.arenaMatch) { prepareArenaBattle(operation.arenaMatch); return; }
     window.setBattleBossMusic?.(false);
     stopRuntime();
