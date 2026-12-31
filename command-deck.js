@@ -980,8 +980,8 @@ function initializeFleetFormation(){
       dialog.querySelectorAll('.enhancement-material-slot.filled').forEach(button=>button.onclick=()=>{selected.splice(Number(button.dataset.materialSlot),1);render();});
       dialog.querySelector('.ship-enhancement-cancel').onclick=event=>{event.preventDefault();event.stopPropagation();dialog.hidden=true;};
       dialog.querySelector('.ship-enhancement-confirm').onclick=event=>{event.preventDefault();event.stopPropagation();if(!enough)return;const completed=breakthrough?performBreakthrough(ship,currentStars,currentRarity,selected[0]):window.combineFleetShips(ship,variantStars,selected,currentRarity);if(!completed)return;if(breakthrough){card.dataset.enhancementStars='0';card.dataset.variantRarity=promotedRarity;const badge=card.querySelector('.rarity-badge');if(badge){badge.textContent=promotedRarity;badge.className=`rarity-badge rarity-${promotedRarity}`;}}else{card.dataset.enhancementStars=String(nextStars);card.dataset.variantRarity=currentRarity;}dialog.hidden=true;const sheet=screen.querySelector('.owned-library-sheet');if(sheet)renderOwnedLibrary(sheet);openShipDetailCard(card,ownedIndex);window.refreshFleetSlotStars?.();
-        // SSR·L급 별승급과 SSR→L 돌파는 전용 연출을 함선 정보 화면 위에 띄웁니다.
-        const ascends=breakthrough?(currentRarity==='SSR'&&promotedRarity==='L')||(currentRarity==='SR'&&promotedRarity==='SSR'):['SR','SSR','L'].includes(currentRarity);
+        // 모든 등급의 별승급과 돌파에 전용 연출을 함선 정보 화면 위에 띄웁니다(12/31 테스터 의견으로 R급 강화·R→SR 돌파도 포함).
+        const ascends=true;
         if(ascends&&window.playShipAscension){
           const bonus=currentRarity!==ship.baseRarity,durabilityAt=stars=>enhancedStat(ship.profile?.[0],stars,currentRarity,bonus&&ship.baseRarity);
           const dpsAt=stars=>{const value=enhancedStat(ship.profile?.[2],stars,currentRarity,bonus&&ship.baseRarity);return value===null?null:skillAdjustedDps(ship,value,retainedSkillStars(ship,stars,currentRarity));};
@@ -1561,7 +1561,7 @@ function initializeFleetFormation(){
     window.dispatchEvent(new CustomEvent('ship-exploration-completed',{detail:{count}}));
     const overlay=document.createElement('section');
     overlay.id='ship-exploration-overlay';overlay.className='ship-exploration-overlay ship-exploration-reveal';
-    overlay.innerHTML=`<div class="ship-exploration-window"><div class="ship-exploration-stack" ${count===10?'':'hidden'} aria-hidden="true"><div class="ship-exploration-stack-cards"></div></div><div class="acquisition-special-fx" aria-hidden="true"><i></i></div><div class="ship-exploration-signal" role="status" aria-label="신호 수신중"><div class="sig-scope" aria-hidden="true"><i class="sig-grid"></i><i class="sig-sweep"></i><i class="sig-pulse"></i><i class="sig-pulse"></i><i class="sig-pulse"></i><i class="sig-blip" style="--x:28%;--y:34%;--d:1.36s"></i><i class="sig-blip" style="--x:70%;--y:26%;--d:0.18s"></i><i class="sig-blip" style="--x:78%;--y:64%;--d:0.52s"></i><i class="sig-blip" style="--x:36%;--y:72%;--d:0.94s"></i><i class="sig-blip" style="--x:56%;--y:48%;--d:0.32s"></i><i class="sig-core"></i></div><div class="sig-wave" aria-hidden="true">${Array.from({length:21},(_,i)=>`<b style="--h:${(.25+Math.random()*.75).toFixed(2)};animation-delay:-${(Math.random()*.9).toFixed(2)}s"></b>`).join('')}</div><div class="sig-read" aria-hidden="true"><span>SIGNAL</span><em class="sig-freq">147.20</em><small>MHz</small></div><div class="sig-lock" aria-hidden="true"><i></i></div></div><div class="ship-exploration-card-wrap" hidden><button type="button" class="ship-exploration-nav previous" aria-label="이전 카드">‹</button><article class="ship-exploration-card ship-detail-card acquisition-detail-card"></article><button type="button" class="ship-exploration-nav next" aria-label="다음 카드">›</button></div><div class="ship-exploration-counter" hidden></div><div class="ship-exploration-actions" hidden><p class="ship-explore-shortage" role="status" hidden></p><button type="button" class="ship-explore-again">${count}회 탐색</button><button type="button" class="ship-explore-return">돌아가기</button></div></div>`;
+    overlay.innerHTML=`<div class="ship-exploration-window"><div class="ship-exploration-stack" ${count===10?'':'hidden'} aria-hidden="true"><div class="ship-exploration-stack-cards"></div></div><div class="acquisition-special-fx" aria-hidden="true"><i></i></div><div class="ship-exploration-signal" role="status" aria-label="신호 수신중"><div class="sig-scope" aria-hidden="true"><i class="sig-grid"></i><i class="sig-sweep"></i><i class="sig-pulse"></i><i class="sig-pulse"></i><i class="sig-pulse"></i><i class="sig-blip" style="--x:28%;--y:34%;--d:1.36s"></i><i class="sig-blip" style="--x:70%;--y:26%;--d:0.18s"></i><i class="sig-blip" style="--x:78%;--y:64%;--d:0.52s"></i><i class="sig-blip" style="--x:36%;--y:72%;--d:0.94s"></i><i class="sig-blip" style="--x:56%;--y:48%;--d:0.32s"></i><i class="sig-core"></i><span class="sig-drone-orbit"><img class="sig-drone sig-drone-ghost g2" src="icons/scout-drone.png?v=20260929-2" alt=""/><img class="sig-drone sig-drone-ghost g1" src="icons/scout-drone.png?v=20260929-2" alt=""/><img class="sig-drone" src="icons/scout-drone.png?v=20260929-2" alt=""/></span></div><div class="sig-wave" aria-hidden="true">${Array.from({length:21},(_,i)=>`<b style="--h:${(.25+Math.random()*.75).toFixed(2)};animation-delay:-${(Math.random()*.9).toFixed(2)}s"></b>`).join('')}</div><div class="sig-read" aria-hidden="true"><span>SIGNAL</span><em class="sig-freq">147.20</em><small>MHz</small></div><div class="sig-lock" aria-hidden="true"><i></i></div></div><div class="ship-exploration-card-wrap" hidden><button type="button" class="ship-exploration-nav previous" aria-label="이전 카드">‹</button><article class="ship-exploration-card ship-detail-card acquisition-detail-card"></article><button type="button" class="ship-exploration-nav next" aria-label="다음 카드">›</button></div><div class="ship-exploration-counter" hidden></div><div class="ship-exploration-actions" hidden><p class="ship-explore-shortage" role="status" hidden></p><button type="button" class="ship-explore-again">${count}회 탐색</button><button type="button" class="ship-explore-return">돌아가기</button></div></div>`;
     document.body.append(overlay);
     draws.forEach(draw=>{if(draw.kind==='ship'&&draw.ship.rarity==='L')window.LCine?.prepare(draw.ship.image);});
     if(!skipSignal)playShipExplorationSound();
@@ -1577,8 +1577,8 @@ function initializeFleetFormation(){
       return `<span class="ship-detail-rarity rarity-badge rarity-${rarity}" data-rarity="${rarity}">${rarity}</span>${draw.guaranteed?'<span class="ship-guaranteed-tag">50회 확정 획득</span>':draw.bonusL?'<span class="ship-guaranteed-tag bonus-l">100회 보너스 L급</span>':draw.srGuaranteed?'<span class="ship-guaranteed-tag sr-guaranteed">10회 탐색 SR 보장</span>':''}<div class="ship-detail-image"><img src="${ship.image}" alt="${ship.name}"/></div><h2><span class="ship-detail-name">${ship.name}</span><small>${typeDisplayLabels[codexType]||'함선'}</small></h2><p class="ship-detail-class"></p><div class="ship-detail-stats">${labels.map((label,i)=>`<div><b>${label}</b><span>${values[i]}</span></div>`).join('')}</div>`;
     };
     if(count===10){
-      // 뒤쪽 카드도 동일한 상세정보 카드 구조를 사용해 첫 카드 뒤에 층층이 쌓는다.
-      stackCards.innerHTML=draws.slice(1).map((draw,stackIndex)=>`<article class="ship-exploration-card ship-detail-card acquisition-detail-card acquisition-back-card ${draw.kind==='ship'?`rarity-detail-${draw.ship.rarity||'R'}`:'acquisition-item-card'}" style="--stack-index:${stackIndex}">${detailMarkup(draw)}</article>`).join('');
+      // 뒤쪽 카드는 등급을 미리 알 수 없도록 모두 같은 뒷면으로 쌓는다(12/31 테스터 의견: 떨어지는 카드 색으로 결과가 먼저 보였다).
+      stackCards.innerHTML=draws.slice(1).map((draw,stackIndex)=>`<article class="ship-exploration-card ship-detail-card acquisition-detail-card acquisition-back-card acquisition-back-neutral" style="--stack-index:${stackIndex}"><div class="acq-back-face"><img src="icons/scout-drone.png?v=20260929-2" alt=""/><b>SIGNAL</b><small>${String(stackIndex+2).padStart(2,'0')}</small></div></article>`).join('');
     }
     let index=0,specialFxTimer=null,ssrWindowFx=null,ssrWhiteFlash=null,lWhiteFlash=null,acqCine=null,acqCineTimers=[];
     const cinePlayed=new Set();   // SSR·L 획득 연출은 카드마다 한 번만. 다시 넘겨 보면 바로 카드가 나온다.
@@ -1630,8 +1630,13 @@ function initializeFleetFormation(){
           if(draw.firstDiscovery&&!card.querySelector('.acq-new-stamp'))card.insertAdjacentHTML('beforeend','<span class="acq-new-stamp" aria-label="새로 발견한 함선">NEW</span>');
           if(isL)for(let i=0;i<14;i++){const ember=document.createElement('i');ember.className='acq-cine-ember';ember.style.left=`${10+Math.random()*80}%`;ember.style.top=`${30+Math.random()*50}%`;ember.style.animationDelay=`${(Math.random()*2).toFixed(2)}s`;ember.style.animationDuration=`${(2.2+Math.random()*1.8).toFixed(2)}s`;fxBox.append(ember);}
         };
-        // 건너뛰면 연출 소리도 함께 멈춘다(끝까지 본 경우에는 여운이 이어진다).
-        cine.addEventListener('click',()=>{if(detect&&!cine.classList.contains('settled'))stopLegendSound();settle();});
+        // 건너뛰기(12/31 테스터 의견): 화면 아무 곳이나 누르면 건너뛰던 것을, 1.2초 뒤 나타나는 '건너뛰기' 버튼으로만 건너뛴다(실수로 한 번 더 눌러 연출을 놓치지 않게).
+        // 처음 발견한 함선은 건너뛰기 버튼 없이 끝까지 보여 준다. 건너뛰면 연출 소리도 함께 멈춘다(끝까지 본 경우에는 여운이 이어진다).
+        if(!draw.firstDiscovery){
+          cine.insertAdjacentHTML('beforeend','<button type="button" class="acq-cine-skip">건너뛰기 ›</button>');
+          const skipShownAt=performance.now()+1200;
+          cine.querySelector('.acq-cine-skip').addEventListener('click',event=>{event.stopPropagation();if(performance.now()<skipShownAt)return;if(detect&&!cine.classList.contains('settled'))stopLegendSound();settle();});
+        }
         // ① 예고: L급은 검은 함선 실루엣이 지나가는 탐지 화면(탐지음 3번), SSR 은 신호가 금빛으로 바뀐다.
         const flashAt=detect?window.LCine.DURATION:1290;
         if(detect){
@@ -1645,8 +1650,11 @@ function initializeFleetFormation(){
         }
         // 섬광 → ② 공개
         at(flashAt,()=>{if(detect)window.LCine.sound.burst();else if(!isL)playSsrDiscoverySound();cine.classList.add('stage-reveal');});
-        const sweepAt=flashAt+(isL?900:850);
-        at(sweepAt,()=>cine.classList.add('stage-sweep'));
+        // L급은 섬광 뒤 함선 일부를 크게 비추며 훑는 '근접 공개'를 거친 뒤 전체를 공개한다(12/31 테스터 의견, l-cine.css stage-closeup).
+        const closeupAt=flashAt+(isL?900:850),closeup=detect?Number(window.LCine.CLOSEUP)||0:0;
+        if(closeup)at(closeupAt,()=>cine.classList.add('stage-closeup'));
+        const sweepAt=closeupAt+closeup;
+        at(sweepAt,()=>{cine.classList.remove('stage-closeup');cine.classList.add('stage-sweep');});
         if(isL)at(sweepAt,()=>{explorationWindow.classList.remove('acq-cine-shake');void explorationWindow.offsetWidth;explorationWindow.classList.add('acq-cine-shake');});
         // ③ 각인 → 카드
         const stampAt=sweepAt+(isL?420:620);
@@ -1654,7 +1662,8 @@ function initializeFleetFormation(){
           cine.classList.add('stage-stamp');
           for(let i=0;i<(isL?26:16);i++){const spark=document.createElement('i');spark.className='acq-cine-spark';const angle=Math.random()*Math.PI*2,distance=(isL?190:150)*(.5+Math.random()*.6);spark.style.setProperty('--x',`${Math.round(Math.cos(angle)*distance)}px`);spark.style.setProperty('--y',`${Math.round(Math.sin(angle)*distance)}px`);fxBox.append(spark);}
         });
-        at(stampAt+(isL?1150:900),settle);
+        // 처음 발견한 L급은 각인을 조금 더 오래 보여 준다.
+        at(stampAt+(isL?(draw.firstDiscovery?1750:1150):900),settle);
       }
       if(rarity==='SR')card.classList.add('rarity-flash');
       if(options.swiped&&!card.classList.contains('cine-hold'))card.classList.add('revealed');

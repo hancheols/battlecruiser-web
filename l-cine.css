@@ -34,3 +34,24 @@
 @keyframes lc-punch{0%{opacity:1;transform:scale(1.02)}35%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:scale(1.03)}}
 @keyframes lc-skip{to{opacity:.9}}
 @media (prefers-reduced-motion:reduce){.lc-line,.lc-ping.go{animation:none;opacity:0}.acq-cine-l.stage-reveal .acq-cine-ship,.acq-cine-l.stage-reveal.stage-sweep .acq-cine-ship{animation:none;opacity:1}}
+
+/* ② 근접 공개(12/31 테스터 의견): 섬광 뒤, 어둠과 안개 속에서 함선 일부를 크게 비추며 천천히 훑은 뒤 전체를 공개한다. */
+.lc-closeup{left:3%;top:19%;width:94%;height:59%;z-index:2;max-width:none;object-fit:contain;opacity:0;transform-origin:50% 50%;filter:brightness(.2) saturate(.75) drop-shadow(0 0 10px var(--tone))}
+.lc-fog{inset:-10%;z-index:3;opacity:0;background:radial-gradient(ellipse 60% 34% at 30% 46%,#c9d8ff1f,transparent 70%),radial-gradient(ellipse 55% 30% at 72% 54%,#ffd9a01a,transparent 70%),radial-gradient(ellipse 120% 70% at 50% 50%,transparent 38%,#02040ad9 78%)}
+.acq-cine-l.stage-closeup .acq-cine-ship,.acq-cine-l.stage-closeup .acq-cine-warp{opacity:0;animation:none;transition:opacity .25s}
+.acq-cine-l.stage-closeup .lc-closeup{animation:lc-closeup 2.4s cubic-bezier(.45,0,.55,1) both}
+.acq-cine-l.stage-closeup .lc-fog{animation:lc-fog 2.4s ease-in-out both}
+.acq-cine-l.stage-closeup .acq-cine-rays{opacity:.16;transition:opacity .4s}
+.acq-cine-l.stage-sweep .lc-closeup,.acq-cine-l.stage-sweep .lc-fog{display:none}
+@keyframes lc-closeup{0%{opacity:0;transform:scale(2.7) translateX(20%);filter:brightness(.08) saturate(.6) drop-shadow(0 0 10px var(--tone))}
+  18%{opacity:1}
+  70%{filter:brightness(.7) saturate(.9) drop-shadow(0 0 12px var(--tone))}
+  100%{opacity:1;transform:scale(2.2) translateX(-20%);filter:brightness(.95) saturate(1) drop-shadow(0 0 14px var(--tone))}}
+@keyframes lc-fog{0%{opacity:0;transform:translateX(4%)}25%{opacity:1}100%{opacity:.85;transform:translateX(-4%)}}
+
+/* 건너뛰기 버튼: 화면을 잘못 눌러 연출이 넘어가지 않도록 버튼으로만 건너뛴다. 1.2초 뒤에 나타난다. 처음 발견한 함선에는 없다. */
+.acq-cine>.acq-cine-skip{right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:7;padding:7px 12px;border:1px solid #ffffff40;border-radius:999px;background:#0a1324b3;color:#e6efff;font:600 12px/1 var(--font-body);letter-spacing:.04em;opacity:0;pointer-events:auto;cursor:pointer;animation:lc-skip-in .3s ease 1.2s forwards}
+.acq-cine{cursor:default}
+.acq-cine.settled>.acq-cine-skip{display:none}
+@keyframes lc-skip-in{to{opacity:.9}}
+@media (prefers-reduced-motion:reduce){.acq-cine-l.stage-closeup .lc-closeup{animation:none;opacity:1;filter:none;transform:scale(2.2)}.acq-cine-l.stage-closeup .lc-fog{animation:none;opacity:.8}}

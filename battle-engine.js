@@ -523,6 +523,7 @@
     ids.forEach(id => { refs[toKey(id)] = document.getElementById(id); });
     refs.field = refs.spaceBattlefield;
     refs.viewport = refs.field?.closest('.battle-viewport');
+    [refs.field, refs.viewport].forEach(cacheFieldMeasure);
     refs.battleOperationLabel = document.querySelector('.battle-operation small');
     refs.controls = document.querySelector('.battle-controls');
     refs.frigateAutoLabel = document.querySelector('.frigate-auto');
@@ -658,6 +659,7 @@
     refs.viewport?.classList.toggle('kepler-secret-base-gate', isKeplerSecretBaseOperation(normalizedOperation));
     // 비밀기지 배경: 관문이 올라갈수록 그림을 조금씩 아래로 내려 보여 준다(1관문 위쪽 ~ 10관문 아래쪽).
     if (isKeplerSecretBaseOperation(normalizedOperation)) refs.viewport?.style.setProperty('--kepler-secret-base-y', `${((Number(normalizedOperation?.gate) || 1) - 1) * 10}%`);
+    resetFieldMeasure();
     const fleet = resolveFleet();
     const blueExtraCount = magentaBlueBonusCount(normalizedOperation);
     const marsFirstGate = normalizedOperation.chapter === 1 && normalizedOperation.region === 'mars' && normalizedOperation.gate === 1;
@@ -2990,6 +2992,7 @@
   }
 
   function stepBattle(dt) {
+    resetFieldRect();
     // 대기권 5관문 종료 안전장치: 종료 판정은 처치 이벤트에서만 돌기 때문에, 조건이 마지막 이벤트 뒤에 맞으면 여기서 매 프레임 확인한다.
     if (state.status === 'combat' && isKeplerOperation() && String(state.operation?.region || '').toLowerCase() === 'kepler-atmosphere' && Number(state.operation?.gate) === 5 && state.kills >= state.normalTotal && state.keplerAtmosphereMachineBossDefeated) {
       state.enemies.filter(enemy => !enemy.dead).forEach(enemy => { enemy.dead = true; enemy.el?.remove(); });
@@ -3007,7 +3010,8 @@
       state.hudAccumulator += dt;
       syncBattleFxScale();
       state.frigateCooldown = Math.max(0, state.frigateCooldown - dt / 1000);
-      if (state.frigateAuto && state.frigate && state.frigateCooldown <= 0) launchFrigateSkill();
+      if (state.frigateCooldown > 0) state.frigateAutoWait = 0;
+      else if (state.frigateAuto && state.frigate && frigateAutoShouldFire(dt)) { state.frigateAutoWait = 0; launchFrigateSkill(); }
       state.damageBoost = Math.max(0, state.damageBoost - dt);
       if (state.damageBoost <= 0) state.allies.forEach(ally => ally.el?.classList.remove('atlas-damage-boost'));
       updateNormalEnemies(dt);
@@ -10947,10 +10951,16 @@
     if (!ally.energyBar) return;
     const energy = Math.round(Math.max(0, Math.min(ally.maxEnergy, ally.energy)));
     // 연합 개발로 최대 에너지가 100 보다 작을 수 있어 비율로 그린다.
-    ally.energyBar.style.width = `${ally.maxEnergy ? energy / ally.maxEnergy * 100 : 0}%`;
+    // 발열 방지: 값이 바뀐 때만 화면에 쓴다(같은 글자를 매 프레임 다시 쓰면 화면 전체의 스타일 재계산이 일어난다).
+    const width = `${ally.maxEnergy ? energy / ally.maxEnergy * 100 : 0}%`;
+    if (ally.energyBar.shownWidth !== width) { ally.energyBar.shownWidth = width; ally.energyBar.style.width = width; }
     if (ally.energyLabel) {
-      ally.energyLabel.textContent = ally.nimitzOverload ? '과부하' : `${energy} / ${Math.round(ally.maxEnergy)}`;
-      ally.energyLabel.classList.toggle('energy-overload', Boolean(ally.nimitzOverload));
+      const label = ally.nimitzOverload ? '과부하' : `${energy} / ${Math.round(ally.maxEnergy)}`;
+      if (ally.energyLabel.shownText !== label) {
+        ally.energyLabel.shownText = label;
+        ally.energyLabel.textContent = label;
+        ally.energyLabel.classList.toggle('energy-overload', Boolean(ally.nimitzOverload));
+      }
     }
   }
 
@@ -13205,6 +13215,27 @@
     refs.frigateSkill.classList.toggle('cooling-down', !ready);
   }
 
+  // 프리깃 오토(12/31 테스터 의견): 쿨타임이 끝나자마자 쓰지 않고, 쓸 만한 때까지 기다렸다 쓴다.
+  // · 공격 전술(핵폭탄·자폭·전열 포격·과학 드론 등): 보스·중간 보스·해적이 나왔거나, 보이는 적이 6마리 이상일 때.
+  // · 천상의 보호막: 위 조건 또는 아군 함선 체력이 70% 아래로 내려갔을 때.
+  // · 긴급 수복(수리): 아군 함선 체력이 70% 아래로 내려갔을 때.
+  // 적이 보이는 동안 공격·보호막은 8초, 수리는 16초를 기다려도 조건이 안 맞으면 그냥 쓴다(아끼다 못 쓰는 일 방지).
+  // 화면에 적이 하나도 없으면 쓰지 않는다. 아레나는 예전처럼 바로 쓴다(아레나 결과가 바뀌지 않게).
+  const FRIGATE_AUTO = { swarm: 6, hurt: .7, wait: 8, repairWait: 16 };
+  function frigateAutoShouldFire(dt) {
+    if (state.arenaLive) return true;
+    const targets = livingEnemyTargets();
+    if (!targets.length) return false;
+    state.frigateAutoWait = (Number(state.frigateAutoWait) || 0) + dt / 1000;
+    const name = state.frigate?.name;
+    const kind = name === '과학 드론' || name === '과학드론' ? 'science' : frigateSkillFor(state.frigate).kind;
+    const boss = targets.some(target => target === state.boss || state.midBosses?.includes(target) || state.pirates?.includes(target));
+    const hurt = state.allies.some(ally => !ally.dead && Number(ally.maxHp) > 0 && Number(ally.hp) / Number(ally.maxHp) < FRIGATE_AUTO.hurt);
+    if (kind === 'repair') return hurt || state.frigateAutoWait >= FRIGATE_AUTO.repairWait;
+    if (kind === 'celestial-shield' && hurt) return true;
+    return boss || targets.length >= FRIGATE_AUTO.swarm || state.frigateAutoWait >= FRIGATE_AUTO.wait;
+  }
+
   function launchFrigateSkill() {
     if (!state?.frigate || state.status !== 'combat' || state.frigateCooldown > 0 || state.paused) return;
     const frigate = state.frigate;
@@ -14128,6 +14159,7 @@
     positionMineMap();
   }
   function positionMineMap() {
+    resetFieldMeasure();
     const map = state.mineMap;
     if (!map) return;
     syncTapaoGroundLayer();
@@ -14929,9 +14961,9 @@
   function alliedTargetsInRange(ally) {
     if (!ally) return [];
     const origin = pointOf(ally);
-    const field = refs.field?.getBoundingClientRect();
-    const width = field?.width || 480;
-    const height = field?.height || 720;
+    // 발열 방지: 가로세로 비율만 필요하므로 크기가 바뀔 때만 다시 재는 넓이·높이를 쓴다(위치를 매번 재지 않는다).
+    const width = refs.field?.clientWidth || 480;
+    const height = refs.field?.clientHeight || 720;
     const inRange = livingEnemyTargets().filter(target => {
       if (!(target.kind === 'boss' || target.deployed)) return false;
       return Math.hypot((target.x - origin.x) * width / height, target.y - origin.y) <= ALLY_ATTACK_RANGE_RATIO;
@@ -15214,18 +15246,63 @@
   }
   // 스킵 중에는 화면에 아무것도 그리지 않으므로 전투판 크기는 처음 잰 값을 그대로 쓴다.
   // (매 걸음마다 다시 재면 브라우저가 화면 배치를 계속 새로 계산해 스킵이 몇십 초씩 걸렸다.)
+  // 발열·렉 방지: 전투판(refs.field)과 화면틀(refs.viewport)의 크기·위치는 화면 한 장(프레임)에 한 번만 잰다.
+  // 전투 중에는 1초에 수백 번 이 값을 읽는데, 화면을 고친 직후에 읽을 때마다 브라우저가 스타일·배치를 처음부터 다시 계산해서
+  // 휴대폰이 뜨거워지고 끊겼다(12/31 측정: 강제 재계산 1초 300회 이상). 잰 값은 다음 프레임이 시작되면 버리고,
+  // 매 전투 프레임 시작(stepBattle)·전투 준비·광산 배경 맞추기·화면 크기 변경 때에도 버려서 항상 그 프레임의 값을 쓴다.
+  // 넓이가 0인 값(전투 화면이 숨겨진 때)은 저장하지 않는다.
+  const measureCaches = new Map();
+  function cacheFieldMeasure(node) {
+    if (!node || measureCaches.has(node)) return;
+    const proto = Element.prototype;
+    const rectOf = proto.getBoundingClientRect;
+    const widthOf = Object.getOwnPropertyDescriptor(proto, 'clientWidth').get;
+    const heightOf = Object.getOwnPropertyDescriptor(proto, 'clientHeight').get;
+    const cache = { rect: null, width: null, height: null, frozen: false, scheduled: false };
+    // 넓이·높이는 크기가 실제로 바뀔 때(ResizeObserver 알림)만 다시 잰다. 위치(rect)는 흔들림·확대 연출로 바뀌므로 프레임마다 다시 잰다.
+    const sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { if (!cache.frozen) cache.width = cache.height = null; }) : null;
+    sizeObserver?.observe(node);
+    const expire = () => {
+      if (cache.scheduled || cache.frozen) return;
+      cache.scheduled = true;
+      requestAnimationFrame(() => { cache.scheduled = false; if (!cache.frozen) { cache.rect = null; if (!sizeObserver) cache.width = cache.height = null; } });
+    };
+    Object.defineProperty(node, 'getBoundingClientRect', { configurable: true, writable: true, value() {
+      if (!cache.rect) { const r = rectOf.call(node); if (!r.width && !cache.frozen) return r; cache.rect = r; expire(); }
+      const r = cache.rect;
+      return new DOMRect(r.x, r.y, r.width, r.height);
+    } });
+    Object.defineProperty(node, 'clientWidth', { configurable: true, get() {
+      if (cache.width === null) { const v = widthOf.call(node); if (!v && !cache.frozen) return v; cache.width = v; if (!sizeObserver) expire(); }
+      return cache.width;
+    } });
+    Object.defineProperty(node, 'clientHeight', { configurable: true, get() {
+      if (cache.height === null) { const v = heightOf.call(node); if (!v && !cache.frozen) return v; cache.height = v; if (!sizeObserver) expire(); }
+      return cache.height;
+    } });
+    measureCaches.set(node, cache);
+  }
+  function resetFieldRect() {
+    measureCaches.forEach(cache => { if (!cache.frozen) cache.rect = null; });
+  }
+  function resetFieldMeasure() {
+    measureCaches.forEach(cache => { if (!cache.frozen) cache.rect = cache.width = cache.height = null; });
+  }
+  window.addEventListener('resize', resetFieldMeasure);
+  document.addEventListener('visibilitychange', resetFieldMeasure);
+  // 결과 미리 계산(건너뛰기) 동안에는 크기를 한 번 재서 고정해 둔다.
   function freezeFieldLayout() {
     const frozen = [];
     [refs.field, refs.viewport].forEach(node => {
-      if (!node) return;
-      const rect = node.getBoundingClientRect(), width = node.clientWidth, height = node.clientHeight;
-      const copy = () => new DOMRect(rect.x, rect.y, rect.width, rect.height);
-      Object.defineProperty(node, 'getBoundingClientRect', { value: copy, configurable: true, writable: true });
-      Object.defineProperty(node, 'clientWidth', { get: () => width, configurable: true });
-      Object.defineProperty(node, 'clientHeight', { get: () => height, configurable: true });
-      frozen.push(node);
+      const cache = measureCaches.get(node);
+      if (!node || !cache) return;
+      cache.frozen = false;
+      cache.rect = cache.width = cache.height = null;
+      node.getBoundingClientRect(); void node.clientWidth; void node.clientHeight;
+      cache.frozen = true;
+      frozen.push(cache);
     });
-    return () => frozen.forEach(node => { delete node.getBoundingClientRect; delete node.clientWidth; delete node.clientHeight; });
+    return () => frozen.forEach(cache => { cache.frozen = false; cache.rect = cache.width = cache.height = null; });
   }
   async function skipBattle() {
     if (!state || state.status !== 'combat' || battleSkipping) return;

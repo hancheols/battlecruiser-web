@@ -827,3 +827,18 @@
 /* 고급연구인력 보유 시 10회 연구 버튼의 '연구' 글자 오른쪽 아이콘: 버튼 높이를 늘리지 않는다. */
 #summon .tactical-research-actions button>span{display:inline-flex;align-items:center;gap:3px}
 #summon .tactical-research-actions .elite-staff-mark{display:block;flex:none;width:20px;height:20px;margin:-4px 0;object-fit:contain;filter:drop-shadow(0 0 4px #ffd66b) drop-shadow(0 1px 2px #000a)}
+/* 탐색 신호(12/31 테스터 의견): 탐색드론이 레이더 위를 희리릭 돌며 신호를 찾다가, 신호를 잡는 순간 가운데로 빨려 들어간다. 잔상 2개가 뒤따른다. */
+.sig-scope .sig-drone-orbit{position:absolute;inset:0;z-index:3;pointer-events:none;animation:sig-drone-dive .38s cubic-bezier(.5,0,.9,.4) calc(var(--sig-time,3s) - .38s) forwards}
+.sig-scope .sig-drone{position:absolute;left:50%;top:50%;width:21%;height:21%;margin:-10.5%;object-fit:contain;filter:drop-shadow(0 0 6px #6fe3ff) drop-shadow(0 0 2px #fff);animation:sig-drone-orbit .78s linear infinite}
+.sig-scope .sig-drone-ghost{opacity:.42;filter:blur(1.5px) drop-shadow(0 0 6px #6fe3ff)}
+.sig-scope .sig-drone-ghost.g1{animation-delay:.05s}
+.sig-scope .sig-drone-ghost.g2{opacity:.2;animation-delay:.1s}
+@keyframes sig-drone-orbit{from{transform:rotate(0deg) translateX(150%) rotate(0deg)}to{transform:rotate(360deg) translateX(150%) rotate(-300deg)}}
+@keyframes sig-drone-dive{to{transform:scale(.15) rotate(200deg);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sig-scope .sig-drone{animation-duration:3s}.sig-scope .sig-drone-ghost{display:none}}
+/* 10회 탐색의 뒤 카드: 등급과 상관없이 같은 뒷면 */
+.ship-exploration-stack .acquisition-back-card.acquisition-back-neutral{display:grid;place-items:center;padding:0;border:2px solid #6fe3ff8c;border-radius:18px;background:radial-gradient(circle at 50% 42%,#123a55 0%,#0a1c30 48%,#050d19 100%);box-shadow:inset 0 0 0 6px #0b2236,inset 0 0 0 7px #6fe3ff33,0 10px 26px #000a}
+.acquisition-back-neutral .acq-back-face{display:grid;justify-items:center;gap:8px;color:#9fe8ff}
+.acquisition-back-neutral .acq-back-face img{width:min(34%,120px);aspect-ratio:1;object-fit:contain;opacity:.85;filter:drop-shadow(0 0 10px #3fd0ff88)}
+.acquisition-back-neutral .acq-back-face b{font:400 18px/1 var(--font-display);letter-spacing:.3em}
+.acquisition-back-neutral .acq-back-face small{font:600 12px/1 var(--font-num);letter-spacing:.2em;color:#6fe3ffaa}

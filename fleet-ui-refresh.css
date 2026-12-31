@@ -454,3 +454,7 @@
 .skill-detail-popup .skill-buff-note.on b em{color:#062014;background:#7ee8a8}
 .skill-detail-popup .skill-buff-note p{color:#f3f6fb}
 .skill-detail-popup .skill-buff-note:not(.on) p{color:#b9c3cf}
+/* 12/31 테스터 의견: 몇몇 함선 그림이 그림틀 안쪽 선을 넘어 잘려 보였다. 함선 상세·탐색 결과 카드의 함선 그림을 모두 안쪽 선(테두리에서 5px) 안에 담는다.
+   함선마다 따로 준 크기·위치 조정(transform)은 쓰지 않고, 안쪽 선 안의 같은 영역에 가운데 맞춰 넣는다. 아이오와는 PD 지시로 손대지 않는다(제외). */
+#ship-detail-modal .ship-detail-card>.ship-detail-image img[src]:not([src*="battlecruiser-iowa-codex"]),
+.ship-exploration-overlay .ship-exploration-card.acquisition-detail-card>.ship-detail-image img[src]:not([src*="battlecruiser-iowa-codex"]){position:absolute!important;left:12px!important;right:12px!important;top:10px!important;bottom:12px!important;width:calc(100% - 24px)!important;height:calc(100% - 22px)!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;margin:0!important;object-fit:contain!important;object-position:center!important;transform:none!important}

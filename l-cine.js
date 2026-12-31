@@ -20,6 +20,7 @@
   };
   const BEEPS = [[10, '#6fe3ff'], [690, '#ffd25e'], [1380, '#ff4d6d']];   // 탐지음이 울리는 시각(ms)과 색
   const DURATION = 2000;                                                     // 이 시각에 섬광
+  const CLOSEUP = 2400;                                                      // 섬광 뒤 함선 일부를 크게 비추며 훑는 시간(12/31 테스터 의견)
 
   const cache = new Map();
   const fileName = src => String(src || '').split('?')[0].split('/').pop();
@@ -93,7 +94,7 @@
   // cine: .acq-cine-l 요소(화면에 붙은 뒤에 부른다). at(ms, fn): command-deck.js 의 시간 예약(건너뛰면 함께 취소된다).
   function mount(cine, src, at) {
     const width = cine.clientWidth || 360, height = cine.clientHeight || 640;
-    cine.querySelector('.acq-cine-flash')?.insertAdjacentHTML('beforebegin', markup() + '<div class="lc-skip">화면을 누르면 건너뜁니다</div>');
+    cine.querySelector('.acq-cine-flash')?.insertAdjacentHTML('beforebegin', markup() + '<i class="lc-fog"></i>');
     const scan = cine.querySelector('.lc-scan'), pass = cine.querySelector('.lc-pass'), ping = cine.querySelector('.lc-ping');
     const dots = cine.querySelectorAll('.lc-dots b');
     scan.style.setProperty('--lw', `${width}px`);
@@ -109,6 +110,10 @@
       pass.querySelector('.lc-trail').style.left = `${Math.round(w * .36)}px`;
       pass.append(silhouette);
       pass.classList.add('go');
+      // 근접 공개용 그림: 섬광 뒤 함선 일부를 크게 비추며 천천히 훑는다(어둠 속에서 서서히 밝아진다).
+      const closeup = copy(art);
+      closeup.className = 'lc-closeup';
+      cine.querySelector('.lc-fog')?.before(closeup);
       // 섬광 뒤의 큰 실루엣과 컬러 공개: 여백을 자른 그림으로 바꿔 어떤 함선이든 크게 보인다.
       for (const part of ['acq-cine-sil', 'acq-cine-col']) {
         const old = cine.querySelector(`.${part}`);
@@ -146,5 +151,5 @@
     stop() { stop(detector); stop(beam); }
   };
 
-  window.LCine = { prepare, mount, sound, DURATION, HEADING };
+  window.LCine = { prepare, mount, sound, DURATION, CLOSEUP, HEADING };
 })();

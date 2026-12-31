@@ -1,4 +1,4 @@
-// SSR·L급 함선 별승급과 SSR→L 돌파 연출.
+// 함선 별승급(모든 등급)과 돌파 연출. 12/31 테스터 의견으로 R·SR 강화와 R→SR 돌파에도 띄우고, 강화 매트릭스·금속 광택을 더했다.
 // window.playShipAscension(options) 를 부르면 화면 전체 연출을 띄우고, 닫힐 때 끝나는 Promise 를 돌려줍니다.
 // options: {mode:'star'|'breakthrough', name, image, rarity, toRarity, fromStars, toStars, maxStars, rate, stats:[{label,from,to}]}
 (()=>{
@@ -29,10 +29,11 @@
       <div class="ascend-beams" aria-hidden="true">${breakthrough?Array.from({length:7},(_,index)=>`<i style="--a:${index*51+8}deg;--d:${(index*.05).toFixed(2)}s"></i>`).join(''):''}</div>
       <div class="ascend-charge" aria-hidden="true">${particles(breakthrough?34:22,'ascend-dot',breakthrough?1.1:.5)}</div>
       <div class="ascend-burst" aria-hidden="true">${particles(breakthrough?30:20,'ascend-spark',.08)}</div>
+      <div class="ascend-matrix" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="ascend-ring" aria-hidden="true"></div><div class="ascend-ring second" aria-hidden="true"></div>
       <div class="ascend-flash" aria-hidden="true"></div>
       <div class="ascend-stage">
-        <div class="ascend-ship"><img src="${options.image}" alt="${options.name}"/></div>
+        <div class="ascend-ship"><img src="${options.image}" alt="${options.name}"/><span class="ascend-shine" aria-hidden="true" style="--mask:url('${String(options.image).replace(/'/g,'%27')}')"></span></div>
         ${breakthrough
           ?`<div class="ascend-badges"><span class="ascend-badge old">${options.rarity}</span><span class="ascend-badge-shard left" aria-hidden="true">${options.rarity}</span><span class="ascend-badge-shard right" aria-hidden="true">${options.rarity}</span><span class="ascend-badge new">${rarity}</span></div>`
           :`<div class="ascend-stars" aria-label="${toStars}성">${starRow(toStars,total,toStars-1)}</div>`}
@@ -45,7 +46,7 @@
       </div>`;
     document.body.append(overlay);
 
-    const duration=breakthrough?4000:2000;
+    const duration=breakthrough?4000:2600;
     const timers=[];let finished=false,counting=0;
     // 능력치 숫자가 이전 값에서 새 값으로 올라가는 카운트업입니다.
     const countUp=()=>{

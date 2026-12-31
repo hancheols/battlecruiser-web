@@ -101,3 +101,20 @@
 @keyframes ascend-title-pop{0%{opacity:0;transform:scale(1.8)}100%{opacity:1;transform:scale(1)}}
 @keyframes ascend-title-cutin{0%{opacity:0;transform:translateX(-120%) skewX(-18deg);filter:blur(6px)}70%{opacity:1;transform:translateX(4%) skewX(-6deg);filter:blur(0)}100%{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.ascend-overlay *{animation-duration:.001s!important;animation-delay:0s!important}.ascend-rays{animation:none!important;opacity:.6}}
+
+/* 12/31 테스터 의견: 강화가 더 고급스럽게. R·SR 강화와 R→SR 돌파에도 연출을 띄우고(등급별 색), 강화 매트릭스와 금속 광택을 더한다. */
+.ascend-overlay.rarity-R{--c1:#c9f7ff;--c2:#38c8ff;--glow:#4fd6ff}
+.ascend-overlay.rarity-SR{--c1:#f1dcff;--c2:#b06bff;--glow:#c48dff}
+/* 강화 매트릭스: 함선 아래에서 빛나는 고리 세 겹이 서로 반대로 돌며 힘을 모으다가, 폭발 순간 넓게 퍼지며 사라진다. */
+.ascend-matrix{position:absolute;left:50%;top:40%;z-index:1;width:0;height:0;pointer-events:none;opacity:0;animation:ascend-matrix-life 1.3s cubic-bezier(.3,.7,.4,1) both}
+.ascend-break .ascend-matrix{animation-duration:2.2s}
+.ascend-matrix i{position:absolute;left:0;top:0;border-radius:50%}
+.ascend-matrix i:nth-child(1){width:290px;height:290px;margin:-145px;border:2px dashed color-mix(in srgb,var(--c1) 75%,transparent);box-shadow:0 0 18px color-mix(in srgb,var(--glow) 55%,transparent),inset 0 0 18px color-mix(in srgb,var(--glow) 35%,transparent);animation:ascend-spin 5s linear infinite}
+.ascend-matrix i:nth-child(2){width:236px;height:236px;margin:-118px;background:repeating-conic-gradient(from 0deg,color-mix(in srgb,var(--c1) 85%,transparent) 0deg 2deg,transparent 2deg 10deg);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63% 70%,transparent 71%);mask:radial-gradient(circle,transparent 62%,#000 63% 70%,transparent 71%);animation:ascend-spin 3.2s linear infinite reverse}
+.ascend-matrix i:nth-child(3){width:180px;height:180px;margin:-90px;border:1px solid color-mix(in srgb,var(--c2) 80%,transparent);clip-path:polygon(25% 6%,75% 6%,100% 50%,75% 94%,25% 94%,0 50%);background:radial-gradient(circle,color-mix(in srgb,var(--glow) 28%,transparent),transparent 70%);animation:ascend-spin 7s linear infinite}
+@keyframes ascend-matrix-life{0%{opacity:0;transform:scale(.45)}25%{opacity:1;transform:scale(1)}52%{opacity:1;transform:scale(.92)}62%{opacity:.9;transform:scale(1.25)}100%{opacity:0;transform:scale(1.7)}}
+/* 금속 광택: 폭발 뒤 함선 표면을 따라 빛 한 줄기가 비스듬히 지나간다(함선 모양으로만 보이게 그림을 가림막으로 쓴다). */
+.ascend-shine{position:absolute;inset:0;z-index:2;pointer-events:none;-webkit-mask:var(--mask) center/contain no-repeat;mask:var(--mask) center/contain no-repeat;background:linear-gradient(105deg,transparent 36%,#ffffffcc 47%,color-mix(in srgb,var(--c1) 85%,#fff) 51%,transparent 63%) 130% 0/260% 100% no-repeat;mix-blend-mode:screen;opacity:0;animation:ascend-shine .8s ease-in-out .98s both}
+.ascend-break .ascend-shine{animation-delay:2.3s}
+@keyframes ascend-shine{0%{opacity:1;background-position:130% 0}100%{opacity:1;background-position:-30% 0}}
+@media (prefers-reduced-motion:reduce){.ascend-matrix,.ascend-shine{display:none}}
