@@ -3065,7 +3065,7 @@
   }
 
   // 1/1 PD 지시: 파란 집게몬(마젠타·케플러, 근접 공격)은 화면 위쪽과 아군 함대의 중간(화면 높이 40%)까지 빠르게 돌진한 뒤 원래 속도로 다가온다. 한 번만, 예고 동작 없음.
-  const CLAW_DASH = { type: 'blue-claw', until: .4, speed: 4.5 };
+  const CLAW_DASH = { type: 'blue-claw', until: .4, speed: 6.75 }; // 1/1 PD 지시: 돌진 속도 50% 상향(4.5 → 6.75배)
   function updateNormalEnemies(dt) {
     for (const enemy of state.enemies) {
       if (enemy.dead) {
