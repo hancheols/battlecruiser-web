@@ -73,7 +73,8 @@
     if (offset > .3) audio.addEventListener('loadedmetadata', () => { try { audio.currentTime = offset; } catch {} }, { once: true });
     layers.add(audio);
     const attempt = audio.play();
-    const ok = () => { if (soundHint) soundHint.hidden = true; fadeAudio(audio, MUSIC_LEVEL, fadeIn); };
+    // 1/1: 음악이 실제로 켜지기 전에 '게임 시작'을 누르면(불러오는 사이) 켜진 뒤 다시 커져 전투·메인 음악과 겹쳤다. 이미 마친 뒤라면 바로 멈춘다.
+    const ok = () => { if (musicStopped) { try { audio.pause(); } catch {} layers.delete(audio); return; } if (soundHint) soundHint.hidden = true; fadeAudio(audio, MUSIC_LEVEL, fadeIn); };
     if (attempt?.then) attempt.then(ok).catch(() => { layers.delete(audio); started = false; if (soundHint) soundHint.hidden = false; });
     else ok();
     audio.addEventListener('ended', () => layers.delete(audio));
