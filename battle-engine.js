@@ -2978,6 +2978,7 @@
     state.pirates = state.pirates.filter(pirate => !pirate.escaped || !pirate.el?.isConnected);
   }
 
+  const BATTLE_FRAME_MIN_MS = 10;
   function runFrame(now) {
     if (!state || state.status !== 'combat') return;
     if (!document.getElementById('battle')?.classList.contains('active')) {
@@ -2986,6 +2987,9 @@
     }
     // 화면 갱신 시각(now) 대신 전투 시계로 흐른 시간을 잽니다. 2배속이면 한 프레임에 최대 55ms씩 나눠 두 번 계산합니다.
     const current = performance.now();
+    // 1/2 발열 방지: 120Hz·144Hz 화면에서는 전투 계산·화면 고치기를 1초 약 60~72번만 한다(화면 한 장 간격이 10ms 보다 짧으면 이번 장은 건너뛴다).
+    // 60Hz·90Hz 화면은 그대로. 흐른 시간은 다음 장에 합쳐 계산하므로 전투 속도·결과는 같다.
+    if (current - state.lastFrame < BATTLE_FRAME_MIN_MS) { frameHandle = requestAnimationFrame(runFrame); return; }
     const elapsedMs = Math.min(55 * battleSpeed, Math.max(0, current - state.lastFrame));
     state.lastFrame = current;
     applyBattleAnimationSpeed();

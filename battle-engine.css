@@ -1186,3 +1186,6 @@
 
 /* 1/1 PD 지시: 파란 집게몬 돌진 중 꼬리 잔상(그림자 필터 없이 그라데이션 한 장만 — 발열 방지). */
 .enemy-unit.blue-variant.claw-dashing:not(.kddx-electrified)::before{display:block;content:"";position:absolute;inset:auto;left:50%;bottom:58%;width:26%;height:115%;transform:translateX(-50%);border:0;box-shadow:none;border-radius:50% 50% 45% 45%;background:linear-gradient(to top,rgba(140,225,255,.6),rgba(140,225,255,.18) 55%,rgba(140,225,255,0));pointer-events:none;z-index:-1}
+
+/* 1/2 발열 방지: 아직 나오지 않은(보이지 않는) 적은 날갯짓 애니메이션을 멈춘다. 케플러 기준 98마리 중 87마리가 안 보이는 채로 매 프레임 계산되고 있었다. 나오는 순간(entered)부터 그대로 움직인다. */
+.enemy-unit:not(.entered) .enemy-sprite{animation:none!important}
